@@ -131,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('v1.0.3 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.0.4 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),
