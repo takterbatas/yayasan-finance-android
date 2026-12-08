@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -11,10 +14,10 @@ plugins {
 // baru yang dibuat AGP sendiri di tiap runner). Karena itu release memakai
 // signing config EKSPLISIT dari key.properties. Bila key.properties tidak ada
 // (mis. build lokal), fallback ke signingConfigs debug supaya build tetap jalan.
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
