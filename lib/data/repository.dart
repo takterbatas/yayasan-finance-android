@@ -31,6 +31,24 @@ abstract class FinanceRepository {
   Future<Map<String, Object?>> exportBackup();
   Future<int> importBackup(Map<String, Object?> data, AppUser by);
   Future<void> loginAudit(AppUser u);
+  // Phase 5 — Piutang & Utang (v1.0.3).
+  Future<List<Receivable>> listReceivables();
+  Future<void> addReceivable(Receivable r, AppUser by);
+  Future<List<ReceivablePayment>> listReceivablePayments(String receivableId);
+  Future<String> recordReceivablePayment(String receivableId, int amount, String date, String method, String accountId, AppUser by);
+  Future<List<Payable>> listPayables();
+  Future<void> addPayable(Payable p, AppUser by);
+  Future<List<PayablePayment>> listPayablePayments(String payableId);
+  Future<String> recordPayablePayment(String payableId, int amount, String date, String method, String accountId, AppUser by);
+  // Phase 5 — Rekonsiliasi (v1.0.3).
+  Future<List<Reconciliation>> listReconciliations({String? accountId, int limit});
+  Future<Reconciliation?> latestReconciliation(String accountId);
+  Future<void> recordReconciliation(String accountId, int actualBalance, String date, String? note, AppUser by);
+  // Phase 5/6 — Ringkasan & laporan (v1.0.3).
+  Future<({int receivable, int payable, int dueSoon})> summaryExtra();
+  Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines();
+  Future<List<({String account, int debit, int credit})>> trialBalance();
+  Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet();
 }
 
 class SqliteFinanceRepository implements FinanceRepository {
@@ -60,4 +78,19 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<int> importBackup(Map<String, Object?> data, AppUser by) => _db.importBackup(data, by);
   @override Future<void> loginAudit(AppUser u) =>
       _db.audit(u.id, u.name, 'Login berhasil', 'Autentikasi');
+  @override Future<List<Receivable>> listReceivables() => _db.listReceivables();
+  @override Future<void> addReceivable(Receivable r, AppUser by) => _db.addReceivable(r, by);
+  @override Future<List<ReceivablePayment>> listReceivablePayments(String id) => _db.listReceivablePayments(id);
+  @override Future<String> recordReceivablePayment(String id, int a, String d, String m, String acc, AppUser by) => _db.recordReceivablePayment(id, a, d, m, acc, by);
+  @override Future<List<Payable>> listPayables() => _db.listPayables();
+  @override Future<void> addPayable(Payable p, AppUser by) => _db.addPayable(p, by);
+  @override Future<List<PayablePayment>> listPayablePayments(String id) => _db.listPayablePayments(id);
+  @override Future<String> recordPayablePayment(String id, int a, String d, String m, String acc, AppUser by) => _db.recordPayablePayment(id, a, d, m, acc, by);
+  @override Future<List<Reconciliation>> listReconciliations({String? accountId, int limit = 50}) => _db.listReconciliations(accountId: accountId, limit: limit);
+  @override Future<Reconciliation?> latestReconciliation(String id) => _db.latestReconciliation(id);
+  @override Future<void> recordReconciliation(String id, int actual, String d, String? note, AppUser by) => _db.recordReconciliation(id, actual, d, note, by);
+  @override Future<({int receivable, int payable, int dueSoon})> summaryExtra() => _db.summaryExtra();
+  @override Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines() => _db.ledgerLines();
+  @override Future<List<({String account, int debit, int credit})>> trialBalance() => _db.trialBalance();
+  @override Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet() => _db.balanceSheet();
 }
