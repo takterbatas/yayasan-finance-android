@@ -1,1 +1,72 @@
-cGx1Z2lucyB7CiAgICBpZCgiY29tLmFuZHJvaWQuYXBwbGljYXRpb24iKQogICAgaWQoImtvdGxpbi1hbmRyb2lkIikKICAgIGlkKCJkZXYuZmx1dHRlci5mbHV0dGVyLWdyYWRsZS1wbHVnaW4iKQp9CgovLyBLdW5jaSBURVRBUCBla3NwbGlzaXQgKHYxLjAuNSk6IGJhY2EgYW5kcm9pZC9rZXkucHJvcGVydGllcyBiaWxhIGFkYS4KLy8gTGF0YXI6IGNhcmEgbGFtYSAoZGVjb2RlIGtleXN0b3JlIGtlIH4vLmFuZHJvaWQvZGVidWcua2V5c3RvcmUgbGFsdSBiZXJoYXJhcAovLyBBR1AgbWVtYWthaW55YSkgVEVSQlVLVEkgZ2FnYWwgZGkgbG9nIHJ1biAjNTIg4oCUIHNpZGlrIGphcmkga2V5c3RvcmUgZGkgcnVubmVyCi8vIDQyOkQ5OkYwOjU1Oi4uLjpFNywgdGFwaSBzaWRpayBqYXJpIEFQSyBoYXNpbCBidWlsZCA2MGFhZWRlMjouLi4gKGt1bmNpIGRlYnVnCi8vIGJhcnUgeWFuZyBkaWJ1YXQgQUdQIHNlbmRpcmkgZGkgdGlhcCBydW5uZXIpLiBLYXJlbmEgaXR1IHJlbGVhc2UgbWVtYWthaQovLyBzaWduaW5nIGNvbmZpZyBFS1NQTElTSVQgZGFyaSBrZXkucHJvcGVydGllcy4gQmlsYSBrZXkucHJvcGVydGllcyB0aWRhayBhZGEKLy8gKG1pcy4gYnVpbGQgbG9rYWwpLCBmYWxsYmFjayBrZSBzaWduaW5nQ29uZmlncyBkZWJ1ZyBzdXBheWEgYnVpbGQgdGV0YXAgamFsYW4uCnZhbCBrZXlzdG9yZVByb3BlcnRpZXMgPSBqYXZhLnV0aWwuUHJvcGVydGllcygpCnZhbCBrZXlzdG9yZVByb3BlcnRpZXNGaWxlID0gcm9vdFByb2plY3QuZmlsZSgia2V5LnByb3BlcnRpZXMiKQppZiAoa2V5c3RvcmVQcm9wZXJ0aWVzRmlsZS5leGlzdHMoKSkgewogICAga2V5c3RvcmVQcm9wZXJ0aWVzLmxvYWQoamF2YS5pby5GaWxlSW5wdXRTdHJlYW0oa2V5c3RvcmVQcm9wZXJ0aWVzRmlsZSkpCn0KCmFuZHJvaWQgewogICAgbmFtZXNwYWNlID0gImlkLnRha3RlcmJhdGFzLnlheWFzYW5maW5hbmNlIgogICAgY29tcGlsZVNkayA9IDM2CiAgICBuZGtWZXJzaW9uID0gIjI3LjAuMTIwNzc5NzMiCgogICAgY29tcGlsZU9wdGlvbnMgewogICAgICAgIHNvdXJjZUNvbXBhdGliaWxpdHkgPSBKYXZhVmVyc2lvbi5WRVJTSU9OXzE3CiAgICAgICAgdGFyZ2V0Q29tcGF0aWJpbGl0eSA9IEphdmFWZXJzaW9uLlZFUlNJT05fMTcKICAgIH0KCiAgICBrb3RsaW5PcHRpb25zIHsKICAgICAgICBqdm1UYXJnZXQgPSAiMTciCiAgICB9CgogICAgc2lnbmluZ0NvbmZpZ3MgewogICAgICAgIGlmIChrZXlzdG9yZVByb3BlcnRpZXNGaWxlLmV4aXN0cygpKSB7CiAgICAgICAgICAgIGNyZWF0ZSgiZml4ZWQiKSB7CiAgICAgICAgICAgICAgICBrZXlBbGlhcyA9IGtleXN0b3JlUHJvcGVydGllc1sia2V5QWxpYXMiXSBhcyBTdHJpbmcKICAgICAgICAgICAgICAgIGtleVBhc3N3b3JkID0ga2V5c3RvcmVQcm9wZXJ0aWVzWyJrZXlQYXNzd29yZCJdIGFzIFN0cmluZwogICAgICAgICAgICAgICAgc3RvcmVGaWxlID0gZmlsZShrZXlzdG9yZVByb3BlcnRpZXNbInN0b3JlRmlsZSJdIGFzIFN0cmluZykKICAgICAgICAgICAgICAgIHN0b3JlUGFzc3dvcmQgPSBrZXlzdG9yZVByb3BlcnRpZXNbInN0b3JlUGFzc3dvcmQiXSBhcyBTdHJpbmcKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KCiAgICBkZWZhdWx0Q29uZmlnIHsKICAgICAgICBhcHBsaWNhdGlvbklkID0gImlkLnRha3RlcmJhdGFzLnlheWFzYW5maW5hbmNlIgogICAgICAgIG1pblNkayA9IDIxCiAgICAgICAgdGFyZ2V0U2RrID0gMzYKICAgICAgICB2ZXJzaW9uQ29kZSA9IGZsdXR0ZXIudmVyc2lvbkNvZGUKICAgICAgICB2ZXJzaW9uTmFtZSA9IGZsdXR0ZXIudmVyc2lvbk5hbWUKICAgIH0KCiAgICBidWlsZFR5cGVzIHsKICAgICAgICByZWxlYXNlIHsKICAgICAgICAgICAgLy8gS3VuY2kgdGV0YXAgZWtzcGxpc2l0IGJpbGEga2V5LnByb3BlcnRpZXMgYWRhOyBiaWxhIHRpZGFrIGFkYSwKICAgICAgICAgICAgLy8gcGFrYWkgZGVidWcgc2VwZXJ0aSBzZW11bGEgKGJ1aWxkIHRpZGFrIHBlcm5haCBnYWdhbCBrYXJlbmEgc2lnbmluZykuCiAgICAgICAgICAgIC8vIEtPTlNFS1VFTlNJIEpVSlVSOiBBUEsgaW5pIG1lbWFrYWkga3VuY2kgZGVidWcgdGV0YXAgKGJ1a2FuIGt1bmNpCiAgICAgICAgICAgIC8vIHJlbGVhc2UpLiB2MS4wLjUgdGV0YXAgVElEQUsgYmlzYSBtZW5pbXBhIHYxLjAuMyB5YW5nIHRlcnBhc2FuZywKICAgICAgICAgICAgLy8ga2FyZW5hIHYxLjAuMyBkaXRhbmRhdGFuZ2FuaSBrdW5jaSBhY2FrIHlhbmcgc3VkYWggaGlsYW5nIOKAlCBidXR1aAogICAgICAgICAgICAvLyBzYXR1IGthbGkgdW5pbnN0YWxsIHRlcmFraGlyLCBiYXJ1IHNldGVsYWggaXR1IHVwZGF0ZSBiaXNhIG1lbmltcGEuCiAgICAgICAgICAgIHNpZ25pbmdDb25maWcgPSBpZiAoa2V5c3RvcmVQcm9wZXJ0aWVzRmlsZS5leGlzdHMoKSkgewogICAgICAgICAgICAgICAgc2lnbmluZ0NvbmZpZ3MuZ2V0QnlOYW1lKCJmaXhlZCIpCiAgICAgICAgICAgIH0gZWxzZSB7CiAgICAgICAgICAgICAgICBzaWduaW5nQ29uZmlncy5nZXRCeU5hbWUoImRlYnVnIikKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQoKZmx1dHRlciB7CiAgICBzb3VyY2UgPSAiLi4vLi4iCn0K
+plugins {
+    id("com.android.application")
+    id("kotlin-android")
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Kunci TETAP eksplisit (v1.0.5): baca android/key.properties bila ada.
+// Latar: cara lama (decode keystore ke ~/.android/debug.keystore lalu berharap
+// AGP memakainya) TERBUKTI gagal di log run #52 — sidik jari keystore di runner
+// 42:D9:F0:55:...:E7, tapi sidik jari APK hasil build 60aaede2:... (kunci debug
+// baru yang dibuat AGP sendiri di tiap runner). Karena itu release memakai
+// signing config EKSPLISIT dari key.properties. Bila key.properties tidak ada
+// (mis. build lokal), fallback ke signingConfigs debug supaya build tetap jalan.
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    namespace = "id.takterbatas.yayasanfinance"
+    compileSdk = 36
+    ndkVersion = "27.0.12077973"
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("fixed") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
+    defaultConfig {
+        applicationId = "id.takterbatas.yayasanfinance"
+        minSdk = 21
+        targetSdk = 36
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // Kunci tetap eksplisit bila key.properties ada; bila tidak ada,
+            // pakai debug seperti semula (build tidak pernah gagal karena signing).
+            // KONSEKUENSI JUJUR: APK ini memakai kunci debug tetap (bukan kunci
+            // release). v1.0.5 tetap TIDAK bisa menimpa v1.0.3 yang terpasang,
+            // karena v1.0.3 ditandatangani kunci acak yang sudah hilang — butuh
+            // satu kali uninstall terakhir, baru setelah itu update bisa menimpa.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("fixed")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
