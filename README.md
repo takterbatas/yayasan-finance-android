@@ -24,8 +24,14 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
   (bukan pemasukan/pengeluaran).
 - Anggaran tahunan + realisasi + peringatan bila ≥ 90%.
 - Laporan keuangan + **Export CSV nyata** (file tersimpan/dibagikan dari HP).
+  Donat realisasi anggaran mengikuti periode yang dipilih (Bulanan:
+  anggaran bulanan = tahunan/12; Tahunan: anggaran penuh).
 - Audit log (tidak bisa dihapus dari aplikasi) + notifikasi in-app.
 - Lampiran bukti transaksi (pilih file lokal, bisa dibuka dari detail).
+- **Backup & Pulihkan Data** (Pengaturan): export semua data ke satu file
+  JSON, pulihkan kembali setelah install ulang. Baca "Backup dulu" di bawah.
+- Tombol **+ di tengah bawah** (lingkaran navy, menonjol dari bar navigasi)
+  untuk Tambah Transaksi, dari semua tab.
 
 ## Akun demo (ditampilkan juga di halaman login)
 | Peran | Email | Password |
@@ -64,6 +70,21 @@ flutter test
 flutter build apk --release
 ```
 
+## Backup dulu — sebelum update / uninstall (v1.0.1)
+APK masih **signing debug**, jadi update ke versi baru **belum tentu bisa
+menimpa** versi lama ("App not installed") dan data di HP hilang kalau Anda
+uninstall tanpa backup.
+**Urutan aman sebelum update:**
+1. Di aplikasi lama: Pengaturan → **Backup Data** → simpan file
+   `yayasan-finance-backup-YYYYMMDD-HHMM.json` (ke Download / bagikan ke
+   diri sendiri). File ini berisi semua transaksi, jurnal, kas/bank,
+   anggaran, persetujuan, dan audit log (akun pengguna tidak ikut —
+   akun demo sudah ada di instalasi baru).
+2. Baru uninstall (bila install baru menolak menimpa) → install APK baru.
+3. Di aplikasi baru: Pengaturan → **Pulihkan Data** → pilih file backup
+   tadi. Semua data kembali; saldo dihitung ulang dari transaksi.
+4. Cek Dashboard: total harus sama seperti sebelum backup.
+
 ## Signing & update — BACA DULU
 - APK pertama memakai **signing debug** (seperti build hijau Berkas Siswa).
 - Pelajaran dari Berkas Siswa: APK debug dari build yang berbeda **tidak
@@ -92,5 +113,27 @@ flutter build apk --release
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
-**v1.0.0 (build 1)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
+**v1.0.1 (build 2)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7.
+
+### Yang berubah di v1.0.1 (dari screenshot HP user v1.0.0)
+1. Filter Transaksi tidak lagi meluber — baris chip + dropdown unit bisa
+   di-scroll horizontal, semua terlihat penuh.
+2. Daftar transaksi punya padding bawah 96px — item terakhir tidak lagi
+   tertutup tombol +.
+3. Donat Realisasi Anggaran mengikuti periode yang dipilih (Bulanan:
+   anggaran/12 vs pengeluaran bulan itu; Tahunan: anggaran penuh vs
+   pengeluaran tahun itu) + label periode jelas ("Realisasi Anggaran —
+   Januari 2025"). Export CSV juga mengikuti periode yang dipilih.
+   Catatan jujur: karena pengeluaran bulanan data contoh Jan–Mei
+   (Rp 37.494.000) lebih besar dari 1/12 anggaran tahunan (Rp 25.000.000),
+   donat Januari menampilkan ~150% + peringatan ≥ 90%. Itu hasil hitung
+   yang benar dari data contoh, bukan angka hardcode. Juni menampilkan
+   7,8% dan Tahunan 63%.
+4. Lampiran di Detail Transaksi hanya menampilkan nama file (1 baris,
+   ellipsis), tanpa path mentah `/data/user/0/...`. Tombol Lihat tetap ada.
+5. **Baru: Backup & Pulihkan Data** di Pengaturan (lihat di atas).
+6. **Baru: tombol + di tengah bawah** — lingkaran navy dengan ikon +
+   putih, menonjol ke atas dari bar navigasi (BottomAppBar ber-notch),
+   2 item navigasi di kiri dan 2 di kanan. Ketuk + membuka Tambah
+   Transaksi dari semua tab (kecuali Auditor yang read-only).
