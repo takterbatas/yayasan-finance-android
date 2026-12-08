@@ -454,6 +454,73 @@ class AppDb {
     return removed;
   }
 
+  // ================= BACKUP & PULIHKAN (v1.0.1) =================
+  // Backup = satu file JSON berisi SEMUA data keuangan (transaksi, jurnal,
+  // kas/bank, anggaran, persetujuan, audit log, notifikasi). Dipakai sebelum
+  // uninstall/update — karena APK masih signing debug, update TIDAK selalu
+  // bisa menimpa versi lama, dan tanpa backup data di HP akan hilang.
+  // Akun pengguna (users) SENGAJA tidak ikut dibackup: berisi hash password,
+  // dan akun demo sudah ada di instalasi baru (seed).
+  static const _backupTables = [
+    'organizations', 'organizational_units', 'cash_bank_accounts', 'budgets',
+    'transactions', 'journal_entries', 'journal_lines', 'approvals',
+    'attachments', 'notifications', 'audit_logs',
+  ];
+
+  Future<Map<String, Object?>> exportBackup() async {
+    final d = await db;
+    final tables = <String, Object?>{};
+    for (final t in _backupTables) {
+      tables[t] = await d.query(t);
+    }
+    return {
+      'app': 'yayasan-finance',
+      'formatVersion': 1,
+      'exportedAt': _now(),
+      'tables': tables,
+    };
+  }
+
+  /// Pulihkan dari file backup. MENGGANTI semua data saat ini dengan isi
+  /// backup (bukan digabung) — UI wajib meminta konfirmasi dulu.
+  /// Mengembalikan jumlah transaksi yang dipulihkan.
+  Future<int> importBackup(Map<String, Object?> data, AppUser by) async {
+    if (data['app'] != 'yayasan-finance') {
+      throw StateError('File ini bukan backup Yayasan Finance.');
+    }
+    final tables = data['tables'];
+    if (tables is! Map) throw StateError('Isi file backup tidak valid (tabel tidak ditemukan).');
+    final d = await db;
+    var txCount = 0;
+    await d.transaction((txn) async {
+      // Hapus data lama (anak dulu, baru induk) lalu isi dari backup.
+      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations']) {
+        await txn.delete(t);
+      }
+      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs'];
+      for (final t in order) {
+        final rows = tables[t];
+        if (rows is! List) continue;
+        for (final row in rows) {
+          if (row is! Map) continue;
+          await txn.insert(t, Map<String, Object?>.from(row), conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      txCount = tables['transactions'] is List ? (tables['transactions'] as List).length : 0;
+      // Hitung ulang saldo dari saldo awal + transaksi DISETUJUI yang dipulihkan,
+      // supaya saldo selalu konsisten dengan transaksi (bukan sekadar angka tersimpan).
+      await txn.rawUpdate('''UPDATE cash_bank_accounts SET current_balance = opening_balance +
+        COALESCE((SELECT SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END)
+                  FROM transactions WHERE account_id = cash_bank_accounts.id AND status='disetujui'), 0)''');
+      await txn.insert('audit_logs', {
+        'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
+        'action': 'Pulihkan data dari backup ($txCount transaksi) — data lama diganti',
+        'module': 'Pengaturan', 'record_id': null, 'detail': null, 'created_at': _now(),
+      });
+    });
+    return txCount;
+  }
+
   // ================= SEED (data contoh, ditandai is_seed=1) =================
   Future<void> _seed(Database d) async {
     final now = _now();
