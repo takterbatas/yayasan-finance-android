@@ -15,6 +15,7 @@ import 'screens/transactions_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/payables_screen.dart';
 import 'screens/receivables_screen.dart';
+import 'screens/settings_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
