@@ -73,5 +73,5 @@ void main() {
       expect(formatRp(5000000), 'Rp 5.000.000');
       expect(formatRp(0), 'Rp 0');
     });
-  }
+  });
 }
