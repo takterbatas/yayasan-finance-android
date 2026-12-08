@@ -46,7 +46,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _exportCsv() async {
     setState(() => _exporting = true);
     try {
-      final txs = await _loadTx();
+      final all = await _loadTx();
+      // Export mengikuti periode yang dipilih (sama seperti donat & ringkasan).
+      final txs = (_period == 'Bulanan'
+          ? all.where((t) => t.date.startsWith('$_year-${_month.toString().padLeft(2, '0')}'))
+          : all.where((t) => t.date.startsWith('$_year'))).toList();
       final income = txs.where((t) => t.isIncome).fold<int>(0, (a, t) => a + t.amount);
       final expense = txs.where((t) => !t.isIncome).fold<int>(0, (a, t) => a + t.amount);
       final csv = _csv(txs, income, expense);
@@ -82,14 +86,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final s = snap.data![1] as ({int income, int expense, int balance, int pending});
         final txs = snap.data![2] as List<Tx>;
         final budget = budgets.isEmpty ? null : budgets.first;
-        final realized = budget?.realized ?? s.expense;
-        final anggaran = budget?.amount ?? 0;
-        final percent = anggaran > 0 ? realized / anggaran * 100 : 0.0;
+        final anggaranTahunan = budget?.amount ?? 0;
+        // v1.0.1 — donat MENGIKUTI periode yang dipilih (sebelumnya selalu tahunan
+        // sementara Ringkasan di bawahnya bulanan, sehingga tidak nyambung):
+        // Bulanan: anggaran bulanan = anggaran tahunan / 12, realisasi =
+        //   pengeluaran DISETUJUI di bulan itu.
+        // Tahunan/Kustom: anggaran tahunan penuh, realisasi = pengeluaran
+        //   DISETUJUI di tahun itu. Persen tidak pernah di-hardcode.
         final inPeriod = _period == 'Bulanan'
             ? txs.where((t) => t.date.startsWith('$_year-${_month.toString().padLeft(2, '0')}'))
             : txs.where((t) => t.date.startsWith('$_year'));
         final inMonth = inPeriod.where((t) => t.isIncome).fold<int>(0, (a, t) => a + t.amount);
         final exMonth = inPeriod.where((t) => !t.isIncome).fold<int>(0, (a, t) => a + t.amount);
+        final anggaran = _period == 'Bulanan' ? anggaranTahunan ~/ 12 : anggaranTahunan;
+        final realized = exMonth;
+        final percent = anggaran > 0 ? realized / anggaran * 100 : 0.0;
+        final periodLabel = _period == 'Bulanan' ? '${_bulan[_month - 1]} $_year' : 'Tahun $_year';
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -114,13 +126,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(children: [
-                  DropdownButtonFormField<int>(
-                    value: _month,
-                    decoration: const InputDecoration(labelText: 'Periode'),
-                    items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text('${_bulan[i]} $_year'))),
-                    onChanged: (v) => setState(() => _month = v ?? 6),
-                  ),
+                  if (_period == 'Bulanan')
+                    DropdownButtonFormField<int>(
+                      value: _month,
+                      decoration: const InputDecoration(labelText: 'Periode'),
+                      items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text('${_bulan[i]} $_year'))),
+                      onChanged: (v) => setState(() => _month = v ?? 6),
+                    )
+                  else
+                    InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Periode'),
+                      child: Text('Tahun $_year', style: const TextStyle(fontSize: 15)),
+                    ),
                   const SizedBox(height: 12),
+                  Text('Realisasi Anggaran — $periodLabel', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
                   DonutWidget(percent: percent),
                   const SizedBox(height: 14),
                   _moneyRow('Anggaran', anggaran, AppColors.primary),
