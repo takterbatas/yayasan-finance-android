@@ -70,10 +70,13 @@ flutter test
 flutter build apk --release
 ```
 
-## Backup dulu — sebelum update / uninstall (v1.0.1)
-APK masih **signing debug**, jadi update ke versi baru **belum tentu bisa
-menimpa** versi lama ("App not installed") dan data di HP hilang kalau Anda
-uninstall tanpa backup.
+## Backup dulu — sebelum update / uninstall
+APK memakai **signing debug**. Mulai v1.0.2 kunci debug-nya TETAP (satu
+keystore yang sama di semua build), jadi update v1.0.2 → v1.0.3 dst. bisa
+menimpa tanpa uninstall. Tapi update ke v1.0.2 dari v1.0.0/v1.0.1 **masih
+butuh satu kali uninstall**, karena kunci debug lama (dibuat baru tiap
+runner GitHub) sudah hilang selamanya — tidak ada cara membuat v1.0.2
+menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 **Urutan aman sebelum update:**
 1. Di aplikasi lama: Pengaturan → **Backup Data** → simpan file
    `yayasan-finance-backup-YYYYMMDD-HHMM.json` (ke Download / bagikan ke
@@ -86,16 +89,24 @@ uninstall tanpa backup.
 4. Cek Dashboard: total harus sama seperti sebelum backup.
 
 ## Signing & update — BACA DULU
-- APK pertama memakai **signing debug** (seperti build hijau Berkas Siswa).
-- Pelajaran dari Berkas Siswa: APK debug dari build yang berbeda **tidak
-  selalu bisa menimpa** APK debug sebelumnya ("App not installed") dan
-  perbaikan signing yang gagal justru membuat tidak ada APK sama sekali.
+- APK memakai **signing debug** dengan kunci TETAP mulai v1.0.2:
+  file `android/debug.keystore.b64` (base64 dari keystore debug standar
+  Android, alias `androiddebugkey`, berlaku sampai 2054) di-decode oleh
+  workflow ke `~/.android/debug.keystore` SEBELUM build, jadi semua build
+  memakai tanda tangan yang sama. Gradle TIDAK diubah sama sekali
+  (`signingConfig = signingConfigs.getByName("debug")`) — pelajaran dari
+  Berkas Siswa: logika keystore di `build.gradle.kts` membuat build gagal
+  4 kali; di sini yang berubah hanya keystore-nya, bukan logika Gradle.
+- Kunci v1.0.0/v1.0.1 sudah hilang (dibuat baru tiap runner), jadi
+  v1.0.2 **masih butuh satu kali uninstall** — setelah itu update
+  berikutnya bisa menimpa langsung.
 - Karena itu: **jangan hapus/uninstall versi terpasang sebelum ada build
   baru yang hijau dan artifact-nya terverifikasi ada.** Urutan yang benar:
-  build hijau → artifact terverifikasi → baru install.
-- Untuk update yang bisa menimpa tanpa uninstall, diperlukan satu kunci
-  release tetap (keystore) yang dipakai di semua build berikutnya. Itu
-  disiapkan di fase berikutnya, sebelum aplikasi disebar luas.
+  build hijau → artifact terverifikasi → backup → baru install.
+- File workflow (`.github/workflows/build-apk.yml`) TIDAK bisa ditulis
+  lewat konektor GitHub (izin Workflow) — perubahan workflow v1.0.2
+  (step decode keystore) harus ditempel manual via web. Lihat
+  IMPLEMENTATION_STATUS.md.
 
 ## Supabase (fase berikutnya)
 - Isi `.env.example` → salin menjadi `.env` dan isi `SUPABASE_URL` +
@@ -113,8 +124,19 @@ uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
-**v1.0.1 (build 2)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
+**v1.0.2 (build 3)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7.
+
+### Yang berubah di v1.0.2 (satu tujuan: update bisa menimpa)
+- Kunci debug TETAP (`android/debug.keystore.b64`, alias
+  `androiddebugkey`, fingerprint SHA256 sertifikat
+  `42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7`)
+  di-decode workflow ke `~/.android/debug.keystore` sebelum build.
+  Mulai v1.0.2, update berikutnya bisa menimpa tanpa uninstall.
+- Jujur: v1.0.2 sendiri MASIH butuh satu kali uninstall dari
+  v1.0.0/v1.0.1 (kunci lama sudah hilang). Urutan aman: Backup di
+  v1.0.1 → uninstall → install v1.0.2 → Pulihkan Data.
+- Tidak ada perubahan fitur lain di v1.0.2.
 
 ### Yang berubah di v1.0.1 (dari screenshot HP user v1.0.0)
 1. Filter Transaksi tidak lagi meluber — baris chip + dropdown unit bisa
