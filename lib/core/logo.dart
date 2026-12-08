@@ -1,11 +1,46 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../data/logo_asset.dart';
 import 'theme.dart';
 
-/// Logo Yayasan Finance: buku terbuka hijau-biru dengan figur orang,
-/// digambar dengan CustomPainter (tanpa file aset eksternal).
+/// Logo resmi Yayasan Darul Fiqhi Abadi (PNG base64, lihat lib/data/logo_asset.dart).
+/// Dipakai di Splash, Login, Drawer, Dashboard, Tentang Aplikasi, dan kop PDF.
+/// Logo aplikasi YaFi yang baru masih menunggu pilihan user (v3) — bila sudah
+/// dipilih, logo aplikasi diganti di sini tanpa mengubah logo yayasan ini.
+/// Bila data logo rusak (tidak pernah terjadi bila base64 utuh), tampilkan
+/// logo gambar generik lama sebagai fallback.
 class YayasanLogo extends StatelessWidget {
   final double size;
   const YayasanLogo({super.key, this.size = 96});
+
+  static Uint8List? _bytes;
+  static bool _tried = false;
+
+  static Uint8List? get _logoBytes {
+    if (!_tried) {
+      _tried = true;
+      _bytes = yayasanLogoBytes;
+    }
+    return _bytes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _logoBytes;
+    if (bytes != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size / 2),
+        child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => _FallbackLogo(size: size)),
+      );
+    }
+    return _FallbackLogo(size: size);
+  }
+}
+
+class _FallbackLogo extends StatelessWidget {
+  final double size;
+  const _FallbackLogo({required this.size});
   @override
   Widget build(BuildContext context) => SizedBox(
         width: size,

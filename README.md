@@ -1,7 +1,12 @@
-# Yayasan Finance — Sistem Keuangan Yayasan
+# YaFi — Sistem Keuangan Yayasan (dulu: Yayasan Finance)
 
 Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 **Transparan • Akuntabel • Profesional.**
+
+> **Nama aplikasi: YaFi** (Y besar, F besar). Package Android tetap
+> `id.takterbatas.yayasanfinance` supaya update bisa menimpa versi lama.
+> Yayasan: **Yayasan Darul Fiqhi Abadi** (Dusun Ngepung, Desa Rejosari,
+> Kecamatan Deket, Kabupaten Lamongan 62991, Telp (0322) 317328).
 
 > **Keputusan user (2026-12-08): OFFLINE DULU, Supabase menyusul.**
 > Aplikasi ini memakai **SQLite lokal** sebagai sumber data utama. Supabase
@@ -10,7 +15,7 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 > yang diberikan user.
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
-- Login lokal + sesi tersimpan (3 akun demo di bawah).
+- Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor).
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
   transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode.
 - Transaksi pemasukan/pengeluaran: tambah, ubah/hapus draft, ajukan, cari/filter.

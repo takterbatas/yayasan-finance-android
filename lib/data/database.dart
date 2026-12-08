@@ -3,6 +3,21 @@ import 'package:sqflite/sqflite.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 
+/// 10 lembaga/unit Yayasan Darul Fiqhi Abadi (master data, v1.0.7).
+/// Dipakai seed master_units + tabel legacy organizational_units.
+const List<String> darulFiqhiUnits = [
+  'Pondok Pesantren Putra',
+  'Pondok Pesantren Putri',
+  'Kesslog',
+  'Litbang',
+  'Kesehatan',
+  'Pembangunan',
+  'Lazisda',
+  'MTs Al-Ihsan',
+  'MA Al-Ihsan',
+  'MADIN',
+];
+
 /// Lapisan data SQLite lokal (Phase 1 — OFFLINE).
 /// Semua saldo/total dihitung dari tabel ini, bukan angka hardcode di UI.
 /// Struktur repository dibuat siap diganti implementasi Supabase di fase
@@ -20,17 +35,25 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 2, onCreate: (d, v) async {
+    return openDatabase(path, version: 3, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
+      await _createV3Tables(d);
       await _seed(d);
       await _seedDebts(d);
+      await _seedMasterData(d);
     }, onUpgrade: (d, oldV, newV) async {
       // Migrasi AMAN untuk pengguna v1.0.2 (DB versi 1): tabel baru dibuat
       // bila belum ada, data lama (transaksi, saldo) TIDAK disentuh.
       if (oldV < 2) {
         await _createV2Tables(d);
         await _seedDebts(d);
+      }
+      if (oldV < 3) {
+        // v1.0.7: Master Data (kategori, unit) + akun Super Admin.
+        await _createV3Tables(d);
+        await _seedMasterData(d);
+        await _migrateOrgToDarulFiqhi(d);
       }
     });
   }
@@ -139,6 +162,80 @@ class AppDb {
     await d.execute('CREATE INDEX IF NOT EXISTS idx_rcv_due ON receivables(due_date)');
     await d.execute('CREATE INDEX IF NOT EXISTS idx_pay_due ON payables(due_date)');
     await d.execute('CREATE INDEX IF NOT EXISTS idx_rec_acc ON reconciliations(account_id)');
+  }
+
+  /// Tabel v1.0.7 (DB versi 3): Master Data (kategori, unit).
+  /// CREATE TABLE IF NOT EXISTS supaya onUpgrade aman dijalankan ulang.
+  /// CATATAN: Syahriyah TIDAK ada di aplikasi ini (ditangani aplikasi lain,
+  /// koreksi user 2026-12-08) — tidak ada tabel/aturan Syahriyah.
+  Future<void> _createV3Tables(DatabaseExecutor d) async {
+    await d.execute('''CREATE TABLE IF NOT EXISTS master_categories(
+      id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, UNIQUE(type, name))''');
+    await d.execute('''CREATE TABLE IF NOT EXISTS master_units(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+      active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL)''');
+  }
+
+  /// Seed Master Data (hanya bila tabel masih kosong — aman untuk onUpgrade).
+  /// Kategori dari daftar hardcode lama; unit = 10 lembaga Darul Fiqhi Abadi.
+  /// Juga menambah akun demo Super Admin (sebelumnya tidak ada yang bisa
+  /// login sebagai Super Admin, padahal hanya peran itu yang bisa kelola
+  /// pengguna & Master Data).
+  Future<void> _seedMasterData(DatabaseExecutor d) async {
+    final now = _now();
+    final catCount = await d.rawQuery('SELECT COUNT(*) AS c FROM master_categories');
+    if ((catCount.first['c'] as num).toInt() == 0) {
+      // Kategori agregat: Bendahara input JUMLAH AGREGAT (mis. terima
+      // Rp 5.000.000 selama beberapa hari ditulis 5 juta dalam satu transaksi).
+      // 'Syahriyah' / 'Pembayaran Santri' menampung setoran lump-sum dari
+      // aplikasi Syahriyah lain — TANPA rincian per santri di aplikasi ini.
+      const income = ['Donasi', 'Donasi Pendidikan', 'Donasi Sosial', 'Infaq', 'Shadaqah', 'Zakat', 'SPP Santri', 'Syahriyah', 'Pembayaran Santri', 'Biaya Pendidikan', 'Pendapatan Usaha', 'Bantuan Lembaga', 'Pendapatan Lainnya'];
+      const expense = ['Gaji Guru', 'Honorarium', 'Operasional', 'Pembelian ATK', 'Pembelian Buku', 'Listrik & Air', 'Pemeliharaan', 'Kegiatan Pendidikan', 'Transportasi', 'Kegiatan Sosial', 'Pengadaan', 'Beban Lainnya'];
+      var i = 0;
+      for (final c in income) {
+        i++;
+        await d.insert('master_categories', {'id': 'cat-in-$i', 'type': 'pemasukan', 'name': c, 'active': 1, 'sort_order': i, 'created_at': now});
+      }
+      i = 0;
+      for (final c in expense) {
+        i++;
+        await d.insert('master_categories', {'id': 'cat-ex-$i', 'type': 'pengeluaran', 'name': c, 'active': 1, 'sort_order': i, 'created_at': now});
+      }
+    }
+    final unitCount = await d.rawQuery('SELECT COUNT(*) AS c FROM master_units');
+    if ((unitCount.first['c'] as num).toInt() == 0) {
+      for (var i = 0; i < darulFiqhiUnits.length; i++) {
+        await d.insert('master_units', {'id': 'mu-${i + 1}', 'name': darulFiqhiUnits[i], 'active': 1, 'sort_order': i + 1, 'created_at': now});
+      }
+    }
+    // Akun demo Super Admin (baru di v1.0.7).
+    await d.insert('users',
+        {'id': 'u-admin', 'name': 'Administrator', 'email': 'admin@yayasan.or.id',
+         'password_hash': hashPassword('admin123', 'u-admin'), 'salt': 'u-admin',
+         'role': 'super_admin', 'unit': null, 'active': 1, 'created_at': now},
+        conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  /// Migrasi nama yayasan contoh → Yayasan Darul Fiqhi Abadi (upgrade dari
+  /// DB lama). Alamat & telepon resmi dari user (2026-12-08); bisa diubah
+  /// admin di Pengaturan → Profil Yayasan.
+  Future<void> _migrateOrgToDarulFiqhi(DatabaseExecutor d) async {
+    await d.update('organizations',
+        {'name': 'Yayasan Darul Fiqhi Abadi',
+         'address': 'Dusun Ngepung, Desa Rejosari, Kecamatan Deket, Kabupaten Lamongan, Kode Pos 62991',
+         'phone': '(0322) 317328', 'email': '', 'npwp': ''},
+        where: "id = 'org-1'");
+    // Unit lama (contoh) diganti 10 lembaga Darul Fiqhi di tabel legacy juga,
+    // supaya konsisten dengan master_units. Transaksi lama KEBAL: unit
+    // tersimpan sebagai teks di tiap transaksi, tidak ikut berubah.
+    await d.delete('organizational_units');
+    final now = _now();
+    for (var i = 0; i < darulFiqhiUnits.length; i++) {
+      await d.insert('organizational_units', {'id': 'unit-${i + 1}', 'org_id': 'org-1', 'name': darulFiqhiUnits[i], 'created_at': now});
+    }
   }
 
   /// Seed piutang/utang contoh (hanya bila tabel masih kosong — aman untuk
@@ -912,16 +1009,176 @@ class AppDb {
     await d.update('notifications', {'is_read': 1});
   }
 
+  /// Unit/Lembaga aktif dari Master Data (v1.0.7). Fallback ke tabel legacy
+  /// bila master_units masih kosong (seharusnya tidak pernah terjadi).
   Future<List<String>> listUnits() async {
     final d = await db;
-    final rows = await d.query('organizational_units', orderBy: 'name ASC');
-    return rows.map((r) => r['name'] as String).toList();
+    final rows = await d.query('master_units', where: 'active = 1', orderBy: 'sort_order ASC, name ASC');
+    if (rows.isNotEmpty) return rows.map((r) => r['name'] as String).toList();
+    final legacy = await d.query('organizational_units', orderBy: 'name ASC');
+    return legacy.map((r) => r['name'] as String).toList();
   }
 
   Future<String> orgName() async {
     final d = await db;
     final rows = await d.query('organizations', limit: 1);
     return rows.isEmpty ? 'Yayasan' : rows.first['name'] as String;
+  }
+
+  Future<OrgProfile> orgProfile() async {
+    final d = await db;
+    final rows = await d.query('organizations', limit: 1);
+    if (rows.isEmpty) return const OrgProfile(name: 'Yayasan', address: '', phone: '', email: '', periodYear: 2025);
+    final r = rows.first;
+    return OrgProfile(
+      name: r['name'] as String,
+      address: (r['address'] as String?) ?? '',
+      phone: (r['phone'] as String?) ?? '',
+      email: (r['email'] as String?) ?? '',
+      periodYear: (r['period_year'] as num?)?.toInt() ?? 2025,
+    );
+  }
+
+  Future<void> updateOrgProfile(OrgProfile p, AppUser by) async {
+    final d = await db;
+    await d.update('organizations',
+        {'name': p.name.trim(), 'address': p.address.trim(), 'phone': p.phone.trim(),
+         'email': p.email.trim(), 'period_year': p.periodYear},
+        where: "id = 'org-1'");
+    await audit(by.id, by.name, 'Ubah Profil Yayasan: ${p.name}', 'Pengaturan');
+  }
+
+  /// Nama pengguna aktif pertama dengan peran tertentu (untuk tanda tangan
+  /// laporan: Bendahara Umum & Ketua Yayasan). Null bila tidak ada.
+  Future<String?> nameByRole(String role) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'role = ? AND active = 1', whereArgs: [role], orderBy: 'created_at ASC', limit: 1);
+    return rows.isEmpty ? null : rows.first['name'] as String;
+  }
+
+  // ================= MASTER DATA (v1.0.7) =================
+  // Diatur admin (Super Admin / Ketua). Kategori & unit dipakai form
+  // transaksi lewat pilih/auto-suggest; nonaktifkan (bukan hapus) supaya
+  // transaksi lama yang memakai nama itu tetap utuh.
+  MasterCategory _catFromRow(Map<String, Object?> r) => MasterCategory(
+        id: r['id'] as String, type: r['type'] as String, name: r['name'] as String,
+        active: (r['active'] as num).toInt() == 1);
+
+  Future<List<MasterCategory>> listCategories(String type) async {
+    final d = await db;
+    final rows = await d.query('master_categories', where: 'type = ?', whereArgs: [type], orderBy: 'sort_order ASC, name ASC');
+    return rows.map(_catFromRow).toList();
+  }
+
+  Future<List<String>> listActiveCategoryNames(String type) async {
+    final cats = await listCategories(type);
+    return cats.where((c) => c.active).map((c) => c.name).toList();
+  }
+
+  Future<void> addCategory(String type, String name, AppUser by) async {
+    final d = await db;
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama kategori tidak boleh kosong.');
+    final dup = await d.query('master_categories', where: 'type = ? AND LOWER(name) = ?', whereArgs: [type, clean.toLowerCase()]);
+    if (dup.isNotEmpty) throw StateError('Kategori "$clean" sudah ada.');
+    await d.insert('master_categories', {'id': _id('cat'), 'type': type, 'name': clean, 'active': 1, 'sort_order': 999, 'created_at': _now()});
+    await audit(by.id, by.name, 'Tambah kategori ${type == 'pemasukan' ? 'pemasukan' : 'pengeluaran'}: $clean', 'Master Data');
+  }
+
+  Future<void> updateCategory(String id, String name, AppUser by) async {
+    final d = await db;
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama kategori tidak boleh kosong.');
+    final cur = await d.query('master_categories', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Kategori tidak ditemukan.');
+    final dup = await d.query('master_categories', where: 'type = ? AND LOWER(name) = ? AND id != ?', whereArgs: [cur.first['type'], clean.toLowerCase(), id]);
+    if (dup.isNotEmpty) throw StateError('Kategori "$clean" sudah ada.');
+    await d.update('master_categories', {'name': clean}, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, 'Ubah kategori ${cur.first['name']} → $clean', 'Master Data');
+  }
+
+  Future<void> setCategoryActive(String id, bool active, AppUser by) async {
+    final d = await db;
+    final cur = await d.query('master_categories', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Kategori tidak ditemukan.');
+    await d.update('master_categories', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, '${active ? 'Aktifkan' : 'Nonaktifkan'} kategori ${cur.first['name']}', 'Master Data');
+  }
+
+  MasterUnit _unitFromRow(Map<String, Object?> r) => MasterUnit(
+        id: r['id'] as String, name: r['name'] as String,
+        active: (r['active'] as num).toInt() == 1);
+
+  Future<List<MasterUnit>> listMasterUnits() async {
+    final d = await db;
+    final rows = await d.query('master_units', orderBy: 'sort_order ASC, name ASC');
+    return rows.map(_unitFromRow).toList();
+  }
+
+  Future<void> addUnit(String name, AppUser by) async {
+    final d = await db;
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama unit tidak boleh kosong.');
+    final dup = await d.query('master_units', where: 'LOWER(name) = ?', whereArgs: [clean.toLowerCase()]);
+    if (dup.isNotEmpty) throw StateError('Unit "$clean" sudah ada.');
+    await d.insert('master_units', {'id': _id('mu'), 'name': clean, 'active': 1, 'sort_order': 999, 'created_at': _now()});
+    await audit(by.id, by.name, 'Tambah unit/lembaga: $clean', 'Master Data');
+  }
+
+  Future<void> updateUnit(String id, String name, AppUser by) async {
+    final d = await db;
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama unit tidak boleh kosong.');
+    final cur = await d.query('master_units', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Unit tidak ditemukan.');
+    final dup = await d.query('master_units', where: 'LOWER(name) = ? AND id != ?', whereArgs: [clean.toLowerCase(), id]);
+    if (dup.isNotEmpty) throw StateError('Unit "$clean" sudah ada.');
+    await d.update('master_units', {'name': clean}, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, 'Ubah unit ${cur.first['name']} → $clean', 'Master Data');
+  }
+
+  Future<void> setUnitActive(String id, bool active, AppUser by) async {
+    final d = await db;
+    final cur = await d.query('master_units', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Unit tidak ditemukan.');
+    await d.update('master_units', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, '${active ? 'Aktifkan' : 'Nonaktifkan'} unit ${cur.first['name']}', 'Master Data');
+  }
+
+  // ---- Rekening Kas & Bank (Master Data) ----
+  Future<List<CashBankAccount>> listActiveAccounts() async {
+    final d = await db;
+    final rows = await d.query('cash_bank_accounts', where: 'active = 1', orderBy: 'name ASC');
+    return rows.map((r) => CashBankAccount(
+      id: r['id'] as String, name: r['name'] as String, type: r['type'] as String,
+      accountNumber: r['account_number'] as String?,
+      openingBalance: (r['opening_balance'] as num).toInt(),
+      currentBalance: (r['current_balance'] as num).toInt(),
+      active: true)).toList();
+  }
+
+  Future<void> addAccount(String name, String type, String? number, int openingBalance, AppUser by) async {
+    final d = await db;
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama rekening tidak boleh kosong.');
+    if (openingBalance < 0) throw StateError('Saldo awal tidak boleh negatif.');
+    final dup = await d.query('cash_bank_accounts', where: 'LOWER(name) = ?', whereArgs: [clean.toLowerCase()]);
+    if (dup.isNotEmpty) throw StateError('Rekening "$clean" sudah ada.');
+    await d.insert('cash_bank_accounts', {
+      'id': _id('acc'), 'name': clean, 'type': type,
+      'account_number': (number ?? '').trim().isEmpty ? null : number!.trim(),
+      'opening_balance': openingBalance, 'current_balance': openingBalance,
+      'active': 1, 'created_at': _now(),
+    });
+    await audit(by.id, by.name, 'Tambah rekening $clean (saldo awal ${formatRp(openingBalance)})', 'Master Data');
+  }
+
+  Future<void> setAccountActive(String id, bool active, AppUser by) async {
+    final d = await db;
+    final cur = await d.query('cash_bank_accounts', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Rekening tidak ditemukan.');
+    await d.update('cash_bank_accounts', {'active': active ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, '${active ? 'Aktifkan' : 'Nonaktifkan'} rekening ${cur.first['name']}', 'Master Data');
   }
 
   /// Hapus SEMUA data contoh (seed). Data transaksi asli pengguna tidak tersentuh.
@@ -964,6 +1221,7 @@ class AppDb {
     'attachments', 'notifications', 'audit_logs',
     'receivables', 'receivable_payments', 'payables', 'payable_payments',
     'reconciliations',
+    'master_categories', 'master_units',
   ];
 
   Future<Map<String, Object?>> exportBackup() async {
@@ -974,7 +1232,7 @@ class AppDb {
     }
     return {
       'app': 'yayasan-finance',
-      'formatVersion': 2,
+      'formatVersion': 3,
       'exportedAt': _now(),
       'tables': tables,
     };
@@ -985,7 +1243,7 @@ class AppDb {
   /// Mengembalikan jumlah transaksi yang dipulihkan.
   Future<int> importBackup(Map<String, Object?> data, AppUser by) async {
     if (data['app'] != 'yayasan-finance') {
-      throw StateError('File ini bukan backup Yayasan Finance.');
+      throw StateError('File ini bukan backup YaFi.');
     }
     final tables = data['tables'];
     if (tables is! Map) throw StateError('Isi file backup tidak valid (tabel tidak ditemukan).');
@@ -993,10 +1251,10 @@ class AppDb {
     var txCount = 0;
     await d.transaction((txn) async {
       // Hapus data lama (anak dulu, baru induk) lalu isi dari backup.
-      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations', 'receivable_payments', 'receivables', 'payable_payments', 'payables', 'reconciliations']) {
+      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations', 'receivable_payments', 'receivables', 'payable_payments', 'payables', 'reconciliations', 'master_categories', 'master_units']) {
         await txn.delete(t);
       }
-      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs', 'receivables', 'receivable_payments', 'payables', 'payable_payments', 'reconciliations'];
+      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs', 'receivables', 'receivable_payments', 'payables', 'payable_payments', 'reconciliations', 'master_categories', 'master_units'];
       for (final t in order) {
         final rows = tables[t];
         if (rows is! List) continue;
@@ -1006,6 +1264,14 @@ class AppDb {
         }
       }
       txCount = tables['transactions'] is List ? (tables['transactions'] as List).length : 0;
+      // Backup lama (format v2, dari v1.0.6 ke bawah) tidak berisi Master Data
+      // dan masih bernama contoh Al-Muttaqin. Bila tabel master
+      // kosong setelah pulihkan, isi ulang dari seed default supaya aplikasi
+      // tidak kehilangan kategori/unit/aturan; bila backup format lama,
+      // migrasikan nama yayasan ke Darul Fiqhi Abadi (alamat & telepon resmi).
+      final mc = await txn.rawQuery('SELECT COUNT(*) AS c FROM master_categories');
+      if ((mc.first['c'] as num).toInt() == 0) await _seedMasterData(txn);
+      if (data['formatVersion'] != 3) await _migrateOrgToDarulFiqhi(txn);
       // Hitung ulang saldo dari saldo awal + transaksi DISETUJUI yang dipulihkan,
       // supaya saldo selalu konsisten dengan transaksi (bukan sekadar angka tersimpan).
       await txn.rawUpdate('''UPDATE cash_bank_accounts SET current_balance = opening_balance +
@@ -1023,10 +1289,11 @@ class AppDb {
   // ================= SEED (data contoh, ditandai is_seed=1) =================
   Future<void> _seed(Database d) async {
     final now = _now();
-    await d.insert('organizations', {'id': 'org-1', 'name': 'Yayasan Pendidikan Al-Muttaqin', 'address': 'Jl. Pendidikan No. 1', 'phone': '(021) 555-0100', 'email': 'info@yayasan.or.id', 'npwp': '-', 'period_year': 2025, 'created_at': now});
-    const units = ['Pendidikan', 'Pesantren', 'Madrasah', 'Sosial', 'Operasional'];
-    for (var i = 0; i < units.length; i++) {
-      await d.insert('organizational_units', {'id': 'unit-${i + 1}', 'org_id': 'org-1', 'name': units[i], 'created_at': now});
+    // Yayasan Darul Fiqhi Abadi (v1.0.7). Alamat & telepon resmi dari user
+    // (2026-12-08); bisa diubah admin di Pengaturan → Profil Yayasan.
+    await d.insert('organizations', {'id': 'org-1', 'name': 'Yayasan Darul Fiqhi Abadi', 'address': 'Dusun Ngepung, Desa Rejosari, Kecamatan Deket, Kabupaten Lamongan, Kode Pos 62991', 'phone': '(0322) 317328', 'email': '', 'npwp': '', 'period_year': 2025, 'created_at': now});
+    for (var i = 0; i < darulFiqhiUnits.length; i++) {
+      await d.insert('organizational_units', {'id': 'unit-${i + 1}', 'org_id': 'org-1', 'name': darulFiqhiUnits[i], 'created_at': now});
     }
     // Akun demo (password sementara — ganti setelah login pertama).
     final users = [

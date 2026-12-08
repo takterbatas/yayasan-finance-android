@@ -15,6 +15,9 @@ class AppUser {
   bool get canInput => role == 'bendahara' || role == 'unit_admin' || role == 'super_admin';
   bool get canApprove => role == 'ketua' || role == 'super_admin';
   bool get canManageUsers => role == 'super_admin';
+  /// Kelola Master Data (kategori, unit, rekening):
+  /// Super Admin dan Ketua. Bendahara/Auditor hanya lihat.
+  bool get canManageMaster => role == 'super_admin' || role == 'ketua';
   String get roleLabel => switch (role) {
         'bendahara' => 'Bendahara',
         'ketua' => 'Ketua Yayasan',
@@ -65,6 +68,33 @@ class Tx {
   });
   bool get isIncome => type == 'pemasukan';
   String get signedAmount => isIncome ? '+${formatRp(amount)}' : '-${formatRp(amount)}';
+}
+
+/// Master Data (v1.0.7) — diatur admin (Super Admin / Ketua), dipakai
+/// Bendahara lewat pilih/auto-suggest di form transaksi.
+class MasterCategory {
+  final String id;
+  final String type; // pemasukan | pengeluaran
+  final String name;
+  final bool active;
+  const MasterCategory({required this.id, required this.type, required this.name, this.active = true});
+}
+
+class MasterUnit {
+  final String id;
+  final String name;
+  final bool active;
+  const MasterUnit({required this.id, required this.name, this.active = true});
+}
+
+/// Profil yayasan (diubah di Pengaturan → Profil Yayasan).
+class OrgProfile {
+  final String name;
+  final String address;
+  final String phone;
+  final String email;
+  final int periodYear;
+  const OrgProfile({required this.name, required this.address, required this.phone, required this.email, required this.periodYear});
 }
 
 class Budget {

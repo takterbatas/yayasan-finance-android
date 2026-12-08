@@ -6,7 +6,12 @@ import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 
-const incomeCategories = ['Donasi', 'Donasi Pendidikan', 'Donasi Sosial', 'Infaq', 'Shadaqah', 'Zakat', 'SPP Santri', 'Biaya Pendidikan', 'Pendapatan Usaha', 'Bantuan Lembaga', 'Pendapatan Lainnya'];
+/// Daftar fallback bila Master Data kosong (seharusnya tidak pernah terjadi —
+/// Master Data di-seed saat instalasi). Sumber utama: Master Data (v1.0.7).
+/// 'Syahriyah' / 'Pembayaran Santri' = setoran AGREGAT lump-sum dari aplikasi
+/// Syahriyah lain (mis. terima Rp 5.000.000 ditulis 5 juta dalam satu
+/// transaksi) — tanpa rincian per santri di aplikasi ini.
+const incomeCategories = ['Donasi', 'Donasi Pendidikan', 'Donasi Sosial', 'Infaq', 'Shadaqah', 'Zakat', 'SPP Santri', 'Syahriyah', 'Pembayaran Santri', 'Biaya Pendidikan', 'Pendapatan Usaha', 'Bantuan Lembaga', 'Pendapatan Lainnya'];
 const expenseCategories = ['Gaji Guru', 'Honorarium', 'Operasional', 'Pembelian ATK', 'Pembelian Buku', 'Listrik & Air', 'Pemeliharaan', 'Kegiatan Pendidikan', 'Transportasi', 'Kegiatan Sosial', 'Pengadaan', 'Beban Lainnya'];
 const paymentMethods = ['Tunai', 'Transfer Bank', 'QRIS', 'Cek/Giro'];
 
@@ -32,6 +37,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   String? _attachName;
   List<CashBankAccount> _accounts = [];
   List<String> _units = ['Pendidikan'];
+  List<String> _incomeCats = incomeCategories;
+  List<String> _expenseCats = expenseCategories;
   bool _loading = true;
   bool _saving = false;
   Tx? _existing;
@@ -44,8 +51,21 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   Future<void> _init() async {
     final repo = context.read<AppState>().repo;
-    _accounts = await repo.listAccounts();
-    _units = await repo.listUnits();
+    // Rekening aktif saja (yang dinonaktifkan di Master Data tidak muncul).
+    // Kategori & unit dari Master Data (diatur admin); fallback ke daftar
+    // lama bila Master Data kosong supaya form tidak pernah kosong.
+    final results = await Future.wait([
+      repo.listActiveAccounts(),
+      repo.listUnits(),
+      repo.listActiveCategoryNames('pemasukan'),
+      repo.listActiveCategoryNames('pengeluaran'),
+    ]);
+    _accounts = results[0] as List<CashBankAccount>;
+    _units = results[1] as List<String>;
+    final inc = results[2] as List<String>;
+    final exp = results[3] as List<String>;
+    if (inc.isNotEmpty) _incomeCats = inc;
+    if (exp.isNotEmpty) _expenseCats = exp;
     if (_accounts.isNotEmpty) _accountId = _accounts.first.id;
     if (widget.existingId != null) {
       _existing = await repo.getTx(widget.existingId!);
@@ -61,11 +81,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       _desc.text = t.description ?? '';
       _attachPath = t.attachmentPath;
       _attachName = t.attachmentName;
+      // Draft lama boleh memakai kategori/unit yang sudah dinonaktifkan —
+      // tetap tampilkan supaya bisa disimpan kembali.
+      if (!_cats.contains(_category)) _cats.add(_category);
+      if (!_units.contains(_unit)) _units = [..._units, _unit];
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  List<String> get _cats => _type == 'pemasukan' ? incomeCategories : expenseCategories;
+  List<String> get _cats => _type == 'pemasukan' ? _incomeCats : _expenseCats;
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime(2035));
@@ -83,6 +107,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     final amount = parseRupiah(_amount.text);
     if (amount <= 0) { showSnack(context, 'Jumlah harus lebih dari Rp 0.', error: true); return; }
     if (_accountId.isEmpty) { showSnack(context, 'Pilih rekening kas/bank.', error: true); return; }
+    // Kategori & unit HARUS dari Master Data (pilih dari daftar/saran) —
+    // ketikan bebas yang tidak ada di daftar ditolak supaya data konsisten.
+    if (!_cats.contains(_category)) { showSnack(context, 'Pilih kategori dari daftar (ketik untuk mencari).', error: true); return; }
+    if (!_units.contains(_unit)) { showSnack(context, 'Pilih unit dari daftar (ketik untuk mencari).', error: true); return; }
     final user = context.read<AppState>().user!;
     setState(() => _saving = true);
     try {
@@ -142,11 +170,22 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 ]),
                 const SizedBox(height: 16),
                 _label('Kategori *'),
-                DropdownButtonFormField<String>(
-                  value: _cats.contains(_category) ? _category : _cats.first,
-                  items: _cats.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                  onChanged: (v) => setState(() => _category = v ?? _cats.first),
-                  decoration: const InputDecoration(),
+                // Auto-suggest dari Master Data: ketik huruf awal → saran muncul.
+                // Key per jenis supaya ganti Pemasukan/Pengeluaran me-reset isian.
+                Autocomplete<String>(
+                  key: ValueKey('cat-$_type'),
+                  initialValue: TextEditingValue(text: _category),
+                  optionsBuilder: (value) {
+                    final q = value.text.toLowerCase();
+                    return _cats.where((c) => q.isEmpty || c.toLowerCase().contains(q));
+                  },
+                  onSelected: (v) => setState(() => _category = v),
+                  fieldViewBuilder: (ctx, controller, focusNode, onSubmit) => TextFormField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    decoration: const InputDecoration(hintText: 'Ketik untuk mencari kategori...'),
+                    onChanged: (v) => _category = v,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _label('Tanggal *'),
@@ -162,11 +201,19 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 TextField(controller: _party, decoration: InputDecoration(hintText: _type == 'pemasukan' ? 'Bapak Ahmad' : 'Toko ATK')),
                 const SizedBox(height: 12),
                 _label('Unit *'),
-                DropdownButtonFormField<String>(
-                  value: _units.contains(_unit) ? _unit : _units.first,
-                  items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
-                  onChanged: (v) => setState(() => _unit = v ?? _units.first),
-                  decoration: const InputDecoration(),
+                Autocomplete<String>(
+                  initialValue: TextEditingValue(text: _unit),
+                  optionsBuilder: (value) {
+                    final q = value.text.toLowerCase();
+                    return _units.where((u) => q.isEmpty || u.toLowerCase().contains(q));
+                  },
+                  onSelected: (v) => setState(() => _unit = v),
+                  fieldViewBuilder: (ctx, controller, focusNode, onSubmit) => TextFormField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    decoration: const InputDecoration(hintText: 'Ketik untuk mencari unit / lembaga...'),
+                    onChanged: (v) => _unit = v,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _label('Jumlah (Rp) *'),

@@ -31,6 +31,12 @@
 - [x] Export CSV nyata (file tersimpan/dibagikan)
 - [x] Export PDF/Excel nyata (v1.0.3)
 - [x] Laporan lanjutan: neraca, buku besar, trial balance (v1.0.3); arus kas formal (v1.0.6)
+- [x] Laporan resmi: kop berlogo, grafik batang + donat kategori, kesimpulan per kategori + %, rincian debet/kredit/saldo berjalan, TTD Ketua + Bendahara; urutan Grafik → Kesimpulan → Rincian (v1.0.7)
+- [x] Periode Semester (S1 Jan–Jun, S2 Jul–Des) + Tahunan dengan struktur laporan yang sama (v1.0.7)
+- [x] Ukuran kertas PDF A4/F4 bisa dipilih di layar Laporan (v1.0.7)
+- [x] Master Data (kategori, unit/lembaga, rekening) diatur admin + auto-suggest di form transaksi; Profil Yayasan (nama/alamat/telp) bisa diubah admin (v1.0.7)
+- [x] Penyesuaian Yayasan Darul Fiqhi Abadi (nama, 10 lembaga, alamat resmi) + rename aplikasi menjadi YaFi, package tetap id.takterbatas.yayasanfinance (v1.0.7)
+- [ ] Logo aplikasi YaFi baru — MENUNGGU pilihan user atas 2 variasi v3 (v1/v2 ditolak)
 
 ## Phase 7 — SECURITY AND AUDIT (sebagian)
 - [x] Audit log append-only, pemisahan tugas, role di lapisan data

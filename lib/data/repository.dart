@@ -27,10 +27,26 @@ abstract class FinanceRepository {
   Future<void> markNotificationsRead();
   Future<List<String>> listUnits();
   Future<String> orgName();
+  Future<OrgProfile> orgProfile();
+  Future<void> updateOrgProfile(OrgProfile p, AppUser by);
+  Future<String?> nameByRole(String role);
   Future<int> clearSeedData(AppUser by);
   Future<Map<String, Object?>> exportBackup();
   Future<int> importBackup(Map<String, Object?> data, AppUser by);
   Future<void> loginAudit(AppUser u);
+  // Master Data (v1.0.7) — diatur admin (Super Admin / Ketua).
+  Future<List<MasterCategory>> listCategories(String type);
+  Future<List<String>> listActiveCategoryNames(String type);
+  Future<void> addCategory(String type, String name, AppUser by);
+  Future<void> updateCategory(String id, String name, AppUser by);
+  Future<void> setCategoryActive(String id, bool active, AppUser by);
+  Future<List<MasterUnit>> listMasterUnits();
+  Future<void> addUnit(String name, AppUser by);
+  Future<void> updateUnit(String id, String name, AppUser by);
+  Future<void> setUnitActive(String id, bool active, AppUser by);
+  Future<List<CashBankAccount>> listActiveAccounts();
+  Future<void> addAccount(String name, String type, String? number, int openingBalance, AppUser by);
+  Future<void> setAccountActive(String id, bool active, AppUser by);
   // Phase 5 — Piutang & Utang (v1.0.3).
   Future<List<Receivable>> listReceivables();
   Future<void> addReceivable(Receivable r, AppUser by);
@@ -84,11 +100,26 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<void> markNotificationsRead() => _db.markNotificationsRead();
   @override Future<List<String>> listUnits() => _db.listUnits();
   @override Future<String> orgName() => _db.orgName();
+  @override Future<OrgProfile> orgProfile() => _db.orgProfile();
+  @override Future<void> updateOrgProfile(OrgProfile p, AppUser by) => _db.updateOrgProfile(p, by);
+  @override Future<String?> nameByRole(String role) => _db.nameByRole(role);
   @override Future<int> clearSeedData(AppUser by) => _db.clearSeedData(by);
   @override Future<Map<String, Object?>> exportBackup() => _db.exportBackup();
   @override Future<int> importBackup(Map<String, Object?> data, AppUser by) => _db.importBackup(data, by);
   @override Future<void> loginAudit(AppUser u) =>
       _db.audit(u.id, u.name, 'Login berhasil', 'Autentikasi');
+  @override Future<List<MasterCategory>> listCategories(String type) => _db.listCategories(type);
+  @override Future<List<String>> listActiveCategoryNames(String type) => _db.listActiveCategoryNames(type);
+  @override Future<void> addCategory(String type, String name, AppUser by) => _db.addCategory(type, name, by);
+  @override Future<void> updateCategory(String id, String name, AppUser by) => _db.updateCategory(id, name, by);
+  @override Future<void> setCategoryActive(String id, bool active, AppUser by) => _db.setCategoryActive(id, active, by);
+  @override Future<List<MasterUnit>> listMasterUnits() => _db.listMasterUnits();
+  @override Future<void> addUnit(String name, AppUser by) => _db.addUnit(name, by);
+  @override Future<void> updateUnit(String id, String name, AppUser by) => _db.updateUnit(id, name, by);
+  @override Future<void> setUnitActive(String id, bool active, AppUser by) => _db.setUnitActive(id, active, by);
+  @override Future<List<CashBankAccount>> listActiveAccounts() => _db.listActiveAccounts();
+  @override Future<void> addAccount(String name, String type, String? number, int openingBalance, AppUser by) => _db.addAccount(name, type, number, openingBalance, by);
+  @override Future<void> setAccountActive(String id, bool active, AppUser by) => _db.setAccountActive(id, active, by);
   @override Future<List<Receivable>> listReceivables() => _db.listReceivables();
   @override Future<void> addReceivable(Receivable r, AppUser by) => _db.addReceivable(r, by);
   @override Future<List<ReceivablePayment>> listReceivablePayments(String id) => _db.listReceivablePayments(id);

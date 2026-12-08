@@ -8,6 +8,8 @@ import 'screens/budget_screen.dart';
 import 'screens/cash_bank_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/master_data_screen.dart';
+import 'screens/org_profile_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/transaction_detail_screen.dart';
 import 'screens/transaction_form_screen.dart';
@@ -33,7 +35,7 @@ class YayasanFinanceApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Yayasan Finance',
+      title: 'YaFi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialRoute: '/',
@@ -52,6 +54,8 @@ class YayasanFinanceApp extends StatelessWidget {
         '/audit-log': (_) => const AuditLogScreen(),
         '/notifications': (_) => const NotificationsScreen(),
         '/users': (_) => const UsersScreen(),
+        '/master-data': (_) => const MasterDataScreen(),
+        '/org-profile': (_) => const OrgProfileScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/transaction-detail') {

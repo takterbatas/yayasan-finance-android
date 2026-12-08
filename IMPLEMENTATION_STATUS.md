@@ -1,9 +1,70 @@
-# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.6+7
+# IMPLEMENTATION_STATUS — YaFi v1.0.7+8 (dulu: Yayasan Finance)
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
 
-## ✅ BARU di v1.0.6+7 — Laporan Arus Kas formal (Phase 6 offline selesai)
+## ✅ BARU di v1.0.7+8 — Penyesuaian Yayasan Darul Fiqhi Abadi + Master Data + Laporan resmi + rename YaFi
+- **Nama aplikasi menjadi "YaFi"** (ejaan tepat: Y besar, F besar): label launcher
+  Android, judul Splash/Login/Dashboard, teks Pengaturan, dan judul MaterialApp.
+  **Package TIDAK berubah** (`id.takterbatas.yayasanfinance`) dan namespace tidak
+  berubah, supaya update tetap bisa menimpa versi lama.
+- **Logo aplikasi YaFi BELUM diganti** — logo v1 (Y emas di navy + koin) dan v2
+  (YF gradasi) ditolak user ("jelek", "kurang elegan"); v3 dibuat dua variasi
+  (emblem lingkaran emas dan flat geometris) dan **menunggu pilihan user**.
+  Sampai user memilih, layar aplikasi masih memakai logo yayasan. Logo yayasan
+  (assets/logo.png) TETAP hanya untuk kop PDF, bukan ikon aplikasi.
+- **Yayasan Darul Fiqhi Abadi** (bukan lagi contoh "Yayasan Pendidikan
+  Al-Muttaqin"): nama + alamat (Dusun Ngepung, Desa Rejosari, Kecamatan Deket,
+  Kabupaten Lamongan, Kode Pos 62991) + Telp (0322) 317328 menjadi default di
+  Profil Yayasan (Pengaturan → Profil Yayasan, tetap bisa diubah admin) dan
+  tampil di kop PDF. Migrasi otomatis mengubah data lama (DB v2 → v3).
+- **Master Data** (menu baru, akses Super Admin & Ketua; Bendahara/Auditor hanya
+  lihat): Kategori Pemasukan, Kategori Pengeluaran, Unit/Lembaga (10 lembaga:
+  Pondok Pesantren Putra/Putri, Kesslog, Litbang, Kesehatan, Pembangunan,
+  Lazisda, MTs Al-Ihsan, MA Al-Ihsan, MADIN), Rekening Kas & Bank — tambah /
+  ubah nama / nonaktifkan. Tabel baru `master_categories`, `master_units`
+  (migrasi v2 → v3, CREATE TABLE IF NOT EXISTS, data lama aman).
+- **Form Tambah Transaksi** mengambil kategori & unit dari Master Data dengan
+  auto-suggest (Autocomplete); fallback ke daftar lama bila master data kosong.
+  Kategori pemasukan mencakup "Syahriyah" / "Pembayaran Santri" sebagai kategori
+  AGREGAT (setoran lump-sum dari aplikasi Syahriyah, mis. Rp 5.000.000 sekaligus)
+  — **TIDAK ada fitur Pembayaran Santri dan TIDAK ada pemecahan otomatis
+  Rp 600.000**: Syahriyah ditangani aplikasi lain; aplikasi ini KHUSUS pelaporan
+  dana masuk/keluar seluruh yayasan. Bendahara hanya input nominal + unit +
+  kategori + tanggal + keterangan.
+- **Akun demo Super Admin** ditambahkan: `admin@yayasan.or.id` / `admin123`
+  ("Administrator") — sebelumnya tidak ada yang bisa login sebagai Super Admin,
+  padahal hanya Super Admin yang bisa kelola pengguna & master data.
+- **Laporan resmi (PDF + layar) dengan urutan cara Pimpinan membaca:
+  1) Grafik, 2) Kesimpulan, 3) Rincian** — Kop berlogo di tiap halaman,
+  grafik batang Pemasukan vs Pengeluaran per bulan + donat per kategori (top 5
+  + "Lainnya"), kesimpulan per kategori (nominal + %), kalimat kesimpulan
+  otomatis, rincian transaksi (Debet/Kredit/Saldo berjalan), lalu Neraca,
+  Trial Balance, Arus Kas, dan Tanda Tangan (Bendahara Umum + Ketua Yayasan).
+- **Periode Semester** ditambahkan (Semester 1: Jan–Jun, Semester 2: Jul–Des,
+  dengan pilihan tahun) di samping Bulanan/Tahunan/Kustom. Semester & tahunan
+  memakai struktur laporan yang sama dan ikut Export PDF/Excel/CSV dengan judul
+  periode yang sesuai ("Laporan Keuangan Semester 1 2026", dst.).
+- **Ukuran kertas PDF bisa dipilih** di layar Laporan: A4 (210×297 mm, default)
+  atau F4/Folio (210×330 mm). Margin dan tabel rincian muat rapi di keduanya.
+- **Kualitas tata letak PDF diuji halaman per halaman** (40 transaksi, A4 5
+  halaman & F4 4 halaman, diperiksa visual): judul bagian tidak yatim, tabel
+  rincian terpotong rapi dengan baris judul + header kolom berulang di tiap
+  halaman, kop + nomor halaman konsisten, blok tanda tangan pindah utuh
+  (tidak terbelah), grafik/kesimpulan tidak terpotong. Perbaikan yang sempat
+  ditemukan saat pengujian: (a) `pw.Container` TERNYATA masih bisa terpotong
+  karena `StatelessWidget` memakai mixin `SpanningWidget` — diganti widget
+  `_KeepTogether` khusus (extends `pw.Widget` langsung, tanpa SpanningWidget);
+  (b) karakter — • − … tidak bisa digambar font Helvetica bawaan paket pdf
+  (hilang saat render) — diganti `-`, `|`, `...`; (c) lebar kolom rincian
+  disesuaikan supaya tanggal/nomor/nilai tidak terpotong dua baris.
+- **Peran Sekretaris masih BELUM didefinisikan user** — tidak ditambahkan.
+- **Versi naik ke 1.0.7+8** — tampil di Drawer, Beranda, Login, Pengaturan.
+- **JUJUR: overwrite tetap belum terbukti** — user akan mencoba install v1.0.7
+  menimpa versi terpasang tanpa uninstall. Jangan klaim terbukti sebelum uji HP
+  itu (sidik jari APK harus sama dengan kunci tetap `42:D9:F0:55:...:E7`).
+
+## ✅ v1.0.6+7 — Laporan Arus Kas formal (Phase 6 offline selesai)
 - **Laporan Arus Kas** (Laporan → Laporan Lanjutan → Arus Kas): saldo awal
   kas & bank, arus kas dari aktivitas **Operasi** (masuk: SPP, Donasi, Infaq,
   Hibah, Lainnya; keluar: Gaji & Honorarium, Operasional, Pendidikan,

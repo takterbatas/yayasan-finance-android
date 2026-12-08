@@ -38,7 +38,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Fallback: bagikan file lewat share sheet.
       final tmp = File('${Directory.systemTemp.path}/$fileName');
       await tmp.writeAsString(jsonStr);
-      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup Yayasan Finance — simpan file ini sebelum uninstall/update.');
+      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup YaFi — simpan file ini sebelum uninstall/update.');
     } catch (e) {
       if (mounted) showSnack(context, 'Backup gagal: $e', error: true);
     } finally {
@@ -108,7 +108,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 12),
         _menu(context, Icons.person_outline, 'Profil Saya', () => _info(context, 'Profil Saya', 'Nama: ${user.name}\nEmail: ${user.email}\nPeran: ${user.roleLabel}\n\nPengubahan profil dan password menyusul di fase berikutnya (saat ini akun demo lokal).')),
         _menu(context, Icons.group_outlined, 'Kelola Pengguna', () => Navigator.pushNamed(context, '/users')),
-        _menu(context, Icons.business_outlined, 'Pengaturan Yayasan', () => _info(context, 'Pengaturan Yayasan', 'Yayasan Pendidikan Al-Muttaqin\nPeriode: 2025\nJl. Pendidikan No. 1\n\nPengubahan profil yayasan menyusul di fase berikutnya.')),
+        _menu(context, Icons.category_outlined, 'Master Data', () => Navigator.pushNamed(context, '/master-data')),
+        _menu(context, Icons.business_outlined, 'Profil Yayasan', () => Navigator.pushNamed(context, '/org-profile')),
         _menu(context, Icons.account_balance_outlined, 'Rekening Bank', () => Navigator.pushNamed(context, '/cash-bank')),
         _menu(context, Icons.notifications_outlined, 'Notifikasi', () => Navigator.pushNamed(context, '/notifications')),
         _menu(context, Icons.security_outlined, 'Keamanan', () => _info(context, 'Keamanan', '• Login memakai akun lokal (SQLite) di Phase 1.\n• Password demo WAJIB diganti saat pindah ke Supabase Auth.\n• Audit log tidak bisa dihapus dari aplikasi.\n• Jangan bagikan password akun demo.')),
@@ -183,7 +184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('Yayasan Finance v1.0.6 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.0.7 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -207,10 +208,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (c) => AlertDialog(
         title: const Text('Tentang Aplikasi'),
         content: Column(mainAxisSize: MainAxisSize.min, children: const [
-          YayasanLogo(size: 64),
+          const YayasanLogo(size: 64),
           SizedBox(height: 10),
-          Text('Yayasan Finance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text('v1.0.6 (build 7)', style: TextStyle(color: AppColors.muted)),
+          Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('v1.0.7 (build 8)', style: TextStyle(color: AppColors.muted)),
           SizedBox(height: 8),
           Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
         ]),

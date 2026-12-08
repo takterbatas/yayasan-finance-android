@@ -19,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   static const demoAccounts = [
+    ('Super Admin', 'admin@yayasan.or.id', 'admin123'),
     ('Bendahara', 'bendahara@yayasan.or.id', 'bendahara123'),
     ('Ketua Yayasan', 'ketua@yayasan.or.id', 'ketua123'),
     ('Auditor (read-only)', 'auditor@yayasan.or.id', 'auditor123'),
@@ -54,7 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 24),
             const YayasanLogo(size: 96),
             const SizedBox(height: 14),
-            const Text('Yayasan Finance', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const Text('YaFi', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const Text('Sistem Keuangan Yayasan', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 28),
             TextField(
@@ -131,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('v1.0.6 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.0.7 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),
