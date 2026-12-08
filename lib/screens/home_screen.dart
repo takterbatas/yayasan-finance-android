@@ -96,7 +96,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('Yayasan Finance', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.0.2 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.0.3 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -104,6 +104,8 @@ class _AppDrawer extends StatelessWidget {
         _item(context, Icons.bar_chart_outlined, 'Laporan', () => onNavigate(2)),
         _item(context, Icons.account_balance_wallet_outlined, 'Anggaran', () => Navigator.pushNamed(context, '/budgets')),
         _item(context, Icons.account_balance_outlined, 'Kas & Bank', () => Navigator.pushNamed(context, '/cash-bank')),
+        _item(context, Icons.handshake_outlined, 'Piutang', () => Navigator.pushNamed(context, '/receivables')),
+        _item(context, Icons.receipt_long_outlined, 'Utang', () => Navigator.pushNamed(context, '/payables')),
         FutureBuilder<int>(
           future: app.repo.summary().then((s) => s.pending),
           builder: (c, snap) {
@@ -145,6 +147,7 @@ class _DashboardTabState extends State<DashboardTab> {
   late Future<List<({String label, int income, int expense})>> _monthly;
   late Future<List<Tx>> _latest;
   late Future<String> _org;
+  late Future<({int receivable, int payable, int dueSoon})> _extra;
 
   @override
   void initState() {
@@ -158,6 +161,7 @@ class _DashboardTabState extends State<DashboardTab> {
     _monthly = repo.monthly(2025);
     _latest = repo.listTransactions();
     _org = repo.orgName();
+    _extra = repo.summaryExtra();
   }
 
   Future<void> _refresh() async {
@@ -181,7 +185,7 @@ class _DashboardTabState extends State<DashboardTab> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder(
-          future: Future.wait([_summary, _monthly, _latest, _org]),
+          future: Future.wait([_summary, _monthly, _latest, _org, _extra]),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
@@ -191,6 +195,7 @@ class _DashboardTabState extends State<DashboardTab> {
             final monthly = snap.data![1] as List<({String label, int income, int expense})>;
             final latest = (snap.data![2] as List<Tx>).take(5).toList();
             final org = snap.data![3] as String;
+            final extra = snap.data![4] as ({int receivable, int payable, int dueSoon});
             return ListView(padding: const EdgeInsets.all(16), children: [
               Card(
                 child: Padding(
@@ -235,6 +240,33 @@ class _DashboardTabState extends State<DashboardTab> {
               ),
               const SizedBox(height: 16),
               Card(
+                child: InkWell(
+                  onTap: () => Navigator.pushNamed(context, '/receivables'),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.handshake_outlined, color: Colors.white, size: 20)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Piutang & Utang', style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text('Piutang ${formatRp(extra.receivable)} • Utang ${formatRp(extra.payable)}',
+                            style: const TextStyle(fontSize: 13, color: AppColors.navy)),
+                      ])),
+                      if (extra.dueSoon > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(20)),
+                          child: Text('${extra.dueSoon} jatuh tempo ≤7 hari', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.chevron_right, color: AppColors.muted),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -256,7 +288,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('Yayasan Finance v1.0.2 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('Yayasan Finance v1.0.3 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
             ]);
           },
         ),
