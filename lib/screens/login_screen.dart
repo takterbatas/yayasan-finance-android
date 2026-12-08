@@ -1,1 +1,140 @@
-aW1wb3J0ICdwYWNrYWdlOmZsdXR0ZXIvbWF0ZXJpYWwuZGFydCc7CmltcG9ydCAncGFja2FnZTpwcm92aWRlci9wcm92aWRlci5kYXJ0JzsKaW1wb3J0ICcuLi9jb3JlL2xvZ28uZGFydCc7CmltcG9ydCAnLi4vY29yZS90aGVtZS5kYXJ0JzsKaW1wb3J0ICcuLi9wcm92aWRlcnMvYXBwX3N0YXRlLmRhcnQnOwppbXBvcnQgJy4uL3dpZGdldHMvY29tbW9uLmRhcnQnOwoKY2xhc3MgTG9naW5TY3JlZW4gZXh0ZW5kcyBTdGF0ZWZ1bFdpZGdldCB7CiAgY29uc3QgTG9naW5TY3JlZW4oe3N1cGVyLmtleX0pOwogIEBvdmVycmlkZQogIFN0YXRlPExvZ2luU2NyZWVuPiBjcmVhdGVTdGF0ZSgpID0+IF9Mb2dpblNjcmVlblN0YXRlKCk7Cn0KCmNsYXNzIF9Mb2dpblNjcmVlblN0YXRlIGV4dGVuZHMgU3RhdGU8TG9naW5TY3JlZW4+IHsKICBmaW5hbCBfZW1haWwgPSBUZXh0RWRpdGluZ0NvbnRyb2xsZXIoKTsKICBmaW5hbCBfcGFzcyA9IFRleHRFZGl0aW5nQ29udHJvbGxlcigpOwogIGJvb2wgX29ic2N1cmUgPSB0cnVlOwogIGJvb2wgX2xvYWRpbmcgPSBmYWxzZTsKICBTdHJpbmc/IF9lcnJvcjsKCiAgc3RhdGljIGNvbnN0IGRlbW9BY2NvdW50cyA9IFsKICAgICgnQmVuZGFoYXJhJywgJ2JlbmRhaGFyYUB5YXlhc2FuLm9yLmlkJywgJ2JlbmRhaGFyYTEyMycpLAogICAgKCdLZXR1YSBZYXlhc2FuJywgJ2tldHVhQHlheWFzYW4ub3IuaWQnLCAna2V0dWExMjMnKSwKICAgICgnQXVkaXRvciAocmVhZC1vbmx5KScsICdhdWRpdG9yQHlheWFzYW4ub3IuaWQnLCAnYXVkaXRvcjEyMycpLAogIF07CgogIEZ1dHVyZTx2b2lkPiBfc3VibWl0KCkgYXN5bmMgewogICAgaWYgKF9lbWFpbC50ZXh0LnRyaW0oKS5pc0VtcHR5IHx8IF9wYXNzLnRleHQuaXNFbXB0eSkgewogICAgICBzZXRTdGF0ZSgoKSA9PiBfZXJyb3IgPSAnRW1haWwgZGFuIHBhc3N3b3JkIHdhamliIGRpaXNpLicpOwogICAgICByZXR1cm47CiAgICB9CiAgICBzZXRTdGF0ZSgoKSB7IF9sb2FkaW5nID0gdHJ1ZTsgX2Vycm9yID0gbnVsbDsgfSk7CiAgICBmaW5hbCBvayA9IGF3YWl0IGNvbnRleHQucmVhZDxBcHBTdGF0ZT4oKS5sb2dpbihfZW1haWwudGV4dC50cmltKCksIF9wYXNzLnRleHQpOwogICAgaWYgKCFtb3VudGVkKSByZXR1cm47CiAgICBzZXRTdGF0ZSgoKSA9PiBfbG9hZGluZyA9IGZhbHNlKTsKICAgIGlmIChvaykgewogICAgICBOYXZpZ2F0b3IucHVzaFJlcGxhY2VtZW50TmFtZWQoY29udGV4dCwgJy9ob21lJyk7CiAgICB9IGVsc2UgewogICAgICBzZXRTdGF0ZSgoKSA9PiBfZXJyb3IgPSAnRW1haWwgYXRhdSBwYXNzd29yZCBzYWxhaC4gQ29iYSBha3VuIGRlbW8gZGkgYmF3YWguJyk7CiAgICB9CiAgfQoKICB2b2lkIF9maWxsRGVtbyhTdHJpbmcgZW1haWwsIFN0cmluZyBwYXNzKSB7CiAgICBzZXRTdGF0ZSgoKSB7IF9lbWFpbC50ZXh0ID0gZW1haWw7IF9wYXNzLnRleHQgPSBwYXNzOyBfZXJyb3IgPSBudWxsOyB9KTsKICB9CgogIEBvdmVycmlkZQogIFdpZGdldCBidWlsZChCdWlsZENvbnRleHQgY29udGV4dCkgewogICAgcmV0dXJuIFNjYWZmb2xkKAogICAgICBib2R5OiBTYWZlQXJlYSgKICAgICAgICBjaGlsZDogU2luZ2xlQ2hpbGRTY3JvbGxWaWV3KAogICAgICAgICAgcGFkZGluZzogY29uc3QgRWRnZUluc2V0cy5zeW1tZXRyaWMoaG9yaXpvbnRhbDogMjQsIHZlcnRpY2FsOiAxNiksCiAgICAgICAgICBjaGlsZDogQ29sdW1uKGNoaWxkcmVuOiBbCiAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMjQpLAogICAgICAgICAgICBjb25zdCBZYXlhc2FuTG9nbyhzaXplOiA5NiksCiAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMTQpLAogICAgICAgICAgICBjb25zdCBUZXh0KCdZYXlhc2FuIEZpbmFuY2UnLCBzdHlsZTogVGV4dFN0eWxlKGZvbnRTaXplOiAyNiwgZm9udFdlaWdodDogRm9udFdlaWdodC53ODAwLCBjb2xvcjogQXBwQ29sb3JzLm5hdnkpKSwKICAgICAgICAgICAgY29uc3QgVGV4dCgnU2lzdGVtIEtldWFuZ2FuIFlheWFzYW4nLCBzdHlsZTogVGV4dFN0eWxlKGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAyOCksCiAgICAgICAgICAgIFRleHRGaWVsZCgKICAgICAgICAgICAgICBjb250cm9sbGVyOiBfZW1haWwsCiAgICAgICAgICAgICAga2V5Ym9hcmRUeXBlOiBUZXh0SW5wdXRUeXBlLmVtYWlsQWRkcmVzcywKICAgICAgICAgICAgICBkZWNvcmF0aW9uOiBjb25zdCBJbnB1dERlY29yYXRpb24obGFiZWxUZXh0OiAnRW1haWwgYXRhdSBVc2VybmFtZScsIHByZWZpeEljb246IEljb24oSWNvbnMubWFpbF9vdXRsaW5lKSksCiAgICAgICAgICAgICksCiAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMTQpLAogICAgICAgICAgICBUZXh0RmllbGQoCiAgICAgICAgICAgICAgY29udHJvbGxlcjogX3Bhc3MsCiAgICAgICAgICAgICAgb2JzY3VyZVRleHQ6IF9vYnNjdXJlLAogICAgICAgICAgICAgIGRlY29yYXRpb246IElucHV0RGVjb3JhdGlvbigKICAgICAgICAgICAgICAgIGxhYmVsVGV4dDogJ1Bhc3N3b3JkJywKICAgICAgICAgICAgICAgIHByZWZpeEljb246IGNvbnN0IEljb24oSWNvbnMubG9ja19vdXRsaW5lKSwKICAgICAgICAgICAgICAgIHN1ZmZpeEljb246IEljb25CdXR0b24oCiAgICAgICAgICAgICAgICAgIGljb246IEljb24oX29ic2N1cmUgPyBJY29ucy52aXNpYmlsaXR5X29mZl9vdXRsaW5lZCA6IEljb25zLnZpc2liaWxpdHlfb3V0bGluZWQpLAogICAgICAgICAgICAgICAgICBvblByZXNzZWQ6ICgpID0+IHNldFN0YXRlKCgpID0+IF9vYnNjdXJlID0gIV9vYnNjdXJlKSwKICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICBvblN1Ym1pdHRlZDogKF8pID0+IF9zdWJtaXQoKSwKICAgICAgICAgICAgKSwKICAgICAgICAgICAgaWYgKF9lcnJvciAhPSBudWxsKSAuLi5bCiAgICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAxMiksCiAgICAgICAgICAgICAgQ29udGFpbmVyKAogICAgICAgICAgICAgICAgd2lkdGg6IGRvdWJsZS5pbmZpbml0eSwKICAgICAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMuYWxsKDEwKSwKICAgICAgICAgICAgICAgIGRlY29yYXRpb246IEJveERlY29yYXRpb24oY29sb3I6IEFwcENvbG9ycy5lcnJvci53aXRoT3BhY2l0eSguMDgpLCBib3JkZXJSYWRpdXM6IEJvcmRlclJhZGl1cy5jaXJjdWxhcigxMCkpLAogICAgICAgICAgICAgICAgY2hpbGQ6IFRleHQoX2Vycm9yISwgc3R5bGU6IGNvbnN0IFRleHRTdHlsZShjb2xvcjogQXBwQ29sb3JzLmVycm9yLCBmb250U2l6ZTogMTMpKSwKICAgICAgICAgICAgICApLAogICAgICAgICAgICBdLAogICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDE4KSwKICAgICAgICAgICAgU2l6ZWRCb3goCiAgICAgICAgICAgICAgd2lkdGg6IGRvdWJsZS5pbmZpbml0eSwKICAgICAgICAgICAgICBjaGlsZDogRWxldmF0ZWRCdXR0b24oCiAgICAgICAgICAgICAgICBvblByZXNzZWQ6IF9sb2FkaW5nID8gbnVsbCA6IF9zdWJtaXQsCiAgICAgICAgICAgICAgICBjaGlsZDogX2xvYWRpbmcKICAgICAgICAgICAgICAgICAgICA/IGNvbnN0IFNpemVkQm94KHdpZHRoOiAyMCwgaGVpZ2h0OiAyMCwgY2hpbGQ6IENpcmN1bGFyUHJvZ3Jlc3NJbmRpY2F0b3Ioc3Ryb2tlV2lkdGg6IDIuNSwgY29sb3I6IENvbG9ycy53aGl0ZSkpCiAgICAgICAgICAgICAgICAgICAgOiBjb25zdCBUZXh0KCdNYXN1aycpLAogICAgICAgICAgICAgICksCiAgICAgICAgICAgICksCiAgICAgICAgICAgIFRleHRCdXR0b24ob25QcmVzc2VkOiAoKSA9PiBzaG93U25hY2soY29udGV4dCwgJ0h1YnVuZ2kgYWRtaW4geWF5YXNhbiB1bnR1ayByZXNldCBwYXNzd29yZC4nKSwgY2hpbGQ6IGNvbnN0IFRleHQoJ0x1cGEgUGFzc3dvcmQ/JykpLAogICAgICAgICAgICBSb3coY2hpbGRyZW46IGNvbnN0IFsKICAgICAgICAgICAgICBFeHBhbmRlZChjaGlsZDogRGl2aWRlcigpKSwKICAgICAgICAgICAgICBQYWRkaW5nKHBhZGRpbmc6IEVkZ2VJbnNldHMuc3ltbWV0cmljKGhvcml6b250YWw6IDEwKSwgY2hpbGQ6IFRleHQoJ2F0YXUnLCBzdHlsZTogVGV4dFN0eWxlKGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSksCiAgICAgICAgICAgICAgRXhwYW5kZWQoY2hpbGQ6IERpdmlkZXIoKSksCiAgICAgICAgICAgIF0pLAogICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDEwKSwKICAgICAgICAgICAgU2l6ZWRCb3goCiAgICAgICAgICAgICAgd2lkdGg6IGRvdWJsZS5pbmZpbml0eSwKICAgICAgICAgICAgICBjaGlsZDogT3V0bGluZWRCdXR0b24uaWNvbigKICAgICAgICAgICAgICAgIG9uUHJlc3NlZDogKCkgPT4gc2hvd1NuYWNrKGNvbnRleHQsICdNYXN1ayBkZW5nYW4gR29vZ2xlIGJlbHVtIHRlcmh1YnVuZy4gR3VuYWthbiBha3VuIGRlbW8gZGkgYmF3YWggdW50dWsgcGVuZ3VqaWFuIHBlcnRhbWEuJywgZXJyb3I6IHRydWUpLAogICAgICAgICAgICAgICAgaWNvbjogY29uc3QgVGV4dCgnRycsIHN0eWxlOiBUZXh0U3R5bGUoZm9udFNpemU6IDIwLCBmb250V2VpZ2h0OiBGb250V2VpZ2h0Lnc4MDAsIGNvbG9yOiBBcHBDb2xvcnMucHJpbWFyeSkpLAogICAgICAgICAgICAgICAgbGFiZWw6IGNvbnN0IFRleHQoJ01hc3VrIGRlbmdhbiBHb29nbGUgKGJlbHVtIHRlcmh1YnVuZyknKSwKICAgICAgICAgICAgICAgIHN0eWxlOiBPdXRsaW5lZEJ1dHRvbi5zdHlsZUZyb20obWluaW11bVNpemU6IGNvbnN0IFNpemUuZnJvbUhlaWdodCg1MCksIHNoYXBlOiBSb3VuZGVkUmVjdGFuZ2xlQm9yZGVyKGJvcmRlclJhZGl1czogQm9yZGVyUmFkaXVzLmNpcmN1bGFyKDEyKSkpLAogICAgICAgICAgICAgICksCiAgICAgICAgICAgICksCiAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogMjApLAogICAgICAgICAgICBDb250YWluZXIoCiAgICAgICAgICAgICAgd2lkdGg6IGRvdWJsZS5pbmZpbml0eSwKICAgICAgICAgICAgICBwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxNCksCiAgICAgICAgICAgICAgZGVjb3JhdGlvbjogQm94RGVjb3JhdGlvbihjb2xvcjogY29uc3QgQ29sb3IoMHhGRkVGRjZGRiksIGJvcmRlclJhZGl1czogQm9yZGVyUmFkaXVzLmNpcmN1bGFyKDEyKSwgYm9yZGVyOiBCb3JkZXIuYWxsKGNvbG9yOiBBcHBDb2xvcnMuYm9yZGVyKSksCiAgICAgICAgICAgICAgY2hpbGQ6IENvbHVtbihjcm9zc0F4aXNBbGlnbm1lbnQ6IENyb3NzQXhpc0FsaWdubWVudC5zdGFydCwgY2hpbGRyZW46IFsKICAgICAgICAgICAgICAgIGNvbnN0IFRleHQoJ0FrdW4gZGVtbyDigJQga2V0dWsgdW50dWsgbWVuZ2lzaScsIHN0eWxlOiBUZXh0U3R5bGUoZm9udFdlaWdodDogRm9udFdlaWdodC53NzAwLCBjb2xvcjogQXBwQ29sb3JzLm5hdnkpKSwKICAgICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogOCksCiAgICAgICAgICAgICAgICBmb3IgKGZpbmFsIGEgaW4gZGVtb0FjY291bnRzKQogICAgICAgICAgICAgICAgICBQYWRkaW5nKAogICAgICAgICAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMub25seShib3R0b206IDYpLAogICAgICAgICAgICAgICAgICAgIGNoaWxkOiBJbmtXZWxsKAogICAgICAgICAgICAgICAgICAgICAgb25UYXA6ICgpID0+IF9maWxsRGVtbyhhLiQyLCBhLiQzKSwKICAgICAgICAgICAgICAgICAgICAgIGNoaWxkOiBUZXh0KCcke2EuJDF9OiAke2EuJDJ9IC8gJHthLiQzfScsIHN0eWxlOiBjb25zdCBUZXh0U3R5bGUoZm9udFNpemU6IDEzKSksCiAgICAgICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICBdKSwKICAgICAgICAgICAgKSwKICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAyNCksCiAgICAgICAgICAgIGNvbnN0IFRleHQoJ8KpIDIwMjUgWWF5YXNhbi4gU2VtdWEgaGFrIGRpbGluZHVuZ2kuJywgc3R5bGU6IFRleHRTdHlsZShmb250U2l6ZTogMTIsIGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgICAgY29uc3QgVGV4dCgndjEuMC41IOKAlCBNb2RlIG9mZmxpbmUgKFNRTGl0ZSBsb2thbCknLCBzdHlsZTogVGV4dFN0eWxlKGZvbnRTaXplOiAxMiwgY29sb3I6IEFwcENvbG9ycy5tdXRlZCkpLAogICAgICAgICAgXSksCiAgICAgICAgKSwKICAgICAgKSwKICAgICk7CiAgfQp9Cg==
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/logo.dart';
+import '../core/theme.dart';
+import '../providers/app_state.dart';
+import '../widgets/common.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _email = TextEditingController();
+  final _pass = TextEditingController();
+  bool _obscure = true;
+  bool _loading = false;
+  String? _error;
+
+  static const demoAccounts = [
+    ('Bendahara', 'bendahara@yayasan.or.id', 'bendahara123'),
+    ('Ketua Yayasan', 'ketua@yayasan.or.id', 'ketua123'),
+    ('Auditor (read-only)', 'auditor@yayasan.or.id', 'auditor123'),
+  ];
+
+  Future<void> _submit() async {
+    if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _error = 'Email dan password wajib diisi.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    final ok = await context.read<AppState>().login(_email.text.trim(), _pass.text);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (ok) {
+      Navigator.pushReplacementNamed(context, '/home');
+    } else {
+      setState(() => _error = 'Email atau password salah. Coba akun demo di bawah.');
+    }
+  }
+
+  void _fillDemo(String email, String pass) {
+    setState(() { _email.text = email; _pass.text = pass; _error = null; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(children: [
+            const SizedBox(height: 24),
+            const YayasanLogo(size: 96),
+            const SizedBox(height: 14),
+            const Text('Yayasan Finance', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const Text('Sistem Keuangan Yayasan', style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 28),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email atau Username', prefixIcon: Icon(Icons.mail_outline)),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _pass,
+              obscureText: _obscure,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: AppColors.error.withOpacity(.08), borderRadius: BorderRadius.circular(10)),
+                child: Text(_error!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                    : const Text('Masuk'),
+              ),
+            ),
+            TextButton(onPressed: () => showSnack(context, 'Hubungi admin yayasan untuk reset password.'), child: const Text('Lupa Password?')),
+            Row(children: const [
+              Expanded(child: Divider()),
+              Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('atau', style: TextStyle(color: AppColors.muted))),
+              Expanded(child: Divider()),
+            ]),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => showSnack(context, 'Masuk dengan Google belum terhubung. Gunakan akun demo di bawah untuk pengujian pertama.', error: true),
+                icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                label: const Text('Masuk dengan Google (belum terhubung)'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Akun demo — ketuk untuk mengisi', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+                const SizedBox(height: 8),
+                for (final a in demoAccounts)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: InkWell(
+                      onTap: () => _fillDemo(a.$2, a.$3),
+                      child: Text('${a.$1}: ${a.$2} / ${a.$3}', style: const TextStyle(fontSize: 13)),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 24),
+            const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.0.5 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
