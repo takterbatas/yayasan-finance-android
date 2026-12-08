@@ -117,6 +117,104 @@ class AppNotification {
   const AppNotification({required this.id, required this.userId, required this.title, required this.body, this.txId, this.isRead = 0, required this.createdAt});
 }
 
+/// Status piutang/utang — dihitung murni dari angka + tanggal, dipakai
+/// UI dan test (single source of truth, seperti canTransition).
+/// Lunas bila sisa 0; Jatuh Tempo bila lewat tanggal dan masih ada sisa;
+/// Sebagian bila sudah ada pembayaran tapi belum lunas; selain itu Belum Lunas.
+String debtStatus(int total, int paid, String dueDate, {DateTime? today}) {
+  final remaining = total - paid;
+  if (remaining <= 0) return 'Lunas';
+  final now = today ?? DateTime.now();
+  final due = DateTime.tryParse(dueDate);
+  if (due != null && due.isBefore(DateTime(now.year, now.month, now.day))) return 'Jatuh Tempo';
+  if (paid > 0) return 'Sebagian';
+  return 'Belum Lunas';
+}
+
+bool debtDueSoon(int total, int paid, String dueDate, {DateTime? today}) {
+  if (total - paid <= 0) return false;
+  final due = DateTime.tryParse(dueDate);
+  if (due == null) return false;
+  final now = today ?? DateTime.now();
+  final start = DateTime(now.year, now.month, now.day);
+  return !due.isBefore(start) && due.difference(start).inDays <= 7;
+}
+
+class Receivable {
+  final String id;
+  final String party;
+  final String category; // SPP | Donasi dijanjikan | Infaq | Lainnya
+  final String unit;
+  final int totalAmount;
+  final int paidAmount;
+  final String dueDate; // yyyy-MM-dd
+  final String date; // yyyy-MM-dd (tanggal dicatat)
+  final String? description;
+  final int isSeed;
+  const Receivable({required this.id, required this.party, required this.category, required this.unit, required this.totalAmount, required this.paidAmount, required this.dueDate, required this.date, this.description, this.isSeed = 0});
+  int get remaining => totalAmount - paidAmount;
+  String get status => debtStatus(totalAmount, paidAmount, dueDate);
+  bool get isDueSoon => debtDueSoon(totalAmount, paidAmount, dueDate);
+}
+
+class ReceivablePayment {
+  final String id;
+  final String receivableId;
+  final int amount;
+  final String date;
+  final String paymentMethod;
+  final String accountId;
+  final String accountName;
+  final String? txId; // transaksi pemasukan terkait (status Diajukan s.d. Disetujui)
+  final String status; // diajukan | disetujui | ditolak | dibatalkan
+  final String createdByName;
+  const ReceivablePayment({required this.id, required this.receivableId, required this.amount, required this.date, required this.paymentMethod, required this.accountId, required this.accountName, this.txId, required this.status, required this.createdByName});
+}
+
+class Payable {
+  final String id;
+  final String party; // nama vendor / pihak
+  final String category; // Listrik & Air | Pengadaan | Operasional | Gaji | Lainnya
+  final String unit;
+  final int totalAmount;
+  final int paidAmount;
+  final String dueDate;
+  final String date;
+  final String? description;
+  final int isSeed;
+  const Payable({required this.id, required this.party, required this.category, required this.unit, required this.totalAmount, required this.paidAmount, required this.dueDate, required this.date, this.description, this.isSeed = 0});
+  int get remaining => totalAmount - paidAmount;
+  String get status => debtStatus(totalAmount, paidAmount, dueDate);
+  bool get isDueSoon => debtDueSoon(totalAmount, paidAmount, dueDate);
+}
+
+class PayablePayment {
+  final String id;
+  final String payableId;
+  final int amount;
+  final String date;
+  final String paymentMethod;
+  final String accountId;
+  final String accountName;
+  final String? txId; // transaksi pengeluaran terkait
+  final String status;
+  final String createdByName;
+  const PayablePayment({required this.id, required this.payableId, required this.amount, required this.date, required this.paymentMethod, required this.accountId, required this.accountName, this.txId, required this.status, required this.createdByName});
+}
+
+class Reconciliation {
+  final String id;
+  final String accountId;
+  final String accountName;
+  final int appBalance;
+  final int actualBalance;
+  final int difference; // actual - app
+  final String date;
+  final String? note;
+  final String createdByName;
+  const Reconciliation({required this.id, required this.accountId, required this.accountName, required this.appBalance, required this.actualBalance, required this.difference, required this.date, this.note, required this.createdByName});
+}
+
 /// Aturan transisi status transaksi (single source of truth, dipakai UI + test).
 /// Draft -> diajukan -> disetujui/ditolak. Disetujui -> dibatalkan HANYA via reversal.
 bool canTransition(String from, String to) {
