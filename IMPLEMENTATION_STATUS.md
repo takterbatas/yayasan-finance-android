@@ -1,7 +1,34 @@
-# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.5+6
+# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.6+7
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.0.6+7 — Laporan Arus Kas formal (Phase 6 offline selesai)
+- **Laporan Arus Kas** (Laporan → Laporan Lanjutan → Arus Kas): saldo awal
+  kas & bank, arus kas dari aktivitas **Operasi** (masuk: SPP, Donasi, Infaq,
+  Hibah, Lainnya; keluar: Gaji & Honorarium, Operasional, Pendidikan,
+  Pembangunan, Lainnya), **Investasi** (pembelian/penjualan aset/peralatan),
+  **Pendanaan** (pinjaman/hibah modal), kenaikan (penurunan) kas bersih, dan
+  saldo akhir. Semua dihitung dari transaksi **Disetujui** pada periode yang
+  dipilih (Bulanan/Tahunan/Kustom, sama seperti laporan lain).
+- **Klasifikasi per kategori** (contains, tak peduli huruf besar/kecil):
+  didahulukan Pendanaan (Pinjaman / Hibah Modal) lalu Investasi (Aset /
+  Peralatan / Investasi), sisanya Operasi. Pembayaran piutang/utang TIDAK
+  dihitung ganda — pembayarannya sudah menjadi transaksi dan masuk lewat
+  situ. Transfer internal tidak mengubah total kas.
+- **Rekonsiliasi mandiri:** saldo awal dihitung dari saldo awal rekening +
+  arus bersih transaksi disetujui SEBELUM periode (bukan dari saldo akhir),
+  sehingga saldo akhir harus = saldo awal + arus bersih periode. Selisih
+  ditampilkan; peringatan bila tidak cocok (seharusnya tidak pernah terjadi).
+- **Export:** Arus Kas ikut masuk ke Export PDF (bagian baru), Export Excel
+  (sheet baru "Arus Kas"), dan CSV (bagian baru).
+- **Tidak ada perubahan database** — tidak ada tabel/migrasi baru di v1.0.6.
+- **Versi naik ke 1.0.6+7** — tampil di Drawer, Beranda, Login, Pengaturan.
+- **JUJUR: v1.0.6 ini sekaligus uji bukti overwrite pertama** — user akan
+  mencoba install menimpa v1.0.5 tanpa uninstall. Jangan klaim overwrite
+  terbukti sebelum uji HP itu (sidik jari APK v1.0.5 sudah terbukti sama
+  dengan kunci tetap di log run #68, tetapi update yang berhasil menimpa
+  belum pernah terjadi).
 
 ## ⚠️ v1.0.5+6 — Perbaikan signing supaya update bisa menimpa, TIDAK ada fitur baru
 - **BUKTI PASTI (log run #52):** sidik jari keystore tetap di runner =
@@ -190,11 +217,14 @@ SQLite lokal adalah sumber data utama Phase 1.
   (Bukan karena lupa: ini keputusan "offline dulu".)
 - **Login Google belum berfungsi** — tombol tampil dengan label jelas
   "(belum terhubung)" dan menampilkan penjelasan saat diketuk.
-- **Export PDF/Excel belum ada** — baru CSV. Tombol "Export PDF" di mockup
-  diganti "Export CSV" yang nyata; PDF menyusul Phase 6.
+- **Export PDF/Excel sudah ada sejak v1.0.3** — PDF (kop, ringkasan, neraca,
+  trial balance, arus kas) dan Excel (sheet Ringkasan, Neraca, Trial
+  Balance, Arus Kas, Transaksi) adalah file nyata; CSV tetap ada.
 - **AI generator tidak ada** — tidak diminta di Phase 1 ini.
-- Piutang & utang, pembayaran sebagian, aging — belum.
-- Laporan lanjutan (neraca, buku besar, trial balance, arus kas formal) — belum.
+- Piutang & utang, pembayaran sebagian, aging — **SELESAI di v1.0.3**
+  (baris lama ini sempat tertinggal).
+- Laporan lanjutan — **SELESAI**: neraca, buku besar, trial balance di
+  v1.0.3; arus kas formal di v1.0.6.
 - Ganti password, tambah pengguna baru, ubah profil yayasan — belum
   (pengguna hanya bisa dilihat di Kelola Pengguna).
 - **Signing debug, kunci TETAP mulai v1.0.2** — v1.0.2 masih butuh satu
