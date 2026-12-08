@@ -54,10 +54,14 @@ jobs:
           name: yayasan-finance-apk
           path: build/app/outputs/flutter-apk/app-release.apk
       # Cetak sidik jari kunci yang dipakai (pembuktian update):
-      # kalau SHA256 APK sama dengan kunci tetap, update seharusnya bisa menimpa.
+      # kalau SHA-256 APK sama dengan kunci tetap, update seharusnya bisa menimpa.
+      # Pakai apksigner (bukan keytool): APK ini tidak punya tanda tangan v1
+      # karena minSdk efektif 24 mematikan v1, jadi keytool tidak bisa membacanya.
       - name: Print APK signature fingerprint
         run: |
           echo "--- keystore tetap ---"
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name|SHA256"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name|SHA256" || true
           echo "--- APK hasil build ---"
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E "Owner|SHA256"
+          APKSIGNER=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 2 -name apksigner -type f 2>/dev/null | head -1)
+          echo "apksigner: ${APKSIGNER:-tidak ditemukan}"
+          if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-256|Signer" || true; fi
