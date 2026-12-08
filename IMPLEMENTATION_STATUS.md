@@ -1,7 +1,12 @@
-# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.3+4
+# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.4+5
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ⚠️ v1.0.4+5 — HANYA uji bukti update tanpa uninstall, TIDAK ada fitur baru
+- **Versi naik ke 1.0.4+5** — tampil di Drawer, Beranda, Login, Pengaturan. Satu-satunya perubahan dari v1.0.3+4 adalah nomor versi.
+- **FAKTA: update v1.0.2 → v1.0.3 GAGAL menimpa** padahal user menginstal 1.0.2 dari run Build APK #24 (build kunci-tetap pertama), dan keystore maupun workflow tidak berubah antara run #24 dan #44. Penyebabnya BELUM diketahui — jangan klaim mekanisme kunci-tetap bekerja sebelum ada satu update yang berhasil menimpa.
+- **Uji bukti:** install APK v1.0.4 ini di atas v1.0.3 tanpa uninstall. Kalau berhasil menimpa, mekanisme terbukti bekerja. Kalau gagal lagi, mekanisme ini tidak bekerja dan perlu diselidiki dari tanda tangan APK-nya.
 
 ## ✅ BARU di v1.0.3+4 — Phase 5 Manajemen + Phase 6 Laporan (offline)
 - **Piutang** (layar baru, drawer → Piutang): tambah piutang (SPP / Donasi
