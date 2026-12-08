@@ -26,6 +26,9 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 - Laporan keuangan + **Export CSV nyata** (file tersimpan/dibagikan dari HP).
   Donat realisasi anggaran mengikuti periode yang dipilih (Bulanan:
   anggaran bulanan = tahunan/12; Tahunan: anggaran penuh).
+- **Piutang, Utang, Rekonsiliasi Kas & Bank** (Phase 5) + **Neraca, Buku
+  Besar, Trial Balance, Export PDF & Excel nyata** (Phase 6) — lihat
+  IMPLEMENTATION_STATUS.md untuk detail v1.0.3.
 - Audit log (tidak bisa dihapus dari aplikasi) + notifikasi in-app.
 - Lampiran bukti transaksi (pilih file lokal, bisa dibuka dari detail).
 - **Backup & Pulihkan Data** (Pengaturan): export semua data ke satu file
