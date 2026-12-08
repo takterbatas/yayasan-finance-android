@@ -1,7 +1,7 @@
 name: yayasan_finance
 description: "Yayasan Finance — Sistem Keuangan Yayasan (offline dulu, SQLite lokal). Transparan, Akuntabel, Profesional."
 publish_to: "none"
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: ^3.5.0
@@ -19,6 +19,10 @@ dependencies:
   file_picker: ^8.1.0
   share_plus: ^10.0.2
   open_filex: ^4.4.1
+  # Export PDF/Excel (Phase 6). pdf dipin eksak 3.11.1: versi 3.13.x butuh
+  # Dart >=3.12 dan TIDAK cocok dengan Flutter 3.35.7 (Dart 3.9).
+  pdf: 3.11.1
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:
