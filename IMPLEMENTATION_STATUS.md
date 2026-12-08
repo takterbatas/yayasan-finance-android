@@ -1,1 +1,227 @@
-IyBJTVBMRU1FTlRBVElPTl9TVEFUVVMg4oCUIFlheWFzYW4gRmluYW5jZSB2MS4wLjUrNgoKU3RhdHVzIHBlciAyMDI2LTEyLTA4LiAqKktlcHV0dXNhbiB1c2VyOiBPRkZMSU5FIERVTFUsIFN1cGFiYXNlIG1lbnl1c3VsLioqClNRTGl0ZSBsb2thbCBhZGFsYWggc3VtYmVyIGRhdGEgdXRhbWEgUGhhc2UgMS4KCiMjIOKaoO+4jyB2MS4wLjUrNiDigJQgUGVyYmFpa2FuIHNpZ25pbmcgc3VwYXlhIHVwZGF0ZSBiaXNhIG1lbmltcGEsIFRJREFLIGFkYSBmaXR1ciBiYXJ1Ci0gKipCVUtUSSBQQVNUSSAobG9nIHJ1biAjNTIpOioqIHNpZGlrIGphcmkga2V5c3RvcmUgdGV0YXAgZGkgcnVubmVyID0KICBgNDI6RDk6RjA6NTU6Li4uOkU3YCwgVEFQSSBzaWRpayBqYXJpIEFQSyBoYXNpbCBidWlsZCA9CiAgYDYwYWFlZGUyODNjYjdkYWMxMzI0ZGZjYjRiOTAxZjI1ZGY4ZGM5YTlmYzgwYTVlODcxMzg5ZmViZWQwZWJjODVgLiBCRVJCRURBLgogIEphZGkgR3JhZGxlIFRJREFLIG1lbWFrYWkgYH4vLmFuZHJvaWQvZGVidWcua2V5c3RvcmVgIGhhc2lsIGRlY29kZSDigJQgaWEgbWVtYnVhdAogIGt1bmNpIGRlYnVnIGJhcnUgc2VuZGlyaSBkaSB0aWFwIHJ1bm5lci4gTWVrYW5pc21lICJ0YXJ1aCBkaSB+Ly5hbmRyb2lkIGRhbgogIGhhcmFwa2FuIEFHUCBtZW1ha2FpbnlhIiBURVJCVUtUSSBnYWdhbC4gSXR1IHNlYmFibnlhIDEuMC4zIHRpZGFrIGJpc2EgbWVuaW1wYQogIDEuMC4yIGRhbiAxLjAuNCB0aWRhayBiaXNhIG1lbmltcGEgMS4wLjMuCi0gKipQZXJiYWlrYW46KiogYGFuZHJvaWQvYXBwL2J1aWxkLmdyYWRsZS5rdHNgIGtpbmkgbWVtYWthaSBzaWduaW5nIGNvbmZpZwogIEVLU1BMSVNJVCAoYGZpeGVkYCkgeWFuZyBtZW1iYWNhIGBhbmRyb2lkL2tleS5wcm9wZXJ0aWVzYCBiaWxhIGZpbGUgaXR1IGFkYTsKICBiaWxhIHRpZGFrIGFkYSwgZmFsbGJhY2sga2Ugc2lnbmluZyBkZWJ1ZyBzdXBheWEgYnVpbGQgdGlkYWsgcGVybmFoIGdhZ2FsCiAga2FyZW5hIHNpZ25pbmcuIFdvcmtmbG93IG1lbmFtYmFoIHNhdHUgc3RlcCBzZXRlbGFoIGRlY29kZSBrZXlzdG9yZSB5YW5nCiAgbWVtYnVhdCBgYW5kcm9pZC9rZXkucHJvcGVydGllc2AgKHN0b3JlRmlsZSA9IGt1bmNpIHRldGFwIGRpCiAgYH4vLmFuZHJvaWQvZGVidWcua2V5c3RvcmVgLCBzdG9yZVBhc3N3b3JkL2tleVBhc3N3b3JkID0gYGFuZHJvaWRgLAogIGtleUFsaWFzID0gYGFuZHJvaWRkZWJ1Z2tleWApLiBLdW5jaSBgNDI6RDkuLi5gIHRldGFwIGRpcGFrYWk7IGZpbGUKICBgYW5kcm9pZC9kZWJ1Zy5rZXlzdG9yZS5iNjRgIFRJREFLIGRpdWJhaC4gU3RlcCBmaW5nZXJwcmludCBhcGtzaWduZXIgdGV0YXAgYWRhLgotICoqVmVyc2kgbmFpayBrZSAxLjAuNSs2Kiog4oCUIHRhbXBpbCBkaSBEcmF3ZXIsIEJlcmFuZGEsIExvZ2luLCBQZW5nYXR1cmFuLiBTYXR1LXNhdHVueWEgcGVydWJhaGFuIGRhcmkgdjEuMC40KzUgYWRhbGFoIG5vbW9yIHZlcnNpICsgc2lnbmluZy4KLSAqKlVqaSBidWt0aToqKiBzZXRlbGFoIHdvcmtmbG93IGJhcnUgZGl0ZW1wZWwgZGFuIGJ1aWxkIGRpamFsYW5rYW4KICAod29ya2Zsb3dfZGlzcGF0Y2gpLCBwZXJpa3NhIGxvZyBzdGVwIGZpbmdlcnByaW50IOKAlCBTSURJSyBKQVJJIEFQSyBIQVJVUwogIFNBTUEgUEVSU0lTIGRlbmdhbiBgNDI6RDk6RjA6NTU6Li4uOkU3YC4gS2FsYXUgbWFzaWggYmVkYSwgcGVyYmFpa2FuIGluaSBwdW4KICBnYWdhbCBkYW4gaGFydXMgZGlsYXBvcmthbiBhcGEgYWRhbnlhLgotICoqSlVKVVIg4oCUIHYxLjAuNSBURVRBUCB0aWRhayBiaXNhIG1lbmltcGEgMS4wLjMgeWFuZyB0ZXJwYXNhbmcgZGkgSFAgdXNlciwqKgogIGthcmVuYSAxLjAuMyBkaXRhbmRhdGFuZ2FuaSBrdW5jaSBhY2FrIHlhbmcgc3VkYWggaGlsYW5nLiBCdXR1aCBzYXR1IGthbGkKICB1bmluc3RhbGwgdGVyYWtoaXIsIGluc3RhbGwgdjEuMC41LCBkYW4gQkFSVSBzZXRlbGFoIGl0dSB1cGRhdGUgYmlzYSBtZW5pbXBhLgoKIyMg4pqg77iPIHYxLjAuNCs1IOKAlCBIQU5ZQSB1amkgYnVrdGkgdXBkYXRlIHRhbnBhIHVuaW5zdGFsbCwgVElEQUsgYWRhIGZpdHVyIGJhcnUKLSAqKlZlcnNpIG5haWsga2UgMS4wLjQrNSoqIOKAlCB0YW1waWwgZGkgRHJhd2VyLCBCZXJhbmRhLCBMb2dpbiwgUGVuZ2F0dXJhbi4gU2F0dS1zYXR1bnlhIHBlcnViYWhhbiBkYXJpIHYxLjAuMys0IGFkYWxhaCBub21vciB2ZXJzaS4KLSAqKkZBS1RBOiB1cGRhdGUgdjEuMC4yIOKGkiB2MS4wLjMgR0FHQUwgbWVuaW1wYSoqIHBhZGFoYWwgdXNlciBtZW5naW5zdGFsIDEuMC4yIGRhcmkgcnVuIEJ1aWxkIEFQSyAjMjQgKGJ1aWxkIGt1bmNpLXRldGFwIHBlcnRhbWEpLCBkYW4ga2V5c3RvcmUgbWF1cHVuIHdvcmtmbG93IHRpZGFrIGJlcnViYWggYW50YXJhIHJ1biAjMjQgZGFuICM0NC4gUGVueWViYWJueWEgQkVMVU0gZGlrZXRhaHVpIOKAlCBqYW5nYW4ga2xhaW0gbWVrYW5pc21lIGt1bmNpLXRldGFwIGJla2VyamEgc2ViZWx1bSBhZGEgc2F0dSB1cGRhdGUgeWFuZyBiZXJoYXNpbCBtZW5pbXBhLgotICoqVWppIGJ1a3RpOioqIGluc3RhbGwgQVBLIHYxLjAuNCBpbmkgZGkgYXRhcyB2MS4wLjMgdGFucGEgdW5pbnN0YWxsLiBIQVNJTDogR0FHQUwganVnYSBtZW5pbXBhICgyMDI2LTEyLTA4KS4gUGVueWViYWJueWEgbGFsdSB0ZXJidWt0aSBkYXJpIGxvZyBydW4gIzUyOiBBUEsgZGl0YW5kYXRhbmdhbmkga3VuY2kgYWNhayBgNjBhYWVkZTIuLi5gLCBidWthbiBrdW5jaSB0ZXRhcCBgNDI6RDkuLi5gLiBMaWhhdCBiYWdpYW4gdjEuMC41IGRpIGF0YXMuCgojIyDinIUgQkFSVSBkaSB2MS4wLjMrNCDigJQgUGhhc2UgNSBNYW5hamVtZW4gKyBQaGFzZSA2IExhcG9yYW4gKG9mZmxpbmUpCi0gKipQaXV0YW5nKiogKGxheWFyIGJhcnUsIGRyYXdlciDihpIgUGl1dGFuZyk6IHRhbWJhaCBwaXV0YW5nIChTUFAgLyBEb25hc2kKICBkaWphbmppa2FuIC8gSW5mYXEgLyBMYWlubnlhLCB1bml0LCBqdW1sYWgsIGphdHVoIHRlbXBvKSwgYmF5YXIgc2ViYWdpYW4KICAodGFuZ2dhbCwganVtbGFoLCBtZXRvZGUsIHJla2VuaW5nIHR1anVhbikuIFNpc2EgYmVya3VyYW5nLCBzdGF0dXMgb3RvbWF0aXMKICBCZWx1bSBMdW5hcyAvIFNlYmFnaWFuIC8gTHVuYXMgLyBKYXR1aCBUZW1wby4gUGVtYmF5YXJhbiBwaXV0YW5nIGRpYnVhdAogIHNlYmFnYWkgdHJhbnNha3NpIHBlbWFzdWthbiAqKkRpYWp1a2FuKiog4oCUIGthcyBiYXJ1IG1hc3VrIHNhYXQgS2V0dWEKICBtZW55ZXR1anVpOyBiaWxhIGRpdG9sYWssIHNpc2EgcGl1dGFuZyBkaWtlbWJhbGlrYW4uIFBpdXRhbmcgeWFuZyBiZWx1bQogIGRpYmF5YXIgVElEQUsgZGloaXR1bmcgc2ViYWdhaSBrYXMvc2FsZG8uCi0gKipVdGFuZyoqIChsYXlhciBiYXJ1LCBkcmF3ZXIg4oaSIFV0YW5nKTogc2FtYSB1bnR1ayB0YWdpaGFuIHZlbmRvci9iaWF5YQogIG9wZXJhc2lvbmFsIChMaXN0cmlrICYgQWlyIC8gUGVuZ2FkYWFuIC8gT3BlcmFzaW9uYWwgLyBHYWppIC8gTGFpbm55YSkuCiAgUGVtYmF5YXJhbiB1dGFuZyBkaWJ1YXQgc2ViYWdhaSB0cmFuc2Frc2kgcGVuZ2VsdWFyYW4gKipEaWFqdWthbioqOyBrYXMKICBiYXJ1IGtlbHVhciBzYWF0IGRpc2V0dWp1aTsgYmlsYSBkaXRvbGFrLCBzaXNhIHV0YW5nIGRpa2VtYmFsaWthbi4KICBVdGFuZyBiZWx1bSBkaWJheWFyIFRJREFLIGRpaGl0dW5nIHNlYmFnYWkgcGVuZ2VsdWFyYW4ga2FzLgotICoqUmVrb25zaWxpYXNpIEthcyAmIEJhbmsqKiAoS2FzICYgQmFuayDihpIgdG9tYm9sIFJla29uc2lsaWFzaSBwZXIgcmVrZW5pbmcpOgogIGlucHV0IHNhbGRvIG55YXRhLCB0YW1waWxrYW4gc2FsZG8gYXBsaWthc2kgdnMgbnlhdGEgdnMgc2VsaXNpaCwgc2ltcGFuCiAgaGFzaWwgKyBhdWRpdCBsb2cuICoqVElEQUsgYWRhIHBlbnllc3VhaWFuIHNhbGRvIGRpYW0tZGlhbSoqIOKAlCBzZWxpc2loCiAgaGFueWEgZGljYXRhdDsgcGVyYmFpa2FuIHNhbGRvIGhhbnlhIGxld2F0IHRyYW5zYWtzaSBrb3Jla3NpIHlhbmcgZGlzZXR1anVpLgotICoqRGFzaGJvYXJkKio6IGthcnR1ICJQaXV0YW5nIFJwIFgg4oCiIFV0YW5nIFJwIFkiICh0b3RhbCBzaXNhKSArIGJhZGdlCiAgcGVuZ2luZ2F0IGphdHVoIHRlbXBvIOKJpDcgaGFyaSBiaWxhIGFkYS4KLSAqKk5lcmFjYSoqIChMYXBvcmFuIOKGkiBMYXBvcmFuIExhbmp1dGFuKTogQXNldCAoS2FzICYgQmFuayArIHNpc2EgUGl1dGFuZykKICA9IEtld2FqaWJhbiAoc2lzYSBVdGFuZykgKyBBc2V0IE5ldG8gKGRpaGl0dW5nKS4gU2VtdWEgZGFyaSBEQi4KLSAqKkJ1a3UgQmVzYXIqKiAoTGFwb3JhbiDihpIgTGFwb3JhbiBMYW5qdXRhbik6IGp1cm5hbCBkaXNldHVqdWkgcGVyIGFrdW4KICBkZW5nYW4gc2FsZG8gYmVyamFsYW4uCi0gKipUcmlhbCBCYWxhbmNlKiogKExhcG9yYW4g4oaSIExhcG9yYW4gTGFuanV0YW4pOiBkZWJpdC9rcmVkaXQgcGVyIGFrdW4sCiAgdG90YWwgZGViaXQgPSB0b3RhbCBrcmVkaXQsIHBlcmluZ2F0YW4gYmlsYSB0aWRhayBzZWltYmFuZy4KLSAqKkV4cG9ydCBQREYgbnlhdGEqKiAocGFrZXQgYHBkZmAgMy4xMS4xIOKAlCBkaXBpbiBla3Nhaywga2FyZW5hIDMuMTMueAogIGJ1dHVoIERhcnQg4omlMy4xMiBkYW4gdGlkYWsgY29jb2sgZGVuZ2FuIEZsdXR0ZXIgMy4zNS43L0RhcnQgMy45KToga29wCiAgeWF5YXNhbiwgcGVyaW9kZSwgcmluZ2thc2FuLCBuZXJhY2EsIHRyaWFsIGJhbGFuY2UuICoqRXhwb3J0IEV4Y2VsIG55YXRhKioKICAocGFrZXQgYGV4Y2VsYCA0LjAuNik6IHNoZWV0IFJpbmdrYXNhbiwgTmVyYWNhLCBUcmlhbCBCYWxhbmNlLCBUcmFuc2Frc2kuCiAgS2VkdWFueWEgZmlsZSBueWF0YSB5YW5nIGRpc2ltcGFuL2RpYmFnaWthbiBkYXJpIEhQOyBDU1YgdGV0YXAgYWRhLgogICoqQmVsdW0gdGVydmVyaWZpa2FzaSBsaXZlKio6IFBERi9FeGNlbCBiYXJ1IGRpdWppIGxld2F0IGJ1aWxkIEdpdEh1YgogIEFjdGlvbnMgKyB1amkgSFAgdXNlciAoc2VwZXJ0aSBmaXR1ci1maXR1ciBzZWJlbHVtbnlhKS4KLSAqKkRhdGFiYXNlIHYxIOKGkiB2MiAobWlncmFzaSBhbWFuKSoqOiB0YWJlbCBiYXJ1IGByZWNlaXZhYmxlc2AsCiAgYHJlY2VpdmFibGVfcGF5bWVudHNgLCBgcGF5YWJsZXNgLCBgcGF5YWJsZV9wYXltZW50c2AsIGByZWNvbmNpbGlhdGlvbnNgCiAgZGlidWF0IGRlbmdhbiBgQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFNgIGRpIGBvblVwZ3JhZGVgOyBkYXRhIGxhbWEKICAodHJhbnNha3NpLCBzYWxkbykgdGlkYWsgZGlzZW50dWguIFNlZWQ6IDMgcGl1dGFuZyArIDIgdXRhbmcgY29udG9oCiAgKGtvbnNpc3RlbiwgdGlkYWsgbWVuZ3ViYWggdG90YWwgRGFzaGJvYXJkIOKAlCBwaXV0YW5nL3V0YW5nIGJ1a2FuIGthcykuCiAgQmFja3VwIEpTT04gbmFpayBrZSBmb3JtYXRWZXJzaW9uIDIgKG1lbmNha3VwIDUgdGFiZWwgYmFydSkuCi0gKipWZXJzaSBuYWlrIGtlIDEuMC4zKzQqKiDigJQgdGFtcGlsIGRpIERyYXdlciwgQmVyYW5kYSwgTG9naW4sIFBlbmdhdHVyYW4uCi0gKipKVUpVUjogdXBkYXRlIHYxLjAuMiDihpIgdjEuMC4zIHNlaGFydXNueWEgbWVuaW1wYSB0YW5wYSB1bmluc3RhbGwqKgogIGthcmVuYSBrdW5jaSBkZWJ1ZyB0ZXRhcCBzdWRhaCBkaXBha2FpIHNlamFrIHYxLjAuMiDigJQgdGV0YXBpIGluaQogICoqYmVsdW0gdGVyYnVrdGkqKiBzYW1wYWkgdXNlciBtZW5jb2JhIGluc3RhbGwgdjEuMC4zIGRpIGF0YXMgdjEuMC4yCiAgeWFuZyB0ZXJwYXNhbmcuIEphbmdhbiBrbGFpbSB0ZXJidWt0aSBzZWJlbHVtIHVqaSBIUCBpdHUuCgojIyDinIUgQkFSVSBkaSB2MS4wLjIrMyDigJQgc2F0dSB0dWp1YW46IHVwZGF0ZSBiaXNhIG1lbmltcGEgdGFucGEgdW5pbnN0YWxsCi0gKipLdW5jaSBkZWJ1ZyBURVRBUCoqIOKAlCBrZXlzdG9yZSBkZWJ1ZyBzdGFuZGFyIEFuZHJvaWQgKGFsaWFzCiAgYGFuZHJvaWRkZWJ1Z2tleWAsIFJTQSAyMDQ4LCBiZXJsYWt1IHNhbXBhaSAyMDU0KSBkaXNpbXBhbiBzZWJhZ2FpIHRla3MKICBiYXNlNjQgZGkgYGFuZHJvaWQvZGVidWcua2V5c3RvcmUuYjY0YCBkYW4gZGktZGVjb2RlIG9sZWggd29ya2Zsb3cga2UKICBgfi8uYW5kcm9pZC9kZWJ1Zy5rZXlzdG9yZWAgU0VCRUxVTSBidWlsZC4gU2VtdWEgYnVpbGQgbXVsYWkgdjEuMC4yCiAgbWVtYWthaSB0YW5kYSB0YW5nYW4geWFuZyBzYW1hLCBqYWRpIHYxLjAuMiDihpIgdjEuMC4zIGRzdC4gYmlzYSBtZW5pbXBhCiAgbGFuZ3N1bmcgdGFucGEgdW5pbnN0YWxsLgogIC0gRmluZ2VycHJpbnQgU0hBMjU2IHNlcnRpZmlrYXQ6CiAgICBgNDI6RDk6RjA6NTU6MkY6QUY6OUU6RTQ6NjA6MUQ6MjY6OTk6MkE6Mzg6NTk6Qjk6RDE6NUQ6MTg6MjM6NjU6QkI6NTc6MTQ6QTI6MzI6NjU6QjU6MkU6RTE6REQ6RTdgCiAgLSBTSEEyNTYgZmlsZSBrZXlzdG9yZSAodGVydmVyaWZpa2FzaSBoYXNpbCBkZWNvZGUgc2FtYSBwZXJzaXMpOgogICAgYDZjZWQxOGViNjhkMWQzNjdhOGY3YTJlYzBmNzY0NjhmNmUxZDg5NTQ4Nzk0OGVhOWIxMDRhOGRhNTUwN2NmZmVgCi0gKipHcmFkbGUgVElEQUsgZGl1YmFoKiog4oCUIGBhbmRyb2lkL2FwcC9idWlsZC5ncmFkbGUua3RzYCBkaWJpYXJrYW4gcGVyc2lzCiAgc2VwZXJ0aSB2MS4wLjEgKGBzaWduaW5nQ29uZmlnID0gc2lnbmluZ0NvbmZpZ3MuZ2V0QnlOYW1lKCJkZWJ1ZyIpYCkuCiAgUGVsYWphcmFuIGRhcmkgQmVya2FzIFNpc3dhOiBsb2dpa2Ega2V5c3RvcmUgZGkgYGJ1aWxkLmdyYWRsZS5rdHNgCiAgbWVtYnVhdCBidWlsZCBnYWdhbCA0IGthbGkgKCMxMeKAkzEzLCAjMTYpOyBkaSBzaW5pIGhhbnlhIGtleXN0b3JlLW55YQogIHlhbmcgZGlnYW50aSwgYnVrYW4gbG9naWthIEdyYWRsZS4KLSAqKkpVSlVSOiB2MS4wLjIgTUFTSUggYnV0dWggc2F0dSBrYWxpIHVuaW5zdGFsbC4qKiBLdW5jaSBkZWJ1ZwogIHYxLjAuMC92MS4wLjEgZGlidWF0IGJhcnUgdGlhcCBydW5uZXIgR2l0SHViIGRhbiBzdWRhaCBoaWxhbmcgc2VsYW1hbnlhCiAg4oCUIHRpZGFrIGFkYSBjYXJhIG1lbWJ1YXQgdjEuMC4yIG1lbmltcGEgdjEuMC4wL3YxLjAuMS4gWWFuZyBkaXBlcmJhaWtpCiAgYWRhbGFoIG11bGFpIHYxLjAuMiBrZSBkZXBhbi4gVXJ1dGFuIGFtYW46IEJhY2t1cCBkaSB2MS4wLjEg4oaSCiAgdW5pbnN0YWxsIOKGkiBpbnN0YWxsIHYxLjAuMiDihpIgUHVsaWhrYW4gRGF0YSDihpIgY2VrIERhc2hib2FyZC4KICBCYWNrdXAgQlVLQU4gc29sdXNpIHVwZGF0ZSDigJQgc29sdXNpIHVwZGF0ZS1ueWEgYWRhbGFoIGt1bmNpIHRldGFwIGluaS4KLSAqKldvcmtmbG93IGJhcnUgKGxva2FsLCBCRUxVTSBkaSByZXBvKSoqIOKAlCBzdGVwIGRlY29kZSBrZXlzdG9yZQogIGRpdGFtYmFoa2FuIGRpIGAuZ2l0aHViL3dvcmtmbG93cy9idWlsZC1hcGsueW1sYCBMT0tBTCwgdGVwYXQgc2V0ZWxhaAogIGNoZWNrb3V0LiBGaWxlIHdvcmtmbG93IFRJREFLIGJpc2EgZGktcHVzaCBsZXdhdCBrb25la3RvciAoNDAzIGl6aW4KICBXb3JrZmxvdywgc3VkYWggdGVyYnVrdGkgMngpIOKAlCBoYXJ1cyBkaXRlbXBlbCBtYW51YWwgdmlhIHdlYiBvbGVoIHVzZXIuCiAgKipCdWlsZCBBY3Rpb25zIHYxLjAuMiBiYXJ1IGphbGFuIHNldGVsYWggd29ya2Zsb3cgYmFydSBpdHUgbWFzdWsuKioKICBKYW5nYW4ga2xhaW0gYnVpbGQgdjEuMC4yIGhpamF1IHNlYmVsdW0gYWRhIHJ1bi1ueWEuCi0gKipWZXJzaSBuYWlrIGtlIDEuMC4yKzMqKiDigJQgdGFtcGlsIGRpIERyYXdlciwgQmVyYW5kYSwgTG9naW4sIFBlbmdhdHVyYW4sCiAgZGFuIGRpYWxvZyBUZW50YW5nIEFwbGlrYXNpICh2MS4wLjIsIGJ1aWxkIDMpLiBUaWRhayBhZGEgcGVydWJhaGFuCiAgZml0dXIgbGFpbiBkaSB2MS4wLjIuCgojIyDinIUgQkFSVSBkaSB2MS4wLjErMiAocGVyYmFpa2FuIGRhcmkgc2NyZWVuc2hvdCBIUCB1c2VyIHYxLjAuMCkKLSAqKkZpbHRlciBUcmFuc2Frc2kgdGlkYWsgbGFnaSBvdmVyZmxvdyoqIOKAlCBiYXJpcyAzIENob2ljZUNoaXAgKyBkcm9wZG93bgogIHVuaXQgZGlidW5na3VzIGBTaW5nbGVDaGlsZFNjcm9sbFZpZXdgIGhvcml6b250YWw7IHNlbXVhIGNoaXAgZGFuIGRyb3Bkb3duCiAgdGVybGloYXQgcGVudWggZGkgbGF5YXIgc2VtcGl0LgotICoqRkFCIHRpZGFrIGxhZ2kgbWVudXR1cGkgaXRlbSB0ZXJha2hpcioqIOKAlCBgTGlzdFZpZXdgIGRhZnRhciB0cmFuc2Frc2kKICBwdW55YSBwYWRkaW5nIGJhd2FoIDk2cHguCi0gKipGQUIgcGluZGFoIGtlIFRFTkdBSCBiYXdhaCoqIOKAlCBgRmxvYXRpbmdBY3Rpb25CdXR0b25Mb2NhdGlvbi5jZW50ZXJEb2NrZWRgCiAgKyBgQm90dG9tQXBwQmFyYCBiZXItbm90Y2ggKGBDaXJjdWxhck5vdGNoZWRSZWN0YW5nbGVgLCBub3RjaE1hcmdpbiA2KSwKICBGQUIgbGluZ2thcmFuIG5hdnkgZGVuZ2FuIGlrb24gKyBwdXRpaCwgbWVub25qb2wga2UgYXRhcy4gTmF2aWdhc2kgdGV0YXAKICA0IGl0ZW0gKEJlcmFuZGEsIFRyYW5zYWtzaSBkaSBraXJpOyBMYXBvcmFuLCBQZW5nYXR1cmFuIGRpIGthbmFuIEZBQikuCiAgS2V0dWsgKyBtZW1idWthIFRhbWJhaCBUcmFuc2Frc2kgZGFyaSBzZW11YSB0YWI7IEF1ZGl0b3IgKHJlYWQtb25seSkKICB0aWRhayBtZWxpaGF0IEZBQiBkYW4gdGlkYWsgYWRhIG5vdGNoLiBIYWxhbWFuIFRyYW5zYWtzaSBzdGFuZGFsb25lCiAgKGRhcmkgRGFzaGJvYXJkICJMaWhhdCBTZW11YSIpIG1lbWFrYWkgRkFCIGxpbmdrYXJhbiB0ZW5nYWggYmF3YWgganVnYS4KLSAqKkxhcG9yYW4gcGVyaW9kZSBzdWRhaCBueWFtYnVuZyoqIOKAlCBkb25hdCBSZWFsaXNhc2kgQW5nZ2FyYW4gKyBBbmdnYXJhbiAvCiAgUmVhbGlzYXNpIC8gU2lzYSBtZW5naWt1dGkgcGVyaW9kZSB5YW5nIGRpcGlsaWg6IEJ1bGFuYW4gPSBhbmdnYXJhbgogIHRhaHVuYW4vMTIgdnMgcGVuZ2VsdWFyYW4gZGlzZXR1anVpIGJ1bGFuIGl0dTsgVGFodW5hbiA9IGFuZ2dhcmFuIHBlbnVoCiAgdnMgcGVuZ2VsdWFyYW4gZGlzZXR1anVpIHRhaHVuIGl0dS4gQWRhIGxhYmVsIGplbGFzCiAgKCJSZWFsaXNhc2kgQW5nZ2FyYW4g4oCUIEphbnVhcmkgMjAyNSIgLyAi4oCUIFRhaHVuIDIwMjUiKS4gRXhwb3J0IENTViBqdWdhCiAgbWVuZ2lrdXRpIHBlcmlvZGUgeWFuZyBkaXBpbGloLiBUaWRhayBhZGEgYW5na2EgaGFyZGNvZGUuCiAgLSBDYXRhdGFuIGp1anVyOiBkb25hdCBKYW51YXJpIDIwMjUgbWVuYW1waWxrYW4gKip+MTUwJSoqICsgcGVyaW5nYXRhbgogICAg4omlIDkwJSBrYXJlbmEgcGVuZ2VsdWFyYW4gYnVsYW5hbiBkYXRhIGNvbnRvaCAoUnAgMzcuNDk0LjAwMCkgbGViaWgKICAgIGJlc2FyIGRhcmkgMS8xMiBhbmdnYXJhbiB0YWh1bmFuIChScCAyNS4wMDAuMDAwKS4gSnVuaSBtZW5hbXBpbGthbgogICAgNyw4JSwgVGFodW5hbiA2MyUuIEl0dSBoYXNpbCBoaXR1bmcgeWFuZyBiZW5hciwgYnVrYW4gYnVnIHJ1bXVzLgotICoqTGFtcGlyYW4gZGkgRGV0YWlsIFRyYW5zYWtzaSoqIOKAlCBoYW55YSBuYW1hIGZpbGUsIDEgYmFyaXMsIGVsbGlwc2lzLAogIHRhbnBhIHBhdGggbWVudGFoIGAvZGF0YS91c2VyLzAvLi4uYC4gVG9tYm9sIExpaGF0IHRldGFwIGJlcmZ1bmdzaS4KLSAqKkJhY2t1cCAmIFB1bGloa2FuIERhdGEgKEJBUlUpKiog4oCUIFBlbmdhdHVyYW4g4oaSIEJhY2t1cCBEYXRhIG1lbmdla3Nwb3IKICBzZW11YSBkYXRhICh0cmFuc2Frc2ksIGp1cm5hbCwga2FzL2JhbmssIGFuZ2dhcmFuLCBwZXJzZXR1anVhbiwgYXVkaXQKICBsb2csIG5vdGlmaWthc2kpIGtlIHNhdHUgZmlsZSBKU09OIGxld2F0IHBlbWlsaWggZmlsZSBzaXN0ZW0gKGZhbGxiYWNrOgogIHNoYXJlIHNoZWV0KTsgUHVsaWhrYW4gRGF0YSBtZW1pbGloIGZpbGUgSlNPTiBpdHUsIG1lbXZhbGlkYXNpCiAgKGBhcHAgPT0gJ3lheWFzYW4tZmluYW5jZSdgKSwgTUVOR0dBTlRJIHNlbXVhIGRhdGEgc2FhdCBpbmkgKGRlbmdhbgogIGtvbmZpcm1hc2kpLCBsYWx1IG1lbmdoaXR1bmcgdWxhbmcgc2FsZG8gZGFyaSB0cmFuc2Frc2kuIEFrdW4gcGVuZ2d1bmEKICB0aWRhayBpa3V0IGRpYmFja3VwIChiZXJpc2kgaGFzaCBwYXNzd29yZDsgYWt1biBkZW1vIHN1ZGFoIGFkYSBkaQogIGluc3RhbGFzaSBiYXJ1KS4gQ2FyYSBwYWthaSBhZGEgZGkgUkVBRE1FICgiQmFja3VwIGR1bHUiKS4KLSAqKlZlcnNpIG5haWsga2UgMS4wLjErMioqIOKAlCB0YW1waWwgZGkgRHJhd2VyLCBCZXJhbmRhLCBMb2dpbiwgUGVuZ2F0dXJhbiwKICBkYW4gZGlhbG9nIFRlbnRhbmcgQXBsaWthc2kgKHYxLjAuMSwgYnVpbGQgMikgYWdhciBiaXNhIGRpYmVkYWthbiBkYXJpCiAgdjEuMC4wLgoKIyMg4pyFIFNFTEVTQUkgKGRpIGtvZGUsIGRpIHdvcmtzcGFjZSkKLSBTcGxhc2gsIExvZ2luIChha3VuIGRlbW8gdGFtcGlsIGRpIGxheWFyKSwgRGFzaGJvYXJkLCBUcmFuc2Frc2ksCiAgVGFtYmFoIFRyYW5zYWtzaSwgTGFwb3JhbiwgUGVuZ2F0dXJhbiwgRHJhd2VyICsgdmVyc2kgdjEuMC4xIOKAlCBzZXN1YWkgbW9ja3VwLgotIFNRTGl0ZTogMTMgdGFiZWwgKHVzZXJzLCB0cmFuc2FjdGlvbnMsIGpvdXJuYWxfZW50cmllcywgam91cm5hbF9saW5lcywKICBjYXNoX2JhbmtfYWNjb3VudHMsIGNoYXJ0X29mX2FjY291bnRzLCBidWRnZXRzLCBhcHByb3ZhbHMsIGF0dGFjaG1lbnRzLAogIG5vdGlmaWNhdGlvbnMsIGF1ZGl0X2xvZ3MsIG9yZ2FuaXphdGlvbnMsIG9yZ2FuaXphdGlvbmFsX3VuaXRzKS4KLSBTYWxkby90b3RhbC9ncmFmaWsvbGFwb3JhbiBkaWhpdHVuZyBkYXJpIGRhdGEgdHJhbnNha3NpIG55YXRhIChxdWVyeSBTUUxpdGUpLgotIEFwcHJvdmFsIHdvcmtmbG93OiBEcmFmdCDihpIgRGlhanVrYW4g4oaSIERpc2V0dWp1aS9EaXRvbGFrICsgcGVtaXNhaGFuIHR1Z2FzCiAgKyByZXZlcnNhbCB1bnR1ayB0cmFuc2Frc2kgeWFuZyBzdWRhaCBkaXNldHVqdWkuCi0gRG91YmxlLWVudHJ5IHNlaW1iYW5nICsgdGVzdCBvdG9tYXRpcyAoYHRlc3QvYWNjb3VudGluZ190ZXN0LmRhcnRgOgogIGp1cm5hbCBzZWltYmFuZywgdHJhbnNpc2kgc3RhdHVzLCBhbmdnYXJhbiwgZm9ybWF0IHJ1cGlhaCkuCi0gS2FzICYgQmFuayAoNSByZWtlbmluZykgKyB0cmFuc2ZlciBpbnRlcm5hbCAoYnVrYW4gcGVtYXN1a2FuL3BlbmdlbHVhcmFuKS4KLSBBbmdnYXJhbiArIHJlYWxpc2FzaSArIHBlcmluZ2F0YW4g4omlIDkwJS4KLSBBdWRpdCBsb2cgYXBwZW5kLW9ubHkgKyBub3RpZmlrYXNpIGluLWFwcC4KLSBFeHBvcnQgQ1NWIG55YXRhIChkaXNpbXBhbi9kaWJhZ2lrYW4gc2ViYWdhaSBmaWxlKS4KLSBMYW1waXJhbiBidWt0aSAocGlsaWggZmlsZSBsb2thbCArIHRvbWJvbCBMaWhhdCkuCi0gV29ya2Zsb3cgR2l0SHViIEFjdGlvbnM6IGBmbHV0dGVyIGNyZWF0ZSAtLXBsYXRmb3Jtcz1hbmRyb2lkIC5gLCB0YW5wYQogIGBmbHV0dGVyIGFuYWx5emVgLCBhY3Rpb25zIHY1L3Y0IHRlcmJhcnUsIGFydGlmYWN0IGB5YXlhc2FuLWZpbmFuY2UtYXBrYCwKICBjYWNoZSBHcmFkbGUgKyByZXRyeSBidWlsZCAzeC4KLSBEb2t1bWVuOiBQUk9KRUNUX0FOQUxZU0lTLCBTWVNURU1fQVJDSElURUNUVVJFLCBEQVRBQkFTRV9TQ0hFTUEsCiAgQlVTSU5FU1NfUlVMRVMsIElNUExFTUVOVEFUSU9OX1JPQURNQVAsIFJFQURNRSwgSU1QTEVNRU5UQVRJT05fU1RBVFVTLgotIFN0cnVrdHVyIHNpYXAgU3VwYWJhc2U6IGludGVyZmFjZSBgRmluYW5jZVJlcG9zaXRvcnlgICsgYC5lbnYuZXhhbXBsZWAKICBrb3NvbmcgKHRhbnBhIGhhcmRjb2RlIGtleSBhcGEgcHVuKS4KCiMjIOKdjCBCRUxVTSAvIFRJREFLIEFEQQotICoqRG9uYXQgYW5nZ2FyYW4gVGFodW5hbiBtZW5hbXBpbGthbiA2MyUgKGRpaGl0dW5nOiByZWFsaXNhc2kKICBScCAxODkuNDIwLjAwMCAvIGFuZ2dhcmFuIFJwIDMwMC4wMDAuMDAwKSwgYnVrYW4gNzIlIHNlcGVydGkgbW9ja3VwKiog4oCUCiAga2FyZW5hIHNlbXVhIGFuZ2thIGRpaGl0dW5nIGRhcmkgZGF0YSBjb250b2ggeWFuZyBzYW1hIGRlbmdhbiBkYXNoYm9hcmQuCiAgSW5pIGRpc2VuZ2FqYTogYW5na2EgbGFwb3JhbiB0aWRhayBkaS1oYXJkY29kZSBhZ2FyIGNvY29rIGRlbmdhbiBnYW1iYXIuCiAgRG9uYXQgQnVsYW5hbiBtZW5naWt1dGkgYnVsYW4geWFuZyBkaXBpbGloIChsaWhhdCBjYXRhdGFuIEphbnVhcmkgMTUwJQogIGRpIGF0YXMpLgotICoqQVBLIHYxLjAuMCBTVURBSCBqYWRpIGRhbiB0ZXJ1amkgbGl2ZSoqIOKAlCBidWlsZCAjMiBISUpBVSA2bSAxOXMsCiAgYXJ0aWZhY3QgMjIsNCBNQiwgdGVyaW5zdGFsIGRhbiBkaXVqaSB1c2VyIGRpIEhQIChEYXNoYm9hcmQgY29jb2sgbW9ja3VwLAogIGxvZ2luIEtldHVhL0JlbmRhaGFyYSBiZXJmdW5nc2ksIEdhamkgR3VydSBUUlgtMjAyNi0wMDAxIERpYWp1a2FuKS4KICAqKkFQSyB2MS4wLjEgU1VEQUggamFkaSBkYW4gSElKQVUqKiDigJQgYnVpbGQgIzE2IHN1a3NlcyA0bSAwMnMsCiAgYXJ0aWZhY3QgMjIsNCBNQiwgZGFuIHN1ZGFoIGRpdWppIHVzZXIgKHRhcGkgaW5zdGFsbCBtZW5pbXBhIHYxLjAuMAogIGdhZ2FsICJBcHAgbm90IGluc3RhbGxlZCIga2FyZW5hIGt1bmNpIGRlYnVnIGxhbWEgYmVkYSB0aWFwIHJ1bikuCiAgKipBUEsgdjEuMC4yIGJlbHVtIGphZGkqKiDigJQgYnVpbGQgYmFydSBqYWxhbiBzZXRlbGFoIHVzZXIgbWVuZW1wZWwKICB3b3JrZmxvdyBiYXJ1IChzdGVwIGRlY29kZSBrZXlzdG9yZSkgdmlhIHdlYi4gSmFuZ2FuIGtsYWltIGJ1aWxkCiAgdjEuMC4yIGhpamF1IHNlYmVsdW0gYWRhIHJ1bi1ueWEuCi0gKipTdXBhYmFzZSBiZWx1bSB0ZXJpbnRlZ3Jhc2kqKiDigJQgbWVudW5nZ3UgcHJveWVrIFN1cGFiYXNlIGRhcmkgdXNlci4KICAoQnVrYW4ga2FyZW5hIGx1cGE6IGluaSBrZXB1dHVzYW4gIm9mZmxpbmUgZHVsdSIuKQotICoqTG9naW4gR29vZ2xlIGJlbHVtIGJlcmZ1bmdzaSoqIOKAlCB0b21ib2wgdGFtcGlsIGRlbmdhbiBsYWJlbCBqZWxhcwogICIoYmVsdW0gdGVyaHVidW5nKSIgZGFuIG1lbmFtcGlsa2FuIHBlbmplbGFzYW4gc2FhdCBkaWtldHVrLgotICoqRXhwb3J0IFBERi9FeGNlbCBiZWx1bSBhZGEqKiDigJQgYmFydSBDU1YuIFRvbWJvbCAiRXhwb3J0IFBERiIgZGkgbW9ja3VwCiAgZGlnYW50aSAiRXhwb3J0IENTViIgeWFuZyBueWF0YTsgUERGIG1lbnl1c3VsIFBoYXNlIDYuCi0gKipBSSBnZW5lcmF0b3IgdGlkYWsgYWRhKiog4oCUIHRpZGFrIGRpbWludGEgZGkgUGhhc2UgMSBpbmkuCi0gUGl1dGFuZyAmIHV0YW5nLCBwZW1iYXlhcmFuIHNlYmFnaWFuLCBhZ2luZyDigJQgYmVsdW0uCi0gTGFwb3JhbiBsYW5qdXRhbiAobmVyYWNhLCBidWt1IGJlc2FyLCB0cmlhbCBiYWxhbmNlLCBhcnVzIGthcyBmb3JtYWwpIOKAlCBiZWx1bS4KLSBHYW50aSBwYXNzd29yZCwgdGFtYmFoIHBlbmdndW5hIGJhcnUsIHViYWggcHJvZmlsIHlheWFzYW4g4oCUIGJlbHVtCiAgKHBlbmdndW5hIGhhbnlhIGJpc2EgZGlsaWhhdCBkaSBLZWxvbGEgUGVuZ2d1bmEpLgotICoqU2lnbmluZyBkZWJ1Zywga3VuY2kgVEVUQVAgbXVsYWkgdjEuMC4yKiog4oCUIHYxLjAuMiBtYXNpaCBidXR1aCBzYXR1CiAga2FsaSB1bmluc3RhbGwgZGFyaSB2MS4wLjAvdjEuMC4xIChrdW5jaSBsYW1hIGhpbGFuZyksIHRhcGkgbXVsYWkKICB2MS4wLjIgdXBkYXRlIGJpc2EgbWVuaW1wYSB0YW5wYSB1bmluc3RhbGwgKGxpaGF0IFJFQURNRSAiU2lnbmluZyAmCiAgdXBkYXRlIikuIEJhY2t1cC9QdWxpaGthbiB0ZXRhcCBhZGEgdW50dWsgcGVycGluZGFoYW4gc2F0dSBrYWxpIGluaS4KICBKYW5nYW4gdW5pbnN0YWxsIHZlcnNpIHRlcnBhc2FuZyBzZWJlbHVtIGJ1aWxkIGJhcnUgaGlqYXUgKyBhcnRpZmFjdAogIHRlcnZlcmlmaWthc2kuCi0gKip2MS4wLjEgYmVsdW0gZGl1amkgbGl2ZSBkaSBIUCoqIOKAlCBwZXJiYWlrYW4gZGkgYXRhcyBkaXZlcmlmaWthc2kgZGkKICBrb2RlIChrZXNlaW1iYW5nYW4ga3VydW5nLCBpbXBvcnQsIG1hdGVtYXRpa2EgcGVyaW9kZSBkaXZlcmlmaWthc2kKICBkZW5nYW4gUHl0aG9uOiBKYW4gMTUwLDAlLCBKdW4gNyw4JSwgVGFodW5hbiA2MywxNCUpIGRhbiBsZXdhdCBidWlsZAogIEdpdEh1YiBBY3Rpb25zICsgaW5zdGFsIGRpIEhQIHVzZXIsIHNhbWEgc2VwZXJ0aSB2MS4wLjAuCi0gUGVtZXJpa3NhYW4geWFuZyBTVURBSCBkaWxha3VrYW4gdGFucGEgU0RLOiBrZXNlaW1iYW5nYW4ga3VydW5nIHNlbXVhIGZpbGUKICBEYXJ0LCBzZW11YSBpbXBvcnQgbWVydWp1ayBmaWxlIHlhbmcgYWRhLCBzZW11YSBwYWtldCBhZGEgZGkgYHB1YnNwZWMueWFtbGAsCiAgZGFuIG1hdGVtYXRpa2Egc2VlZCBkaXZlcmlmaWthc2kgZGVuZ2FuIFB5dGhvbiAocGVtYXN1a2FuIDI0NS43NTAuMDAwLAogIHBlbmdlbHVhcmFuIDE4OS40MjAuMDAwLCBzYWxkbyA1Ni4zMzAuMDAwLCB0YW5wYSBzYWxkbyByZWtlbmluZyBuZWdhdGlmKS4KCiMjIFlhbmcgZGlidXR1aGthbiBkYXJpIHVzZXIKMS4gKipSZXBvIEdpdEh1YioqIOKAlCBgdGFrdGVyYmF0YXMveWF5YXNhbi1maW5hbmNlLWFuZHJvaWRgIChwdWJsaWssIGBtYWluYCkKICAgc3VkYWggZGlwYWthaTsgcHVzaCB2MS4wLjAgYmVyaGFzaWwgdmlhIGBjcmVhdGVfb3JfdXBkYXRlX2ZpbGVgIHNldGVsYWgKICAgdXNlciBzZXR0aW5nIEFsbCByZXBvc2l0b3JpZXMuIEZpbGUgYC5naXRodWIvd29ya2Zsb3dzL2J1aWxkLWFway55bWxgCiAgIHRldGFwIHRpZGFrIGJpc2EgZGl0dWxpcyBrb25la3RvciAoaXppbiBXb3JrZmxvdykg4oCUIHN1ZGFoIGFkYSBkaSByZXBvCiAgIGRhcmkgdXNlciwgamFuZ2FuIGRpc2VudHVoLgoyLiAqKlN1cGFiYXNlIG1lbnl1c3VsKiog4oCUIG9mZmxpbmUgZHVsdSAoa2VwdXR1c2FuIHVzZXIpLiBTdXBhYmFzZSBtdWxhaQogICBzZXRlbGFoIHVzZXIgbWVueWVkaWFrYW4gcHJveWVrIFN1cGFiYXNlIChVUkwgKyBhbm9uIGtleSwgZGlraXJpbQogICBzZWJhZ2FpIGJsb2sgeWFuZyBiaXNhIGRpY29weSkuCjMuIFNldGVsYWggd29ya2Zsb3cgYmFydSBkaXRlbXBlbDogY2VrIHJ1biBCdWlsZCBBUEsgdjEuMC4yLCBsYWx1CiAgIGluc3RhbGwgZGVuZ2FuIHVydXRhbiBCYWNrdXAgZGkgdjEuMC4xIOKGkiB1bmluc3RhbGwg4oaSIGluc3RhbGwKICAgdjEuMC4yIOKGkiBQdWxpaGthbiBEYXRhLiBTZXRlbGFoIGl0dSwgdXBkYXRlIGJlcmlrdXRueWEgKHYxLjAuMykKICAgaGFydXMgZGl1amkgbWVuaW1wYSBsYW5nc3VuZyB0YW5wYSB1bmluc3RhbGwuCg==
+# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.5+6
+
+Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
+SQLite lokal adalah sumber data utama Phase 1.
+
+## ⚠️ v1.0.5+6 — Perbaikan signing supaya update bisa menimpa, TIDAK ada fitur baru
+- **BUKTI PASTI (log run #52):** sidik jari keystore tetap di runner =
+  `42:D9:F0:55:...:E7`, TAPI sidik jari APK hasil build =
+  `60aaede283cb7dac1324dfcb4b901f25df8dc9a9fc80a5e871389febed0ebc85`. BERBEDA.
+  Jadi Gradle TIDAK memakai `~/.android/debug.keystore` hasil decode — ia membuat
+  kunci debug baru sendiri di tiap runner. Mekanisme "taruh di ~/.android dan
+  harapkan AGP memakainya" TERBUKTI gagal. Itu sebabnya 1.0.3 tidak bisa menimpa
+  1.0.2 dan 1.0.4 tidak bisa menimpa 1.0.3.
+- **Perbaikan:** `android/app/build.gradle.kts` kini memakai signing config
+  EKSPLISIT (`fixed`) yang membaca `android/key.properties` bila file itu ada;
+  bila tidak ada, fallback ke signing debug supaya build tidak pernah gagal
+  karena signing. Workflow menambah satu step setelah decode keystore yang
+  membuat `android/key.properties` (storeFile = kunci tetap di
+  `~/.android/debug.keystore`, storePassword/keyPassword = `android`,
+  keyAlias = `androiddebugkey`). Kunci `42:D9...` tetap dipakai; file
+  `android/debug.keystore.b64` TIDAK diubah. Step fingerprint apksigner tetap ada.
+- **Versi naik ke 1.0.5+6** — tampil di Drawer, Beranda, Login, Pengaturan. Satu-satunya perubahan dari v1.0.4+5 adalah nomor versi + signing.
+- **Uji bukti:** setelah workflow baru ditempel dan build dijalankan
+  (workflow_dispatch), periksa log step fingerprint — SIDIK JARI APK HARUS
+  SAMA PERSIS dengan `42:D9:F0:55:...:E7`. Kalau masih beda, perbaikan ini pun
+  gagal dan harus dilaporkan apa adanya.
+- **JUJUR — v1.0.5 TETAP tidak bisa menimpa 1.0.3 yang terpasang di HP user,**
+  karena 1.0.3 ditandatangani kunci acak yang sudah hilang. Butuh satu kali
+  uninstall terakhir, install v1.0.5, dan BARU setelah itu update bisa menimpa.
+
+## ⚠️ v1.0.4+5 — HANYA uji bukti update tanpa uninstall, TIDAK ada fitur baru
+- **Versi naik ke 1.0.4+5** — tampil di Drawer, Beranda, Login, Pengaturan. Satu-satunya perubahan dari v1.0.3+4 adalah nomor versi.
+- **FAKTA: update v1.0.2 → v1.0.3 GAGAL menimpa** padahal user menginstal 1.0.2 dari run Build APK #24 (build kunci-tetap pertama), dan keystore maupun workflow tidak berubah antara run #24 dan #44. Penyebabnya BELUM diketahui — jangan klaim mekanisme kunci-tetap bekerja sebelum ada satu update yang berhasil menimpa.
+- **Uji bukti:** install APK v1.0.4 ini di atas v1.0.3 tanpa uninstall. HASIL: GAGAL juga menimpa (2026-12-08). Penyebabnya lalu terbukti dari log run #52: APK ditandatangani kunci acak `60aaede2...`, bukan kunci tetap `42:D9...`. Lihat bagian v1.0.5 di atas.
+
+## ✅ BARU di v1.0.3+4 — Phase 5 Manajemen + Phase 6 Laporan (offline)
+- **Piutang** (layar baru, drawer → Piutang): tambah piutang (SPP / Donasi
+  dijanjikan / Infaq / Lainnya, unit, jumlah, jatuh tempo), bayar sebagian
+  (tanggal, jumlah, metode, rekening tujuan). Sisa berkurang, status otomatis
+  Belum Lunas / Sebagian / Lunas / Jatuh Tempo. Pembayaran piutang dibuat
+  sebagai transaksi pemasukan **Diajukan** — kas baru masuk saat Ketua
+  menyetujui; bila ditolak, sisa piutang dikembalikan. Piutang yang belum
+  dibayar TIDAK dihitung sebagai kas/saldo.
+- **Utang** (layar baru, drawer → Utang): sama untuk tagihan vendor/biaya
+  operasional (Listrik & Air / Pengadaan / Operasional / Gaji / Lainnya).
+  Pembayaran utang dibuat sebagai transaksi pengeluaran **Diajukan**; kas
+  baru keluar saat disetujui; bila ditolak, sisa utang dikembalikan.
+  Utang belum dibayar TIDAK dihitung sebagai pengeluaran kas.
+- **Rekonsiliasi Kas & Bank** (Kas & Bank → tombol Rekonsiliasi per rekening):
+  input saldo nyata, tampilkan saldo aplikasi vs nyata vs selisih, simpan
+  hasil + audit log. **TIDAK ada penyesuaian saldo diam-diam** — selisih
+  hanya dicatat; perbaikan saldo hanya lewat transaksi koreksi yang disetujui.
+- **Dashboard**: kartu "Piutang Rp X • Utang Rp Y" (total sisa) + badge
+  pengingat jatuh tempo ≤7 hari bila ada.
+- **Neraca** (Laporan → Laporan Lanjutan): Aset (Kas & Bank + sisa Piutang)
+  = Kewajiban (sisa Utang) + Aset Neto (dihitung). Semua dari DB.
+- **Buku Besar** (Laporan → Laporan Lanjutan): jurnal disetujui per akun
+  dengan saldo berjalan.
+- **Trial Balance** (Laporan → Laporan Lanjutan): debit/kredit per akun,
+  total debit = total kredit, peringatan bila tidak seimbang.
+- **Export PDF nyata** (paket `pdf` 3.11.1 — dipin eksak, karena 3.13.x
+  butuh Dart ≥3.12 dan tidak cocok dengan Flutter 3.35.7/Dart 3.9): kop
+  yayasan, periode, ringkasan, neraca, trial balance. **Export Excel nyata**
+  (paket `excel` 4.0.6): sheet Ringkasan, Neraca, Trial Balance, Transaksi.
+  Keduanya file nyata yang disimpan/dibagikan dari HP; CSV tetap ada.
+  **Belum terverifikasi live**: PDF/Excel baru diuji lewat build GitHub
+  Actions + uji HP user (seperti fitur-fitur sebelumnya).
+- **Database v1 → v2 (migrasi aman)**: tabel baru `receivables`,
+  `receivable_payments`, `payables`, `payable_payments`, `reconciliations`
+  dibuat dengan `CREATE TABLE IF NOT EXISTS` di `onUpgrade`; data lama
+  (transaksi, saldo) tidak disentuh. Seed: 3 piutang + 2 utang contoh
+  (konsisten, tidak mengubah total Dashboard — piutang/utang bukan kas).
+  Backup JSON naik ke formatVersion 2 (mencakup 5 tabel baru).
+- **Versi naik ke 1.0.3+4** — tampil di Drawer, Beranda, Login, Pengaturan.
+- **JUJUR: update v1.0.2 → v1.0.3 seharusnya menimpa tanpa uninstall**
+  karena kunci debug tetap sudah dipakai sejak v1.0.2 — tetapi ini
+  **belum terbukti** sampai user mencoba install v1.0.3 di atas v1.0.2
+  yang terpasang. Jangan klaim terbukti sebelum uji HP itu.
+
+## ✅ BARU di v1.0.2+3 — satu tujuan: update bisa menimpa tanpa uninstall
+- **Kunci debug TETAP** — keystore debug standar Android (alias
+  `androiddebugkey`, RSA 2048, berlaku sampai 2054) disimpan sebagai teks
+  base64 di `android/debug.keystore.b64` dan di-decode oleh workflow ke
+  `~/.android/debug.keystore` SEBELUM build. Semua build mulai v1.0.2
+  memakai tanda tangan yang sama, jadi v1.0.2 → v1.0.3 dst. bisa menimpa
+  langsung tanpa uninstall.
+  - Fingerprint SHA256 sertifikat:
+    `42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7`
+  - SHA256 file keystore (terverifikasi hasil decode sama persis):
+    `6ced18eb68d1d367a8f7a2ec0f76468f6e1d895487948ea9b104a8da5507cffe`
+- **Gradle TIDAK diubah** — `android/app/build.gradle.kts` dibiarkan persis
+  seperti v1.0.1 (`signingConfig = signingConfigs.getByName("debug")`).
+  Pelajaran dari Berkas Siswa: logika keystore di `build.gradle.kts`
+  membuat build gagal 4 kali (#11–13, #16); di sini hanya keystore-nya
+  yang diganti, bukan logika Gradle.
+- **JUJUR: v1.0.2 MASIH butuh satu kali uninstall.** Kunci debug
+  v1.0.0/v1.0.1 dibuat baru tiap runner GitHub dan sudah hilang selamanya
+  — tidak ada cara membuat v1.0.2 menimpa v1.0.0/v1.0.1. Yang diperbaiki
+  adalah mulai v1.0.2 ke depan. Urutan aman: Backup di v1.0.1 →
+  uninstall → install v1.0.2 → Pulihkan Data → cek Dashboard.
+  Backup BUKAN solusi update — solusi update-nya adalah kunci tetap ini.
+- **Workflow baru (lokal, BELUM di repo)** — step decode keystore
+  ditambahkan di `.github/workflows/build-apk.yml` LOKAL, tepat setelah
+  checkout. File workflow TIDAK bisa di-push lewat konektor (403 izin
+  Workflow, sudah terbukti 2x) — harus ditempel manual via web oleh user.
+  **Build Actions v1.0.2 baru jalan setelah workflow baru itu masuk.**
+  Jangan klaim build v1.0.2 hijau sebelum ada run-nya.
+- **Versi naik ke 1.0.2+3** — tampil di Drawer, Beranda, Login, Pengaturan,
+  dan dialog Tentang Aplikasi (v1.0.2, build 3). Tidak ada perubahan
+  fitur lain di v1.0.2.
+
+## ✅ BARU di v1.0.1+2 (perbaikan dari screenshot HP user v1.0.0)
+- **Filter Transaksi tidak lagi overflow** — baris 3 ChoiceChip + dropdown
+  unit dibungkus `SingleChildScrollView` horizontal; semua chip dan dropdown
+  terlihat penuh di layar sempit.
+- **FAB tidak lagi menutupi item terakhir** — `ListView` daftar transaksi
+  punya padding bawah 96px.
+- **FAB pindah ke TENGAH bawah** — `FloatingActionButtonLocation.centerDocked`
+  + `BottomAppBar` ber-notch (`CircularNotchedRectangle`, notchMargin 6),
+  FAB lingkaran navy dengan ikon + putih, menonjol ke atas. Navigasi tetap
+  4 item (Beranda, Transaksi di kiri; Laporan, Pengaturan di kanan FAB).
+  Ketuk + membuka Tambah Transaksi dari semua tab; Auditor (read-only)
+  tidak melihat FAB dan tidak ada notch. Halaman Transaksi standalone
+  (dari Dashboard "Lihat Semua") memakai FAB lingkaran tengah bawah juga.
+- **Laporan periode sudah nyambung** — donat Realisasi Anggaran + Anggaran /
+  Realisasi / Sisa mengikuti periode yang dipilih: Bulanan = anggaran
+  tahunan/12 vs pengeluaran disetujui bulan itu; Tahunan = anggaran penuh
+  vs pengeluaran disetujui tahun itu. Ada label jelas
+  ("Realisasi Anggaran — Januari 2025" / "— Tahun 2025"). Export CSV juga
+  mengikuti periode yang dipilih. Tidak ada angka hardcode.
+  - Catatan jujur: donat Januari 2025 menampilkan **~150%** + peringatan
+    ≥ 90% karena pengeluaran bulanan data contoh (Rp 37.494.000) lebih
+    besar dari 1/12 anggaran tahunan (Rp 25.000.000). Juni menampilkan
+    7,8%, Tahunan 63%. Itu hasil hitung yang benar, bukan bug rumus.
+- **Lampiran di Detail Transaksi** — hanya nama file, 1 baris, ellipsis,
+  tanpa path mentah `/data/user/0/...`. Tombol Lihat tetap berfungsi.
+- **Backup & Pulihkan Data (BARU)** — Pengaturan → Backup Data mengekspor
+  semua data (transaksi, jurnal, kas/bank, anggaran, persetujuan, audit
+  log, notifikasi) ke satu file JSON lewat pemilih file sistem (fallback:
+  share sheet); Pulihkan Data memilih file JSON itu, memvalidasi
+  (`app == 'yayasan-finance'`), MENGGANTI semua data saat ini (dengan
+  konfirmasi), lalu menghitung ulang saldo dari transaksi. Akun pengguna
+  tidak ikut dibackup (berisi hash password; akun demo sudah ada di
+  instalasi baru). Cara pakai ada di README ("Backup dulu").
+- **Versi naik ke 1.0.1+2** — tampil di Drawer, Beranda, Login, Pengaturan,
+  dan dialog Tentang Aplikasi (v1.0.1, build 2) agar bisa dibedakan dari
+  v1.0.0.
+
+## ✅ SELESAI (di kode, di workspace)
+- Splash, Login (akun demo tampil di layar), Dashboard, Transaksi,
+  Tambah Transaksi, Laporan, Pengaturan, Drawer + versi v1.0.1 — sesuai mockup.
+- SQLite: 13 tabel (users, transactions, journal_entries, journal_lines,
+  cash_bank_accounts, chart_of_accounts, budgets, approvals, attachments,
+  notifications, audit_logs, organizations, organizational_units).
+- Saldo/total/grafik/laporan dihitung dari data transaksi nyata (query SQLite).
+- Approval workflow: Draft → Diajukan → Disetujui/Ditolak + pemisahan tugas
+  + reversal untuk transaksi yang sudah disetujui.
+- Double-entry seimbang + test otomatis (`test/accounting_test.dart`:
+  jurnal seimbang, transisi status, anggaran, format rupiah).
+- Kas & Bank (5 rekening) + transfer internal (bukan pemasukan/pengeluaran).
+- Anggaran + realisasi + peringatan ≥ 90%.
+- Audit log append-only + notifikasi in-app.
+- Export CSV nyata (disimpan/dibagikan sebagai file).
+- Lampiran bukti (pilih file lokal + tombol Lihat).
+- Workflow GitHub Actions: `flutter create --platforms=android .`, tanpa
+  `flutter analyze`, actions v5/v4 terbaru, artifact `yayasan-finance-apk`,
+  cache Gradle + retry build 3x.
+- Dokumen: PROJECT_ANALYSIS, SYSTEM_ARCHITECTURE, DATABASE_SCHEMA,
+  BUSINESS_RULES, IMPLEMENTATION_ROADMAP, README, IMPLEMENTATION_STATUS.
+- Struktur siap Supabase: interface `FinanceRepository` + `.env.example`
+  kosong (tanpa hardcode key apa pun).
+
+## ❌ BELUM / TIDAK ADA
+- **Donat anggaran Tahunan menampilkan 63% (dihitung: realisasi
+  Rp 189.420.000 / anggaran Rp 300.000.000), bukan 72% seperti mockup** —
+  karena semua angka dihitung dari data contoh yang sama dengan dashboard.
+  Ini disengaja: angka laporan tidak di-hardcode agar cocok dengan gambar.
+  Donat Bulanan mengikuti bulan yang dipilih (lihat catatan Januari 150%
+  di atas).
+- **APK v1.0.0 SUDAH jadi dan teruji live** — build #2 HIJAU 6m 19s,
+  artifact 22,4 MB, terinstal dan diuji user di HP (Dashboard cocok mockup,
+  login Ketua/Bendahara berfungsi, Gaji Guru TRX-2026-0001 Diajukan).
+  **APK v1.0.1 SUDAH jadi dan HIJAU** — build #16 sukses 4m 02s,
+  artifact 22,4 MB, dan sudah diuji user (tapi install menimpa v1.0.0
+  gagal "App not installed" karena kunci debug lama beda tiap run).
+  **APK v1.0.2 belum jadi** — build baru jalan setelah user menempel
+  workflow baru (step decode keystore) via web. Jangan klaim build
+  v1.0.2 hijau sebelum ada run-nya.
+- **Supabase belum terintegrasi** — menunggu proyek Supabase dari user.
+  (Bukan karena lupa: ini keputusan "offline dulu".)
+- **Login Google belum berfungsi** — tombol tampil dengan label jelas
+  "(belum terhubung)" dan menampilkan penjelasan saat diketuk.
+- **Export PDF/Excel belum ada** — baru CSV. Tombol "Export PDF" di mockup
+  diganti "Export CSV" yang nyata; PDF menyusul Phase 6.
+- **AI generator tidak ada** — tidak diminta di Phase 1 ini.
+- Piutang & utang, pembayaran sebagian, aging — belum.
+- Laporan lanjutan (neraca, buku besar, trial balance, arus kas formal) — belum.
+- Ganti password, tambah pengguna baru, ubah profil yayasan — belum
+  (pengguna hanya bisa dilihat di Kelola Pengguna).
+- **Signing debug, kunci TETAP mulai v1.0.2** — v1.0.2 masih butuh satu
+  kali uninstall dari v1.0.0/v1.0.1 (kunci lama hilang), tapi mulai
+  v1.0.2 update bisa menimpa tanpa uninstall (lihat README "Signing &
+  update"). Backup/Pulihkan tetap ada untuk perpindahan satu kali ini.
+  Jangan uninstall versi terpasang sebelum build baru hijau + artifact
+  terverifikasi.
+- **v1.0.1 belum diuji live di HP** — perbaikan di atas diverifikasi di
+  kode (keseimbangan kurung, import, matematika periode diverifikasi
+  dengan Python: Jan 150,0%, Jun 7,8%, Tahunan 63,14%) dan lewat build
+  GitHub Actions + instal di HP user, sama seperti v1.0.0.
+- Pemeriksaan yang SUDAH dilakukan tanpa SDK: keseimbangan kurung semua file
+  Dart, semua import merujuk file yang ada, semua paket ada di `pubspec.yaml`,
+  dan matematika seed diverifikasi dengan Python (pemasukan 245.750.000,
+  pengeluaran 189.420.000, saldo 56.330.000, tanpa saldo rekening negatif).
+
+## Yang dibutuhkan dari user
+1. **Repo GitHub** — `takterbatas/yayasan-finance-android` (publik, `main`)
+   sudah dipakai; push v1.0.0 berhasil via `create_or_update_file` setelah
+   user setting All repositories. File `.github/workflows/build-apk.yml`
+   tetap tidak bisa ditulis konektor (izin Workflow) — sudah ada di repo
+   dari user, jangan disentuh.
+2. **Supabase menyusul** — offline dulu (keputusan user). Supabase mulai
+   setelah user menyediakan proyek Supabase (URL + anon key, dikirim
+   sebagai blok yang bisa dicopy).
+3. Setelah workflow baru ditempel: cek run Build APK v1.0.2, lalu
+   install dengan urutan Backup di v1.0.1 → uninstall → install
+   v1.0.2 → Pulihkan Data. Setelah itu, update berikutnya (v1.0.3)
+   harus diuji menimpa langsung tanpa uninstall.
