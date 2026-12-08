@@ -1,7 +1,39 @@
-# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.1+2
+# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.2+3
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.0.2+3 — satu tujuan: update bisa menimpa tanpa uninstall
+- **Kunci debug TETAP** — keystore debug standar Android (alias
+  `androiddebugkey`, RSA 2048, berlaku sampai 2054) disimpan sebagai teks
+  base64 di `android/debug.keystore.b64` dan di-decode oleh workflow ke
+  `~/.android/debug.keystore` SEBELUM build. Semua build mulai v1.0.2
+  memakai tanda tangan yang sama, jadi v1.0.2 → v1.0.3 dst. bisa menimpa
+  langsung tanpa uninstall.
+  - Fingerprint SHA256 sertifikat:
+    `42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7`
+  - SHA256 file keystore (terverifikasi hasil decode sama persis):
+    `6ced18eb68d1d367a8f7a2ec0f76468f6e1d895487948ea9b104a8da5507cffe`
+- **Gradle TIDAK diubah** — `android/app/build.gradle.kts` dibiarkan persis
+  seperti v1.0.1 (`signingConfig = signingConfigs.getByName("debug")`).
+  Pelajaran dari Berkas Siswa: logika keystore di `build.gradle.kts`
+  membuat build gagal 4 kali (#11–13, #16); di sini hanya keystore-nya
+  yang diganti, bukan logika Gradle.
+- **JUJUR: v1.0.2 MASIH butuh satu kali uninstall.** Kunci debug
+  v1.0.0/v1.0.1 dibuat baru tiap runner GitHub dan sudah hilang selamanya
+  — tidak ada cara membuat v1.0.2 menimpa v1.0.0/v1.0.1. Yang diperbaiki
+  adalah mulai v1.0.2 ke depan. Urutan aman: Backup di v1.0.1 →
+  uninstall → install v1.0.2 → Pulihkan Data → cek Dashboard.
+  Backup BUKAN solusi update — solusi update-nya adalah kunci tetap ini.
+- **Workflow baru (lokal, BELUM di repo)** — step decode keystore
+  ditambahkan di `.github/workflows/build-apk.yml` LOKAL, tepat setelah
+  checkout. File workflow TIDAK bisa di-push lewat konektor (403 izin
+  Workflow, sudah terbukti 2x) — harus ditempel manual via web oleh user.
+  **Build Actions v1.0.2 baru jalan setelah workflow baru itu masuk.**
+  Jangan klaim build v1.0.2 hijau sebelum ada run-nya.
+- **Versi naik ke 1.0.2+3** — tampil di Drawer, Beranda, Login, Pengaturan,
+  dan dialog Tentang Aplikasi (v1.0.2, build 3). Tidak ada perubahan
+  fitur lain di v1.0.2.
 
 ## ✅ BARU di v1.0.1+2 (perbaikan dari screenshot HP user v1.0.0)
 - **Filter Transaksi tidak lagi overflow** — baris 3 ChoiceChip + dropdown
@@ -74,8 +106,12 @@ SQLite lokal adalah sumber data utama Phase 1.
 - **APK v1.0.0 SUDAH jadi dan teruji live** — build #2 HIJAU 6m 19s,
   artifact 22,4 MB, terinstal dan diuji user di HP (Dashboard cocok mockup,
   login Ketua/Bendahara berfungsi, Gaji Guru TRX-2026-0001 Diajukan).
-  **APK v1.0.1 belum jadi** — verifikasi lewat GitHub Actions setelah push.
-  Jangan klaim APK v1.0.1 sudah jadi sebelum build hijau + artifact ada.
+  **APK v1.0.1 SUDAH jadi dan HIJAU** — build #16 sukses 4m 02s,
+  artifact 22,4 MB, dan sudah diuji user (tapi install menimpa v1.0.0
+  gagal "App not installed" karena kunci debug lama beda tiap run).
+  **APK v1.0.2 belum jadi** — build baru jalan setelah user menempel
+  workflow baru (step decode keystore) via web. Jangan klaim build
+  v1.0.2 hijau sebelum ada run-nya.
 - **Supabase belum terintegrasi** — menunggu proyek Supabase dari user.
   (Bukan karena lupa: ini keputusan "offline dulu".)
 - **Login Google belum berfungsi** — tombol tampil dengan label jelas
@@ -87,11 +123,12 @@ SQLite lokal adalah sumber data utama Phase 1.
 - Laporan lanjutan (neraca, buku besar, trial balance, arus kas formal) — belum.
 - Ganti password, tambah pengguna baru, ubah profil yayasan — belum
   (pengguna hanya bisa dilihat di Kelola Pengguna).
-- **Signing masih debug** — update dengan kunci tetap butuh satu kali
-  uninstall (lihat README "Signing & update"). **v1.0.1 sudah punya
-  Backup/Pulihkan untuk itu**: backup dulu sebelum uninstall, pulihkan
-  setelah install v1.0.1. Jangan uninstall versi terpasang sebelum build
-  baru hijau + artifact terverifikasi.
+- **Signing debug, kunci TETAP mulai v1.0.2** — v1.0.2 masih butuh satu
+  kali uninstall dari v1.0.0/v1.0.1 (kunci lama hilang), tapi mulai
+  v1.0.2 update bisa menimpa tanpa uninstall (lihat README "Signing &
+  update"). Backup/Pulihkan tetap ada untuk perpindahan satu kali ini.
+  Jangan uninstall versi terpasang sebelum build baru hijau + artifact
+  terverifikasi.
 - **v1.0.1 belum diuji live di HP** — perbaikan di atas diverifikasi di
   kode (keseimbangan kurung, import, matematika periode diverifikasi
   dengan Python: Jan 150,0%, Jun 7,8%, Tahunan 63,14%) dan lewat build
@@ -110,6 +147,7 @@ SQLite lokal adalah sumber data utama Phase 1.
 2. **Supabase menyusul** — offline dulu (keputusan user). Supabase mulai
    setelah user menyediakan proyek Supabase (URL + anon key, dikirim
    sebagai blok yang bisa dicopy).
-3. Setelah APK v1.0.1 terinstal: **backup dulu di v1.0.0 sebelum uninstall**,
-   lalu pulihkan di v1.0.1, dan laporkan bila ada yang tidak sesuai
-   (filter, FAB tengah, donat periode, lampiran, backup).
+3. Setelah workflow baru ditempel: cek run Build APK v1.0.2, lalu
+   install dengan urutan Backup di v1.0.1 → uninstall → install
+   v1.0.2 → Pulihkan Data. Setelah itu, update berikutnya (v1.0.3)
+   harus diuji menimpa langsung tanpa uninstall.
