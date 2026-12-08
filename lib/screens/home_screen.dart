@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/logo.dart';
+import '../core/theme.dart';
+import '../models/models.dart';
+import '../providers/app_state.dart';
+import '../widgets/common.dart';
+import 'transactions_screen.dart';
+import 'reports_screen.dart';
+import 'settings_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AppState>().user!;
+    final pages = [
+      const DashboardTab(),
+      const TransactionsScreen(),
+      const ReportsScreen(),
+      const SettingsScreen(),
+    ];
+    return Scaffold(
+      drawer: _AppDrawer(onNavigate: (tab) {
+        Navigator.pop(context);
+        setState(() => _tab = tab);
+      }),
+      body: pages[_tab],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _tab,
+        onTap: (i) => setState(() => _tab = i),
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Beranda'),
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long_outlined), activeIcon: Icon(Icons.receipt_long), label: 'Transaksi'),
+          BottomNavigationBarItem(icon: Icon(Icons.bar_chart_outlined), activeIcon: Icon(Icons.bar_chart), label: 'Laporan'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), activeIcon: Icon(Icons.settings), label: 'Pengaturan'),
+        ],
+      ),
+      floatingActionButton: _tab == 1 && user.canInput
+          ? FloatingActionButton(
+              onPressed: () => Navigator.pushNamed(context, '/transaction-form'),
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.add, color: Colors.white),
+            )
+          : null,
+    );
+  }
+}
+
+class _AppDrawer extends StatelessWidget {
+  final void Function(int tab) onNavigate;
+  const _AppDrawer({required this.onNavigate});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final user = app.user!;
+    return Drawer(
+      child: ListView(padding: EdgeInsets.zero, children: [
+        DrawerHeader(
+          decoration: const BoxDecoration(color: AppColors.navy),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const YayasanLogo(size: 56),
+            const SizedBox(height: 10),
+            const Text('Yayasan Finance', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('v1.0.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          ]),
+        ),
+        _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
+        _item(context, Icons.receipt_long_outlined, 'Transaksi', () => onNavigate(1)),
+        _item(context, Icons.bar_chart_outlined, 'Laporan', () => onNavigate(2)),
+        _item(context, Icons.account_balance_wallet_outlined, 'Anggaran', () => Navigator.pushNamed(context, '/budgets')),
+        _item(context, Icons.account_balance_outlined, 'Kas & Bank', () => Navigator.pushNamed(context, '/cash-bank')),
+        FutureBuilder<int>(
+          future: app.repo.summary().then((s) => s.pending),
+          builder: (c, snap) {
+            final n = snap.data ?? 0;
+            return ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: const Text('Persetujuan'),
+              trailing: n > 0
+                  ? CircleAvatar(radius: 11, backgroundColor: AppColors.error, child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)))
+                  : null,
+              onTap: () => Navigator.pushNamed(context, '/approvals'),
+            );
+          },
+        ),
+        _item(context, Icons.history_outlined, 'Audit Log', () => Navigator.pushNamed(context, '/audit-log')),
+        _item(context, Icons.settings_outlined, 'Pengaturan', () => onNavigate(3)),
+        const Divider(),
+        _item(context, Icons.logout_outlined, 'Keluar', () async {
+          Navigator.pop(context);
+          await app.logout();
+          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+        }),
+      ]),
+    );
+  }
+
+  Widget _item(BuildContext context, IconData icon, String title, VoidCallback onTap) =>
+      ListTile(leading: Icon(icon), title: Text(title), trailing: const Icon(Icons.chevron_right, size: 18, color: AppColors.muted), onTap: onTap);
+}
+
+class DashboardTab extends StatefulWidget {
+  const DashboardTab({super.key});
+  @override
+  State<DashboardTab> createState() => _DashboardTabState();
+}
+
+class _DashboardTabState extends State<DashboardTab> {
+  late Future<({int income, int expense, int balance, int pending})> _summary;
+  late Future<List<({String label, int income, int expense})>> _monthly;
+  late Future<List<Tx>> _latest;
+  late Future<String> _org;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final repo = context.read<AppState>().repo;
+    _summary = repo.summary();
+    _monthly = repo.monthly(2025);
+    _latest = repo.listTransactions();
+    _org = repo.orgName();
+  }
+
+  Future<void> _refresh() async {
+    setState(_load);
+    await _summary;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AppState>().user!;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/notifications'),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder(
+          future: Future.wait([_summary, _monthly, _latest, _org]),
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snap.hasError) return Center(child: Text('Gagal memuat data: ${snap.error}'));
+            final s = snap.data![0] as ({int income, int expense, int balance, int pending});
+            final monthly = snap.data![1] as List<({String label, int income, int expense})>;
+            final latest = (snap.data![2] as List<Tx>).take(5).toList();
+            final org = snap.data![3] as String;
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    const YayasanLogo(size: 52),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(org, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                      const Text('Periode: 2025', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('Masuk sebagai ${user.name} • ${user.roleLabel}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    ])),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _sumCard('Total Pemasukan', s.income, AppColors.teal, Icons.arrow_downward, true)),
+                const SizedBox(width: 12),
+                Expanded(child: _sumCard('Total Pengeluaran', s.expense, AppColors.error, Icons.arrow_upward, false)),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 30),
+                  const SizedBox(width: 12),
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(formatRp(s.balance), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                    const Text('Saldo Saat Ini', style: TextStyle(color: Colors.white70)),
+                  ]),
+                  const Spacer(),
+                  if (s.pending > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: AppColors.warning, borderRadius: BorderRadius.circular(20)),
+                      child: Text('${s.pending} menunggu persetujuan', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      const Text('Grafik Keuangan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      TextButton(onPressed: () => Navigator.pushNamed(context, '/reports'), child: const Text('Lihat Detail >')),
+                    ]),
+                    LineChartWidget(data: monthly.sublist(0, 6)),
+                    const SizedBox(height: 4),
+                    const Text('Jan–Jun 2025 • dihitung dari transaksi yang disetujui', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text('Transaksi Terbaru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                TextButton(onPressed: () => Navigator.pushNamed(context, '/transactions'), child: const Text('Lihat Semua >')),
+              ]),
+              ...latest.map((t) => TxTile(t)),
+              if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
+              const SizedBox(height: 8),
+              const Center(child: Text('Yayasan Finance v1.0.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _sumCard(String label, int value, Color color, IconData icon, bool income) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(radius: 14, backgroundColor: color.withOpacity(.12), child: Icon(icon, size: 16, color: color)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+          ]),
+          const SizedBox(height: 8),
+          Text(formatRp(value), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
+        ]),
+      ),
+    );
+  }
+}
+
