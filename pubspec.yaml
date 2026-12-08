@@ -1,7 +1,7 @@
 name: yayasan_finance
 description: "Yayasan Finance — Sistem Keuangan Yayasan (offline dulu, SQLite lokal). Transparan, Akuntabel, Profesional."
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.5.0
