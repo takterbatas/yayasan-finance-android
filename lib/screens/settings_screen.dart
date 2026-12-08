@@ -1,1 +1,258 @@
-aW1wb3J0ICdkYXJ0OmNvbnZlcnQnOwppbXBvcnQgJ2RhcnQ6aW8nOwppbXBvcnQgJ2RhcnQ6dHlwZWRfZGF0YSc7CmltcG9ydCAncGFja2FnZTpmaWxlX3BpY2tlci9maWxlX3BpY2tlci5kYXJ0JzsKaW1wb3J0ICdwYWNrYWdlOmZsdXR0ZXIvbWF0ZXJpYWwuZGFydCc7CmltcG9ydCAncGFja2FnZTpwcm92aWRlci9wcm92aWRlci5kYXJ0JzsKaW1wb3J0ICdwYWNrYWdlOnNoYXJlX3BsdXMvc2hhcmVfcGx1cy5kYXJ0JzsKaW1wb3J0ICcuLi9jb3JlL2xvZ28uZGFydCc7CmltcG9ydCAnLi4vY29yZS90aGVtZS5kYXJ0JzsKaW1wb3J0ICcuLi9tb2RlbHMvbW9kZWxzLmRhcnQnOwppbXBvcnQgJy4uL3Byb3ZpZGVycy9hcHBfc3RhdGUuZGFydCc7CmltcG9ydCAnLi4vd2lkZ2V0cy9jb21tb24uZGFydCc7CgpjbGFzcyBTZXR0aW5nc1NjcmVlbiBleHRlbmRzIFN0YXRlZnVsV2lkZ2V0IHsKICBjb25zdCBTZXR0aW5nc1NjcmVlbih7c3VwZXIua2V5fSk7CiAgQG92ZXJyaWRlCiAgU3RhdGU8U2V0dGluZ3NTY3JlZW4+IGNyZWF0ZVN0YXRlKCkgPT4gX1NldHRpbmdzU2NyZWVuU3RhdGUoKTsKfQoKY2xhc3MgX1NldHRpbmdzU2NyZWVuU3RhdGUgZXh0ZW5kcyBTdGF0ZTxTZXR0aW5nc1NjcmVlbj4gewogIGJvb2wgX2J1c3kgPSBmYWxzZTsKCiAgLy8vIEJhY2t1cCBzZW11YSBkYXRhIGtldWFuZ2FuIGtlIHNhdHUgZmlsZSBKU09OIChkaXNpbXBhbi9kaWJhZ2lrYW4pLgogIEZ1dHVyZTx2b2lkPiBfYmFja3VwKCkgYXN5bmMgewogICAgaWYgKF9idXN5KSByZXR1cm47CiAgICBzZXRTdGF0ZSgoKSA9PiBfYnVzeSA9IHRydWUpOwogICAgdHJ5IHsKICAgICAgZmluYWwgZGF0YSA9IGF3YWl0IGNvbnRleHQucmVhZDxBcHBTdGF0ZT4oKS5yZXBvLmV4cG9ydEJhY2t1cCgpOwogICAgICBmaW5hbCBqc29uU3RyID0gY29uc3QgSnNvbkVuY29kZXIud2l0aEluZGVudCgnICAnKS5jb252ZXJ0KGRhdGEpOwogICAgICBmaW5hbCBzdGFtcCA9IERhdGVUaW1lLm5vdygpLnRvSXNvODYwMVN0cmluZygpLnN1YnN0cmluZygwLCAxNikucmVwbGFjZUFsbChSZWdFeHAocidbLTpdJyksICcnKS5yZXBsYWNlQWxsKCdUJywgJy0nKTsKICAgICAgZmluYWwgZmlsZU5hbWUgPSAneWF5YXNhbi1maW5hbmNlLWJhY2t1cC0kc3RhbXAuanNvbic7CiAgICAgIC8vIFNpbXBhbiBsZXdhdCBwZW1pbGloIGZpbGUgc2lzdGVtIChTQUYpIOKAlCBmaWxlIEpTT04gbnlhdGEgZGkgSFAgcGVuZ2d1bmEuCiAgICAgIGZpbmFsIHNhdmVkID0gYXdhaXQgRmlsZVBpY2tlci5wbGF0Zm9ybS5zYXZlRmlsZShmaWxlTmFtZTogZmlsZU5hbWUsIHR5cGU6IEZpbGVUeXBlLmN1c3RvbSwgYWxsb3dlZEV4dGVuc2lvbnM6IFsnanNvbiddLCBieXRlczogVWludDhMaXN0LmZyb21MaXN0KHV0ZjguZW5jb2RlKGpzb25TdHIpKSk7CiAgICAgIGlmIChzYXZlZCAhPSBudWxsKSB7CiAgICAgICAgaWYgKG1vdW50ZWQpIHNob3dTbmFjayhjb250ZXh0LCAnQmFja3VwIHRlcnNpbXBhbjogJHNhdmVkJyk7CiAgICAgICAgcmV0dXJuOwogICAgICB9CiAgICAgIC8vIEZhbGxiYWNrOiBiYWdpa2FuIGZpbGUgbGV3YXQgc2hhcmUgc2hlZXQuCiAgICAgIGZpbmFsIHRtcCA9IEZpbGUoJyR7RGlyZWN0b3J5LnN5c3RlbVRlbXAucGF0aH0vJGZpbGVOYW1lJyk7CiAgICAgIGF3YWl0IHRtcC53cml0ZUFzU3RyaW5nKGpzb25TdHIpOwogICAgICBhd2FpdCBTaGFyZS5zaGFyZVhGaWxlcyhbWEZpbGUodG1wLnBhdGgpXSwgdGV4dDogJ0JhY2t1cCBZYXlhc2FuIEZpbmFuY2Ug4oCUIHNpbXBhbiBmaWxlIGluaSBzZWJlbHVtIHVuaW5zdGFsbC91cGRhdGUuJyk7CiAgICB9IGNhdGNoIChlKSB7CiAgICAgIGlmIChtb3VudGVkKSBzaG93U25hY2soY29udGV4dCwgJ0JhY2t1cCBnYWdhbDogJGUnLCBlcnJvcjogdHJ1ZSk7CiAgICB9IGZpbmFsbHkgewogICAgICBpZiAobW91bnRlZCkgc2V0U3RhdGUoKCkgPT4gX2J1c3kgPSBmYWxzZSk7CiAgICB9CiAgfQoKICAvLy8gUHVsaWhrYW4gZGF0YSBkYXJpIGZpbGUgSlNPTiBiYWNrdXAuIE1FTkdHQU5USSBzZW11YSBkYXRhIHNhYXQgaW5pLgogIEZ1dHVyZTx2b2lkPiBfcmVzdG9yZSgpIGFzeW5jIHsKICAgIGlmIChfYnVzeSkgcmV0dXJuOwogICAgZmluYWwgcmVzID0gYXdhaXQgRmlsZVBpY2tlci5wbGF0Zm9ybS5waWNrRmlsZXModHlwZTogRmlsZVR5cGUuY3VzdG9tLCBhbGxvd2VkRXh0ZW5zaW9uczogWydqc29uJ10pOwogICAgaWYgKHJlcyA9PSBudWxsIHx8IHJlcy5maWxlcy5zaW5nbGUucGF0aCA9PSBudWxsKSByZXR1cm47CiAgICBNYXA8U3RyaW5nLCBPYmplY3Q/PiBkYXRhOwogICAgdHJ5IHsKICAgICAgZmluYWwgdGV4dCA9IGF3YWl0IEZpbGUocmVzLmZpbGVzLnNpbmdsZS5wYXRoISkucmVhZEFzU3RyaW5nKCk7CiAgICAgIGZpbmFsIGRlY29kZWQgPSBqc29uRGVjb2RlKHRleHQpOwogICAgICBpZiAoZGVjb2RlZCBpcyEgTWFwPFN0cmluZywgZHluYW1pYz4pIHRocm93IGNvbnN0IEZvcm1hdEV4Y2VwdGlvbignRm9ybWF0IGZpbGUgdGlkYWsgdmFsaWQuJyk7CiAgICAgIGRhdGEgPSBNYXA8U3RyaW5nLCBPYmplY3Q/Pi5mcm9tKGRlY29kZWQpOwogICAgfSBjYXRjaCAoZSkgewogICAgICBpZiAobW91bnRlZCkgc2hvd1NuYWNrKGNvbnRleHQsICdGaWxlIGJhY2t1cCB0aWRhayBiaXNhIGRpYmFjYTogJGUnLCBlcnJvcjogdHJ1ZSk7CiAgICAgIHJldHVybjsKICAgIH0KICAgIGlmICghbW91bnRlZCkgcmV0dXJuOwogICAgZmluYWwgdGFibGVzID0gZGF0YVsndGFibGVzJ107CiAgICBmaW5hbCB0eENvdW50ID0gdGFibGVzIGlzIE1hcCAmJiB0YWJsZXNbJ3RyYW5zYWN0aW9ucyddIGlzIExpc3QgPyAodGFibGVzWyd0cmFuc2FjdGlvbnMnXSBhcyBMaXN0KS5sZW5ndGggOiAwOwogICAgZmluYWwgb2sgPSBhd2FpdCBjb25maXJtRGlhbG9nKGNvbnRleHQsICdQdWxpaGthbiBkYXRhPycsCiAgICAgICAgJ0lzaSBiYWNrdXAgKCR0eENvdW50IHRyYW5zYWtzaSkgYWthbiBNRU5HR0FOVEkgc2VtdWEgZGF0YSB5YW5nIGFkYSBkaSBhcGxpa2FzaSBzYWF0IGluaS4gTGFuanV0a2FuPycpOwogICAgaWYgKG9rICE9IHRydWUpIHJldHVybjsKICAgIHNldFN0YXRlKCgpID0+IF9idXN5ID0gdHJ1ZSk7CiAgICB0cnkgewogICAgICBmaW5hbCB1c2VyID0gY29udGV4dC5yZWFkPEFwcFN0YXRlPigpLnVzZXIhOwogICAgICBmaW5hbCBuID0gYXdhaXQgY29udGV4dC5yZWFkPEFwcFN0YXRlPigpLnJlcG8uaW1wb3J0QmFja3VwKGRhdGEsIHVzZXIpOwogICAgICBpZiAobW91bnRlZCkgc2hvd1NuYWNrKGNvbnRleHQsICdEYXRhIGRpcHVsaWhrYW46ICRuIHRyYW5zYWtzaS4gU2FsZG8gZGloaXR1bmcgdWxhbmcuJyk7CiAgICB9IGNhdGNoIChlKSB7CiAgICAgIGlmIChtb3VudGVkKSBzaG93U25hY2soY29udGV4dCwgJ1B1bGloa2FuIGdhZ2FsOiAkZScsIGVycm9yOiB0cnVlKTsKICAgIH0gZmluYWxseSB7CiAgICAgIGlmIChtb3VudGVkKSBzZXRTdGF0ZSgoKSA9PiBfYnVzeSA9IGZhbHNlKTsKICAgIH0KICB9CgogIEBvdmVycmlkZQogIFdpZGdldCBidWlsZChCdWlsZENvbnRleHQgY29udGV4dCkgewogICAgZmluYWwgYXBwID0gY29udGV4dC53YXRjaDxBcHBTdGF0ZT4oKTsKICAgIGZpbmFsIHVzZXIgPSBhcHAudXNlciE7CiAgICByZXR1cm4gU2NhZmZvbGQoCiAgICAgIGFwcEJhcjogQXBwQmFyKHRpdGxlOiBjb25zdCBUZXh0KCdQZW5nYXR1cmFuJykpLAogICAgICBib2R5OiBMaXN0VmlldyhwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxNiksIGNoaWxkcmVuOiBbCiAgICAgICAgQ2FyZCgKICAgICAgICAgIGNoaWxkOiBQYWRkaW5nKAogICAgICAgICAgICBwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxNiksCiAgICAgICAgICAgIGNoaWxkOiBSb3coY2hpbGRyZW46IFsKICAgICAgICAgICAgICBjb25zdCBDaXJjbGVBdmF0YXIocmFkaXVzOiAyOCwgYmFja2dyb3VuZENvbG9yOiBBcHBDb2xvcnMucHJpbWFyeSwgY2hpbGQ6IEljb24oSWNvbnMucGVyc29uLCBjb2xvcjogQ29sb3JzLndoaXRlLCBzaXplOiAzMCkpLAogICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KHdpZHRoOiAxMiksCiAgICAgICAgICAgICAgRXhwYW5kZWQoY2hpbGQ6IENvbHVtbihjcm9zc0F4aXNBbGlnbm1lbnQ6IENyb3NzQXhpc0FsaWdubWVudC5zdGFydCwgY2hpbGRyZW46IFsKICAgICAgICAgICAgICAgIFRleHQodXNlci5uYW1lLCBzdHlsZTogY29uc3QgVGV4dFN0eWxlKGZvbnRTaXplOiAxNywgZm9udFdlaWdodDogRm9udFdlaWdodC53ODAwKSksCiAgICAgICAgICAgICAgICBUZXh0KHVzZXIuZW1haWwsIHN0eWxlOiBjb25zdCBUZXh0U3R5bGUoY29sb3I6IEFwcENvbG9ycy5tdXRlZCkpLAogICAgICAgICAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiA0KSwKICAgICAgICAgICAgICAgIENvbnRhaW5lcigKICAgICAgICAgICAgICAgICAgcGFkZGluZzogY29uc3QgRWRnZUluc2V0cy5zeW1tZXRyaWMoaG9yaXpvbnRhbDogOSwgdmVydGljYWw6IDMpLAogICAgICAgICAgICAgICAgICBkZWNvcmF0aW9uOiBCb3hEZWNvcmF0aW9uKGNvbG9yOiBBcHBDb2xvcnMucHJpbWFyeS53aXRoT3BhY2l0eSguMSksIGJvcmRlclJhZGl1czogQm9yZGVyUmFkaXVzLmNpcmN1bGFyKDIwKSksCiAgICAgICAgICAgICAgICAgIGNoaWxkOiBUZXh0KHVzZXIucm9sZUxhYmVsLCBzdHlsZTogY29uc3QgVGV4dFN0eWxlKGZvbnRTaXplOiAxMSwgZm9udFdlaWdodDogRm9udFdlaWdodC53NzAwLCBjb2xvcjogQXBwQ29sb3JzLnByaW1hcnkpKSwKICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgXSkpLAogICAgICAgICAgICBdKSwKICAgICAgICAgICksCiAgICAgICAgKSwKICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDEyKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5wZXJzb25fb3V0bGluZSwgJ1Byb2ZpbCBTYXlhJywgKCkgPT4gX2luZm8oY29udGV4dCwgJ1Byb2ZpbCBTYXlhJywgJ05hbWE6ICR7dXNlci5uYW1lfVxuRW1haWw6ICR7dXNlci5lbWFpbH1cblBlcmFuOiAke3VzZXIucm9sZUxhYmVsfVxuXG5QZW5ndWJhaGFuIHByb2ZpbCBkYW4gcGFzc3dvcmQgbWVueXVzdWwgZGkgZmFzZSBiZXJpa3V0bnlhIChzYWF0IGluaSBha3VuIGRlbW8gbG9rYWwpLicpKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5ncm91cF9vdXRsaW5lZCwgJ0tlbG9sYSBQZW5nZ3VuYScsICgpID0+IE5hdmlnYXRvci5wdXNoTmFtZWQoY29udGV4dCwgJy91c2VycycpKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5idXNpbmVzc19vdXRsaW5lZCwgJ1BlbmdhdHVyYW4gWWF5YXNhbicsICgpID0+IF9pbmZvKGNvbnRleHQsICdQZW5nYXR1cmFuIFlheWFzYW4nLCAnWWF5YXNhbiBQZW5kaWRpa2FuIEFsLU11dHRhcWluXG5QZXJpb2RlOiAyMDI1XG5KbC4gUGVuZGlkaWthbiBOby4gMVxuXG5QZW5ndWJhaGFuIHByb2ZpbCB5YXlhc2FuIG1lbnl1c3VsIGRpIGZhc2UgYmVyaWt1dG55YS4nKSksCiAgICAgICAgX21lbnUoY29udGV4dCwgSWNvbnMuYWNjb3VudF9iYWxhbmNlX291dGxpbmVkLCAnUmVrZW5pbmcgQmFuaycsICgpID0+IE5hdmlnYXRvci5wdXNoTmFtZWQoY29udGV4dCwgJy9jYXNoLWJhbmsnKSksCiAgICAgICAgX21lbnUoY29udGV4dCwgSWNvbnMubm90aWZpY2F0aW9uc19vdXRsaW5lZCwgJ05vdGlmaWthc2knLCAoKSA9PiBOYXZpZ2F0b3IucHVzaE5hbWVkKGNvbnRleHQsICcvbm90aWZpY2F0aW9ucycpKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5zZWN1cml0eV9vdXRsaW5lZCwgJ0tlYW1hbmFuJywgKCkgPT4gX2luZm8oY29udGV4dCwgJ0tlYW1hbmFuJywgJ+KAoiBMb2dpbiBtZW1ha2FpIGFrdW4gbG9rYWwgKFNRTGl0ZSkgZGkgUGhhc2UgMS5cbuKAoiBQYXNzd29yZCBkZW1vIFdBSklCIGRpZ2FudGkgc2FhdCBwaW5kYWgga2UgU3VwYWJhc2UgQXV0aC5cbuKAoiBBdWRpdCBsb2cgdGlkYWsgYmlzYSBkaWhhcHVzIGRhcmkgYXBsaWthc2kuXG7igKIgSmFuZ2FuIGJhZ2lrYW4gcGFzc3dvcmQgYWt1biBkZW1vLicpKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5pbmZvX291dGxpbmUsICdUZW50YW5nIEFwbGlrYXNpJywgKCkgPT4gX2Fib3V0KGNvbnRleHQpKSwKICAgICAgICBfbWVudShjb250ZXh0LCBJY29ucy5sb2dvdXRfb3V0bGluZWQsICdLZWx1YXInLCAoKSBhc3luYyB7CiAgICAgICAgICBmaW5hbCBvayA9IGF3YWl0IGNvbmZpcm1EaWFsb2coY29udGV4dCwgJ0tlbHVhcj8nLCAnQW5kYSBha2FuIGtlbHVhciBkYXJpIGFwbGlrYXNpLicpOwogICAgICAgICAgaWYgKG9rID09IHRydWUpIHsKICAgICAgICAgICAgYXdhaXQgYXBwLmxvZ291dCgpOwogICAgICAgICAgICBpZiAoY29udGV4dC5tb3VudGVkKSBOYXZpZ2F0b3IucHVzaE5hbWVkQW5kUmVtb3ZlVW50aWwoY29udGV4dCwgJy9sb2dpbicsIChfKSA9PiBmYWxzZSk7CiAgICAgICAgICB9CiAgICAgICAgfSwgZGFuZ2VyOiB0cnVlKSwKICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDE2KSwKICAgICAgICBDYXJkKAogICAgICAgICAgY2hpbGQ6IFBhZGRpbmcoCiAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMuYWxsKDE2KSwKICAgICAgICAgICAgY2hpbGQ6IENvbHVtbihjcm9zc0F4aXNBbGlnbm1lbnQ6IENyb3NzQXhpc0FsaWdubWVudC5zdGFydCwgY2hpbGRyZW46IFsKICAgICAgICAgICAgICBjb25zdCBUZXh0KCdCYWNrdXAgJiBQdWxpaGthbiBEYXRhJywgc3R5bGU6IFRleHRTdHlsZShmb250V2VpZ2h0OiBGb250V2VpZ2h0Lnc3MDApKSwKICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDYpLAogICAgICAgICAgICAgIGNvbnN0IFRleHQoJ1BFTlRJTkcgc2ViZWx1bSB1cGRhdGUvdW5pbnN0YWxsOiBBUEsgaW5pIG1hc2loIHNpZ25pbmcgZGVidWcsIGphZGkgdXBkYXRlIGJlbHVtIHRlbnR1IGJpc2EgbWVuaW1wYSB2ZXJzaSBsYW1hIOKAlCBkYXRhIGRpIEhQIGJpc2EgaGlsYW5nIHNhYXQgdW5pbnN0YWxsLiBCYWNrdXAgZHVsdSwgc2ltcGFuIGZpbGUgSlNPTi1ueWEsIGxhbHUgUHVsaWhrYW4gc2V0ZWxhaCBpbnN0YWxsIHZlcnNpIGJhcnUuJywgc3R5bGU6IFRleHRTdHlsZShmb250U2l6ZTogMTMsIGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDEwKSwKICAgICAgICAgICAgICBTaXplZEJveCgKICAgICAgICAgICAgICAgIHdpZHRoOiBkb3VibGUuaW5maW5pdHksCiAgICAgICAgICAgICAgICBjaGlsZDogRWxldmF0ZWRCdXR0b24uaWNvbigKICAgICAgICAgICAgICAgICAgb25QcmVzc2VkOiBfYnVzeSA/IG51bGwgOiBfYmFja3VwLAogICAgICAgICAgICAgICAgICBpY29uOiBjb25zdCBJY29uKEljb25zLmJhY2t1cF9vdXRsaW5lZCksCiAgICAgICAgICAgICAgICAgIGxhYmVsOiBUZXh0KF9idXN5ID8gJ01lbXByb3Nlcy4uLicgOiAnQmFja3VwIERhdGEnKSwKICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDgpLAogICAgICAgICAgICAgIFNpemVkQm94KAogICAgICAgICAgICAgICAgd2lkdGg6IGRvdWJsZS5pbmZpbml0eSwKICAgICAgICAgICAgICAgIGNoaWxkOiBPdXRsaW5lZEJ1dHRvbi5pY29uKAogICAgICAgICAgICAgICAgICBvblByZXNzZWQ6IF9idXN5ID8gbnVsbCA6IF9yZXN0b3JlLAogICAgICAgICAgICAgICAgICBpY29uOiBjb25zdCBJY29uKEljb25zLnJlc3RvcmVfb3V0bGluZWQpLAogICAgICAgICAgICAgICAgICBsYWJlbDogY29uc3QgVGV4dCgnUHVsaWhrYW4gRGF0YScpLAogICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICApLAogICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogNiksCiAgICAgICAgICAgICAgY29uc3QgVGV4dCgnQmFja3VwIGJlcmlzaSBzZW11YSB0cmFuc2Frc2ksIGp1cm5hbCwga2FzL2JhbmssIGFuZ2dhcmFuLCBwZXJzZXR1anVhbiwgZGFuIGF1ZGl0IGxvZy4gQWt1biBwZW5nZ3VuYSB0aWRhayBpa3V0IChha3VuIGRlbW8gc3VkYWggYWRhIGRpIGluc3RhbGFzaSBiYXJ1KS4gUHVsaWhrYW4gTUVOR0dBTlRJIHNlbXVhIGRhdGEgc2FhdCBpbmkgZGVuZ2FuIGlzaSBiYWNrdXAuJywgc3R5bGU6IFRleHRTdHlsZShmb250U2l6ZTogMTIsIGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgICAgXSksCiAgICAgICAgICApLAogICAgICAgICksCiAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAxMiksCiAgICAgICAgQ2FyZCgKICAgICAgICAgIGNoaWxkOiBQYWRkaW5nKAogICAgICAgICAgICBwYWRkaW5nOiBjb25zdCBFZGdlSW5zZXRzLmFsbCgxNiksCiAgICAgICAgICAgIGNoaWxkOiBDb2x1bW4oY3Jvc3NBeGlzQWxpZ25tZW50OiBDcm9zc0F4aXNBbGlnbm1lbnQuc3RhcnQsIGNoaWxkcmVuOiBbCiAgICAgICAgICAgICAgY29uc3QgVGV4dCgnRGF0YSBDb250b2gnLCBzdHlsZTogVGV4dFN0eWxlKGZvbnRXZWlnaHQ6IEZvbnRXZWlnaHQudzcwMCkpLAogICAgICAgICAgICAgIGNvbnN0IFNpemVkQm94KGhlaWdodDogNiksCiAgICAgICAgICAgICAgY29uc3QgVGV4dCgnQXBsaWthc2kgaW5pIGRpbXVhdCBkZW5nYW4gZGF0YSBjb250b2ggKDQwIHRyYW5zYWtzaSBkaXNldHVqdWkgKyAyIGRpYWp1a2FuKSBhZ2FyIHRhbXBpbGFuIGF3YWwgc2FtYSBkZW5nYW4gbW9ja3VwLiBTZXRlbGFoIHBlbmd1amlhbiwgaGFwdXMgZGF0YSBjb250b2ggdW50dWsgbXVsYWkgZGFyaSBub2wuJywgc3R5bGU6IFRleHRTdHlsZShmb250U2l6ZTogMTMsIGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgICAgICBjb25zdCBTaXplZEJveChoZWlnaHQ6IDEwKSwKICAgICAgICAgICAgICBTaXplZEJveCgKICAgICAgICAgICAgICAgIHdpZHRoOiBkb3VibGUuaW5maW5pdHksCiAgICAgICAgICAgICAgICBjaGlsZDogT3V0bGluZWRCdXR0b24uaWNvbigKICAgICAgICAgICAgICAgICAgb25QcmVzc2VkOiAoKSBhc3luYyB7CiAgICAgICAgICAgICAgICAgICAgZmluYWwgb2sgPSBhd2FpdCBjb25maXJtRGlhbG9nKGNvbnRleHQsICdIYXB1cyBkYXRhIGNvbnRvaD8nLAogICAgICAgICAgICAgICAgICAgICAgICAnU2VtdWEgdHJhbnNha3NpIGNvbnRvaCBha2FuIGRpaGFwdXMgZGFuIHNhbGRvIGthcy9iYW5rIGRpcmVzZXQga2UgUnAgMC4gRGF0YSB0cmFuc2Frc2kgQVNMSSB5YW5nIEFuZGEgYnVhdCB0aWRhayBpa3V0IHRlcmhhcHVzLicpOwogICAgICAgICAgICAgICAgICAgIGlmIChvayAhPSB0cnVlKSByZXR1cm47CiAgICAgICAgICAgICAgICAgICAgdHJ5IHsKICAgICAgICAgICAgICAgICAgICAgIGZpbmFsIG4gPSBhd2FpdCBhcHAucmVwby5jbGVhclNlZWREYXRhKHVzZXIpOwogICAgICAgICAgICAgICAgICAgICAgaWYgKGNvbnRleHQubW91bnRlZCkgc2hvd1NuYWNrKGNvbnRleHQsICckbiB0cmFuc2Frc2kgY29udG9oIGRpaGFwdXMuIFNhbGRvIGRpcmVzZXQga2UgUnAgMC4nKTsKICAgICAgICAgICAgICAgICAgICB9IGNhdGNoIChlKSB7CiAgICAgICAgICAgICAgICAgICAgICBpZiAoY29udGV4dC5tb3VudGVkKSBzaG93U25hY2soY29udGV4dCwgJyRlJywgZXJyb3I6IHRydWUpOwogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgICAgfSwKICAgICAgICAgICAgICAgICAgaWNvbjogY29uc3QgSWNvbihJY29ucy5kZWxldGVfZm9yZXZlcl9vdXRsaW5lZCksCiAgICAgICAgICAgICAgICAgIGxhYmVsOiBjb25zdCBUZXh0KCdIYXB1cyBEYXRhIENvbnRvaCcpLAogICAgICAgICAgICAgICAgICBzdHlsZTogT3V0bGluZWRCdXR0b24uc3R5bGVGcm9tKGZvcmVncm91bmRDb2xvcjogQXBwQ29sb3JzLmVycm9yKSwKICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgXSksCiAgICAgICAgICApLAogICAgICAgICksCiAgICAgICAgY29uc3QgU2l6ZWRCb3goaGVpZ2h0OiAxMiksCiAgICAgICAgY29uc3QgQ2VudGVyKGNoaWxkOiBUZXh0KCdZYXlhc2FuIEZpbmFuY2UgdjEuMC41IOKAoiBNb2RlIG9mZmxpbmUgKFNRTGl0ZSBsb2thbCknLCBzdHlsZTogVGV4dFN0eWxlKGZvbnRTaXplOiAxMiwgY29sb3I6IEFwcENvbG9ycy5tdXRlZCkpKSwKICAgICAgXSksCiAgICApOwogIH0KCiAgV2lkZ2V0IF9tZW51KEJ1aWxkQ29udGV4dCBjb250ZXh0LCBJY29uRGF0YSBpY29uLCBTdHJpbmcgdGl0bGUsIFZvaWRDYWxsYmFjayBvblRhcCwge2Jvb2wgZGFuZ2VyID0gZmFsc2V9KSA9PiBDYXJkKAogICAgICAgIGNoaWxkOiBMaXN0VGlsZSgKICAgICAgICAgIGxlYWRpbmc6IEljb24oaWNvbiwgY29sb3I6IGRhbmdlciA/IEFwcENvbG9ycy5lcnJvciA6IEFwcENvbG9ycy5wcmltYXJ5KSwKICAgICAgICAgIHRpdGxlOiBUZXh0KHRpdGxlLCBzdHlsZTogVGV4dFN0eWxlKGNvbG9yOiBkYW5nZXIgPyBBcHBDb2xvcnMuZXJyb3IgOiBudWxsKSksCiAgICAgICAgICB0cmFpbGluZzogY29uc3QgSWNvbihJY29ucy5jaGV2cm9uX3JpZ2h0LCBjb2xvcjogQXBwQ29sb3JzLm11dGVkKSwKICAgICAgICAgIG9uVGFwOiBvblRhcCwKICAgICAgICApLAogICAgICApOwoKICB2b2lkIF9pbmZvKEJ1aWxkQ29udGV4dCBjb250ZXh0LCBTdHJpbmcgdGl0bGUsIFN0cmluZyBib2R5KSB7CiAgICBzaG93RGlhbG9nKGNvbnRleHQ6IGNvbnRleHQsIGJ1aWxkZXI6IChjKSA9PiBBbGVydERpYWxvZyh0aXRsZTogVGV4dCh0aXRsZSksIGNvbnRlbnQ6IFRleHQoYm9keSksIGFjdGlvbnM6IFtUZXh0QnV0dG9uKG9uUHJlc3NlZDogKCkgPT4gTmF2aWdhdG9yLnBvcChjKSwgY2hpbGQ6IGNvbnN0IFRleHQoJ1R1dHVwJykpXSkpOwogIH0KCiAgdm9pZCBfYWJvdXQoQnVpbGRDb250ZXh0IGNvbnRleHQpIHsKICAgIHNob3dEaWFsb2coCiAgICAgIGNvbnRleHQ6IGNvbnRleHQsCiAgICAgIGJ1aWxkZXI6IChjKSA9PiBBbGVydERpYWxvZygKICAgICAgICB0aXRsZTogY29uc3QgVGV4dCgnVGVudGFuZyBBcGxpa2FzaScpLAogICAgICAgIGNvbnRlbnQ6IENvbHVtbihtYWluQXhpc1NpemU6IE1haW5BeGlzU2l6ZS5taW4sIGNoaWxkcmVuOiBjb25zdCBbCiAgICAgICAgICBZYXlhc2FuTG9nbyhzaXplOiA2NCksCiAgICAgICAgICBTaXplZEJveChoZWlnaHQ6IDEwKSwKICAgICAgICAgIFRleHQoJ1lheWFzYW4gRmluYW5jZScsIHN0eWxlOiBUZXh0U3R5bGUoZm9udFdlaWdodDogRm9udFdlaWdodC53ODAwLCBmb250U2l6ZTogMTYpKSwKICAgICAgICAgIFRleHQoJ3YxLjAuNSAoYnVpbGQgNiknLCBzdHlsZTogVGV4dFN0eWxlKGNvbG9yOiBBcHBDb2xvcnMubXV0ZWQpKSwKICAgICAgICAgIFNpemVkQm94KGhlaWdodDogOCksCiAgICAgICAgICBUZXh0KCdTaXN0ZW0gS2V1YW5nYW4gWWF5YXNhblxuVHJhbnNwYXJhbiDigKIgQWt1bnRhYmVsIOKAoiBQcm9mZXNpb25hbFxuXG5Nb2RlIG9mZmxpbmUgKFNRTGl0ZSBsb2thbCkuXG5TdXBhYmFzZSBtZW55dXN1bCBkaSBmYXNlIGJlcmlrdXRueWEuJywgdGV4dEFsaWduOiBUZXh0QWxpZ24uY2VudGVyKSwKICAgICAgICBdKSwKICAgICAgICBhY3Rpb25zOiBbVGV4dEJ1dHRvbihvblByZXNzZWQ6ICgpID0+IE5hdmlnYXRvci5wb3AoYyksIGNoaWxkOiBjb25zdCBUZXh0KCdUdXR1cCcpKV0sCiAgICAgICksCiAgICApOwogIH0KfQoKY2xhc3MgVXNlcnNTY3JlZW4gZXh0ZW5kcyBTdGF0ZWxlc3NXaWRnZXQgewogIGNvbnN0IFVzZXJzU2NyZWVuKHtzdXBlci5rZXl9KTsKICBAb3ZlcnJpZGUKICBXaWRnZXQgYnVpbGQoQnVpbGRDb250ZXh0IGNvbnRleHQpIHsKICAgIGZpbmFsIGFwcCA9IGNvbnRleHQud2F0Y2g8QXBwU3RhdGU+KCk7CiAgICByZXR1cm4gU2NhZmZvbGQoCiAgICAgIGFwcEJhcjogQXBwQmFyKHRpdGxlOiBjb25zdCBUZXh0KCdLZWxvbGEgUGVuZ2d1bmEnKSksCiAgICAgIGJvZHk6IEZ1dHVyZUJ1aWxkZXI8TGlzdDxBcHBVc2VyPj4oCiAgICAgICAgZnV0dXJlOiBhcHAucmVwby5saXN0VXNlcnMoKSwKICAgICAgICBidWlsZGVyOiAoY29udGV4dCwgc25hcCkgewogICAgICAgICAgaWYgKHNuYXAuY29ubmVjdGlvblN0YXRlICE9IENvbm5lY3Rpb25TdGF0ZS5kb25lKSByZXR1cm4gY29uc3QgQ2VudGVyKGNoaWxkOiBDaXJjdWxhclByb2dyZXNzSW5kaWNhdG9yKCkpOwogICAgICAgICAgZmluYWwgdXNlcnMgPSBzbmFwLmRhdGEhOwogICAgICAgICAgcmV0dXJuIExpc3RWaWV3LmJ1aWxkZXIoCiAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMuYWxsKDEyKSwKICAgICAgICAgICAgaXRlbUNvdW50OiB1c2Vycy5sZW5ndGgsCiAgICAgICAgICAgIGl0ZW1CdWlsZGVyOiAoYywgaSkgewogICAgICAgICAgICAgIGZpbmFsIHUgPSB1c2Vyc1tpXTsKICAgICAgICAgICAgICByZXR1cm4gQ2FyZCgKICAgICAgICAgICAgICAgIGNoaWxkOiBMaXN0VGlsZSgKICAgICAgICAgICAgICAgICAgbGVhZGluZzogQ2lyY2xlQXZhdGFyKGJhY2tncm91bmRDb2xvcjogQXBwQ29sb3JzLnByaW1hcnkud2l0aE9wYWNpdHkoLjEpLCBjaGlsZDogSWNvbihJY29ucy5wZXJzb24sIGNvbG9yOiBBcHBDb2xvcnMucHJpbWFyeSkpLAogICAgICAgICAgICAgICAgICB0aXRsZTogVGV4dCh1Lm5hbWUsIHN0eWxlOiBjb25zdCBUZXh0U3R5bGUoZm9udFdlaWdodDogRm9udFdlaWdodC53NzAwKSksCiAgICAgICAgICAgICAgICAgIHN1YnRpdGxlOiBUZXh0KHUuZW1haWwpLAogICAgICAgICAgICAgICAgICB0cmFpbGluZzogQ29udGFpbmVyKAogICAgICAgICAgICAgICAgICAgIHBhZGRpbmc6IGNvbnN0IEVkZ2VJbnNldHMuc3ltbWV0cmljKGhvcml6b250YWw6IDksIHZlcnRpY2FsOiA0KSwKICAgICAgICAgICAgICAgICAgICBkZWNvcmF0aW9uOiBCb3hEZWNvcmF0aW9uKGNvbG9yOiBBcHBDb2xvcnMucHJpbWFyeS53aXRoT3BhY2l0eSguMSksIGJvcmRlclJhZGl1czogQm9yZGVyUmFkaXVzLmNpcmN1bGFyKDIwKSksCiAgICAgICAgICAgICAgICAgICAgY2hpbGQ6IFRleHQodS5yb2xlTGFiZWwsIHN0eWxlOiBjb25zdCBUZXh0U3R5bGUoZm9udFNpemU6IDExLCBmb250V2VpZ2h0OiBGb250V2VpZ2h0Lnc3MDAsIGNvbG9yOiBBcHBDb2xvcnMucHJpbWFyeSkpLAogICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICApOwogICAgICAgICAgICB9LAogICAgICAgICAgKTsKICAgICAgICB9LAogICAgICApLAogICAgKTsKICB9Cn0K
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../core/logo.dart';
+import '../core/theme.dart';
+import '../models/models.dart';
+import '../providers/app_state.dart';
+import '../widgets/common.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _busy = false;
+
+  /// Backup semua data keuangan ke satu file JSON (disimpan/dibagikan).
+  Future<void> _backup() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final data = await context.read<AppState>().repo.exportBackup();
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
+      final stamp = DateTime.now().toIso8601String().substring(0, 16).replaceAll(RegExp(r'[-:]'), '').replaceAll('T', '-');
+      final fileName = 'yayasan-finance-backup-$stamp.json';
+      // Simpan lewat pemilih file sistem (SAF) — file JSON nyata di HP pengguna.
+      final saved = await FilePicker.platform.saveFile(fileName: fileName, type: FileType.custom, allowedExtensions: ['json'], bytes: Uint8List.fromList(utf8.encode(jsonStr)));
+      if (saved != null) {
+        if (mounted) showSnack(context, 'Backup tersimpan: $saved');
+        return;
+      }
+      // Fallback: bagikan file lewat share sheet.
+      final tmp = File('${Directory.systemTemp.path}/$fileName');
+      await tmp.writeAsString(jsonStr);
+      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup Yayasan Finance — simpan file ini sebelum uninstall/update.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Backup gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Pulihkan data dari file JSON backup. MENGGANTI semua data saat ini.
+  Future<void> _restore() async {
+    if (_busy) return;
+    final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+    if (res == null || res.files.single.path == null) return;
+    Map<String, Object?> data;
+    try {
+      final text = await File(res.files.single.path!).readAsString();
+      final decoded = jsonDecode(text);
+      if (decoded is! Map<String, dynamic>) throw const FormatException('Format file tidak valid.');
+      data = Map<String, Object?>.from(decoded);
+    } catch (e) {
+      if (mounted) showSnack(context, 'File backup tidak bisa dibaca: $e', error: true);
+      return;
+    }
+    if (!mounted) return;
+    final tables = data['tables'];
+    final txCount = tables is Map && tables['transactions'] is List ? (tables['transactions'] as List).length : 0;
+    final ok = await confirmDialog(context, 'Pulihkan data?',
+        'Isi backup ($txCount transaksi) akan MENGGANTI semua data yang ada di aplikasi saat ini. Lanjutkan?');
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      final user = context.read<AppState>().user!;
+      final n = await context.read<AppState>().repo.importBackup(data, user);
+      if (mounted) showSnack(context, 'Data dipulihkan: $n transaksi. Saldo dihitung ulang.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Pulihkan gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final user = app.user!;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengaturan')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              const CircleAvatar(radius: 28, backgroundColor: AppColors.primary, child: Icon(Icons.person, color: Colors.white, size: 30)),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                Text(user.email, style: const TextStyle(color: AppColors.muted)),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
+                  child: Text(user.roleLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                ),
+              ])),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _menu(context, Icons.person_outline, 'Profil Saya', () => _info(context, 'Profil Saya', 'Nama: ${user.name}\nEmail: ${user.email}\nPeran: ${user.roleLabel}\n\nPengubahan profil dan password menyusul di fase berikutnya (saat ini akun demo lokal).')),
+        _menu(context, Icons.group_outlined, 'Kelola Pengguna', () => Navigator.pushNamed(context, '/users')),
+        _menu(context, Icons.business_outlined, 'Pengaturan Yayasan', () => _info(context, 'Pengaturan Yayasan', 'Yayasan Pendidikan Al-Muttaqin\nPeriode: 2025\nJl. Pendidikan No. 1\n\nPengubahan profil yayasan menyusul di fase berikutnya.')),
+        _menu(context, Icons.account_balance_outlined, 'Rekening Bank', () => Navigator.pushNamed(context, '/cash-bank')),
+        _menu(context, Icons.notifications_outlined, 'Notifikasi', () => Navigator.pushNamed(context, '/notifications')),
+        _menu(context, Icons.security_outlined, 'Keamanan', () => _info(context, 'Keamanan', '• Login memakai akun lokal (SQLite) di Phase 1.\n• Password demo WAJIB diganti saat pindah ke Supabase Auth.\n• Audit log tidak bisa dihapus dari aplikasi.\n• Jangan bagikan password akun demo.')),
+        _menu(context, Icons.info_outline, 'Tentang Aplikasi', () => _about(context)),
+        _menu(context, Icons.logout_outlined, 'Keluar', () async {
+          final ok = await confirmDialog(context, 'Keluar?', 'Anda akan keluar dari aplikasi.');
+          if (ok == true) {
+            await app.logout();
+            if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+          }
+        }, danger: true),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Backup & Pulihkan Data', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('PENTING sebelum update/uninstall: APK ini masih signing debug, jadi update belum tentu bisa menimpa versi lama — data di HP bisa hilang saat uninstall. Backup dulu, simpan file JSON-nya, lalu Pulihkan setelah install versi baru.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _busy ? null : _backup,
+                  icon: const Icon(Icons.backup_outlined),
+                  label: Text(_busy ? 'Memproses...' : 'Backup Data'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _restore,
+                  icon: const Icon(Icons.restore_outlined),
+                  label: const Text('Pulihkan Data'),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text('Backup berisi semua transaksi, jurnal, kas/bank, anggaran, persetujuan, dan audit log. Akun pengguna tidak ikut (akun demo sudah ada di instalasi baru). Pulihkan MENGGANTI semua data saat ini dengan isi backup.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('Aplikasi ini dimuat dengan data contoh (40 transaksi disetujui + 2 diajukan) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await confirmDialog(context, 'Hapus data contoh?',
+                        'Semua transaksi contoh akan dihapus dan saldo kas/bank direset ke Rp 0. Data transaksi ASLI yang Anda buat tidak ikut terhapus.');
+                    if (ok != true) return;
+                    try {
+                      final n = await app.repo.clearSeedData(user);
+                      if (context.mounted) showSnack(context, '$n transaksi contoh dihapus. Saldo direset ke Rp 0.');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, '$e', error: true);
+                    }
+                  },
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: const Text('Hapus Data Contoh'),
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Center(child: Text('Yayasan Finance v1.0.5 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+      ]),
+    );
+  }
+
+  Widget _menu(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool danger = false}) => Card(
+        child: ListTile(
+          leading: Icon(icon, color: danger ? AppColors.error : AppColors.primary),
+          title: Text(title, style: TextStyle(color: danger ? AppColors.error : null)),
+          trailing: const Icon(Icons.chevron_right, color: AppColors.muted),
+          onTap: onTap,
+        ),
+      );
+
+  void _info(BuildContext context, String title, String body) {
+    showDialog(context: context, builder: (c) => AlertDialog(title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))]));
+  }
+
+  void _about(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Tentang Aplikasi'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: const [
+          YayasanLogo(size: 64),
+          SizedBox(height: 10),
+          Text('Yayasan Finance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('v1.0.5 (build 6)', style: TextStyle(color: AppColors.muted)),
+          SizedBox(height: 8),
+          Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))],
+      ),
+    );
+  }
+}
+
+class UsersScreen extends StatelessWidget {
+  const UsersScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kelola Pengguna')),
+      body: FutureBuilder<List<AppUser>>(
+        future: app.repo.listUsers(),
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          final users = snap.data!;
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: users.length,
+            itemBuilder: (c, i) {
+              final u = users[i];
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(backgroundColor: AppColors.primary.withOpacity(.1), child: Icon(Icons.person, color: AppColors.primary)),
+                  title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(u.email),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
+                    child: Text(u.roleLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
