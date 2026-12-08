@@ -1,7 +1,36 @@
-# IMPLEMENTATION_STATUS — YaFi v1.0.7+8 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.0.8+9 (dulu: Yayasan Finance)
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.0.8+9 — Redesign Visual (referensi aplikasi keuangan profesional)
+User mengeluh tampilan v1.0.7 "asal jadi, jelek, tidak layak" ditunjukkan ke
+Pimpinan (screenshot layar Laporan: chip meluber, label Periode menabrak border,
+grafik hanya teks "Belum ada data", periode default Juni 2025, FAB menutupi isi).
+Redesign mengikuti 5 referensi aplikasi keuangan profesional (FinancialMaster,
+Dribbble dashboard/statistic, Ryan Sael overview, dark/light statistics):
+- **Chip periode & ukuran kertas tidak lagi meluber**: chip periode jadi Wrap
+  (semua terlihat), ukuran kertas jadi segmen lebar penuh (A4/F4).
+- **Kartu Periode dirapikan**: dropdown dalam kotak ber-border sendiri (tanpa
+  labelText yang menabrak garis), pemilih Bulan + Tahun (Bulanan), Semester +
+  Tahun, atau Tahun; teks duplikat "Periode: ..." dihapus.
+- **Periode default = bulan berjalan** (bukan Juni 2025 hardcode); bila periode
+  kosong tapi ada data di bulan lain, tampil banner saran "Data terakhir: ..."
+  dengan tombol lompat ke bulan tersebut. Helper murni baru: `latestDataMonth`,
+  `countByCategory` (di `report_pdf.dart`, diuji).
+- **Empty state dirancang** (ikon + judul + penjelasan + tombol aksi) di grafik,
+  donat kategori, dan rincian — bukan teks polos.
+- **Hierarki visual ala referensi**: kartu KPI Pemasukan (teal) / Pengeluaran
+  (merah) / Saldo navy penuh dengan angka BESAR di bagian Kesimpulan; grafik
+  batang kini bersumbu Y berlabel nilai ringkas (Rp 47 jt); donat kategori +
+  legenda dengan jumlah transaksi & progress bar; baris "Per Kategori" dengan
+  progress bar; rincian transaksi sebagai tile berikon (panah masuk/keluar) +
+  debet/kredit + saldo.
+- **FAB tidak lagi menutupi konten**: padding bawah 112px di layar Laporan,
+  Dashboard, dan Pengaturan (Transaksi sudah 96px sejak v1.0.1).
+- **Dashboard**: grafik 6 bulan terakhir s.d. bulan berjalan di tahun berjalan
+  (bukan Jan–Jun 2025 hardcode), kartu ringkasan berlatar tint + angka lebih besar.
+- Tidak ada perubahan skema database; semua fitur v1.0.7 tetap berfungsi.
 
 ## ✅ BARU di v1.0.7+8 — Penyesuaian Yayasan Darul Fiqhi Abadi + Master Data + Laporan resmi + rename YaFi
 - **Nama aplikasi menjadi "YaFi"** (ejaan tepat: Y besar, F besar): label launcher

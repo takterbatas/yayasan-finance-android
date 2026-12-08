@@ -133,6 +133,42 @@ void main() {
     });
   });
 
+  group('Hitung transaksi per kategori (legenda donat)', () {
+    test('jumlah transaksi per kategori dihitung benar', () {
+      final c = countByCategory([
+        _tx(type: 'pemasukan', category: 'Syahriyah', amount: 5000000),
+        _tx(type: 'pemasukan', category: 'Syahriyah', amount: 2000000),
+        _tx(type: 'pemasukan', category: 'Donasi', amount: 3000000),
+        _tx(type: 'pengeluaran', category: 'Gaji Guru', amount: 4000000),
+      ]);
+      expect(c.income['Syahriyah'], 2);
+      expect(c.income['Donasi'], 1);
+      expect(c.expense['Gaji Guru'], 1);
+      expect(c.expense.containsKey('Donasi'), false);
+    });
+
+    test('tanpa transaksi: peta kosong', () {
+      final c = countByCategory([]);
+      expect(c.income, isEmpty);
+      expect(c.expense, isEmpty);
+    });
+  });
+
+  group('Bulan terakhir berdata (saran periode laporan)', () {
+    test('mengambil bulan dari tanggal transaksi terbaru', () {
+      final latest = latestDataMonth([
+        _tx(type: 'pemasukan', category: 'Donasi', amount: 100000, date: '2026-05-10'),
+        _tx(type: 'pemasukan', category: 'Donasi', amount: 100000, date: '2026-12-03'),
+        _tx(type: 'pengeluaran', category: 'Gaji Guru', amount: 100000, date: '2026-08-20'),
+      ]);
+      expect(latest, (year: 2026, month: 12));
+    });
+
+    test('tanpa transaksi: null', () {
+      expect(latestDataMonth([]), isNull);
+    });
+  });
+
   group('PDF laporan resmi: 40 transaksi, A4 & F4', () {
     const units = ['Kesslog', 'MTs Al-Ihsan', 'MA Al-Ihsan', 'MADIN', 'Pondok Pesantren Putra', 'Pondok Pesantren Putri', 'Litbang', 'Kesehatan', 'Pembangunan', 'Lazisda'];
     final txs = List.generate(40, (i) {

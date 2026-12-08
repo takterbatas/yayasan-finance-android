@@ -112,6 +112,36 @@ List<CategoryRow> topCategories(List<CategoryRow> rows, {int max = 5}) {
   return top;
 }
 
+/// Jumlah transaksi per kategori (untuk legenda donat: "3 transaksi").
+/// Kunci peta = nama kategori, nilai = jumlah transaksi jenis itu.
+({Map<String, int> income, Map<String, int> expense}) countByCategory(List<Tx> txs) {
+  final inMap = <String, int>{};
+  final exMap = <String, int>{};
+  for (final t in txs) {
+    if (t.isIncome) {
+      inMap[t.category] = (inMap[t.category] ?? 0) + 1;
+    } else {
+      exMap[t.category] = (exMap[t.category] ?? 0) + 1;
+    }
+  }
+  return (income: inMap, expense: exMap);
+}
+
+/// Bulan terakhir yang punya transaksi (tanggal 'YYYY-MM-DD').
+/// Dipakai layar Laporan untuk menyarankan periode berdata bila periode yang
+/// dipilih kosong — supaya pengguna tidak melihat laporan kosong tanpa alasan.
+({int year, int month})? latestDataMonth(List<Tx> txs) {
+  String? latest;
+  for (final t in txs) {
+    if (latest == null || t.date.compareTo(latest) > 0) latest = t.date;
+  }
+  if (latest == null || latest.length < 7) return null;
+  final year = int.tryParse(latest.substring(0, 4));
+  final month = int.tryParse(latest.substring(5, 7));
+  if (year == null || month == null || month < 1 || month > 12) return null;
+  return (year: year, month: month);
+}
+
 /// Format rupiah ringkas untuk label grafik: Rp 47,1 jt / Rp 850 rb / Rp 1,2 M.
 String formatCompact(int v) {
   if (v >= 1000000000) {

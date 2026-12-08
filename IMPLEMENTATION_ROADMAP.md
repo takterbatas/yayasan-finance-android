@@ -36,6 +36,7 @@
 - [x] Ukuran kertas PDF A4/F4 bisa dipilih di layar Laporan (v1.0.7)
 - [x] Master Data (kategori, unit/lembaga, rekening) diatur admin + auto-suggest di form transaksi; Profil Yayasan (nama/alamat/telp) bisa diubah admin (v1.0.7)
 - [x] Penyesuaian Yayasan Darul Fiqhi Abadi (nama, 10 lembaga, alamat resmi) + rename aplikasi menjadi YaFi, package tetap id.takterbatas.yayasanfinance (v1.0.7)
+- [x] Redesign visual layar Laporan + Dashboard + Pengaturan mengikuti referensi aplikasi keuangan profesional: chip Wrap/segmen anti-luber, kartu Periode rapi, periode default bulan berjalan + saran bulan terakhir berdata, empty state dirancang, kartu KPI besar, grafik bersumbu Y, donat + progress bar per kategori, padding bawah anti-FAB (v1.0.8)
 - [ ] Logo aplikasi YaFi baru — MENUNGGU pilihan user atas 2 variasi v3 (v1/v2 ditolak)
 
 ## Phase 7 — SECURITY AND AUDIT (sebagian)
