@@ -33,23 +33,49 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _tab = tab);
       }),
       body: pages[_tab],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tab,
-        onTap: (i) => setState(() => _tab = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), activeIcon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long_outlined), activeIcon: Icon(Icons.receipt_long), label: 'Transaksi'),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart_outlined), activeIcon: Icon(Icons.bar_chart), label: 'Laporan'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), activeIcon: Icon(Icons.settings), label: 'Pengaturan'),
-        ],
-      ),
-      floatingActionButton: _tab == 1 && user.canInput
+      // FAB + di TENGAH bawah (centerDocked), menonjol ke atas dari bar
+      // navigasi lewat notch BottomAppBar — seperti aplikasi profesional.
+      // Tampil di semua tab selama peran boleh input (auditor: tidak ada).
+      floatingActionButton: user.canInput
           ? FloatingActionButton(
               onPressed: () => Navigator.pushNamed(context, '/transaction-form'),
-              backgroundColor: AppColors.primary,
-              child: const Icon(Icons.add, color: Colors.white),
+              backgroundColor: AppColors.navy,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add, color: Colors.white, size: 30),
             )
           : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomAppBar(
+        shape: user.canInput ? const CircularNotchedRectangle() : null,
+        notchMargin: 6,
+        color: Colors.white,
+        child: Row(children: [
+          _navItem(0, Icons.home_outlined, Icons.home, 'Beranda'),
+          _navItem(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Transaksi'),
+          if (user.canInput) const SizedBox(width: 64), // ruang untuk FAB tengah
+          _navItem(2, Icons.bar_chart_outlined, Icons.bar_chart, 'Laporan'),
+          _navItem(3, Icons.settings_outlined, Icons.settings, 'Pengaturan'),
+        ]),
+      ),
+    );
+  }
+
+  /// Satu item navigasi bawah: 2 di kiri FAB, 2 di kanan FAB.
+  Widget _navItem(int index, IconData icon, IconData activeIcon, String label) {
+    final active = _tab == index;
+    final color = active ? AppColors.primary : AppColors.muted;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tab = index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(active ? activeIcon : icon, color: color, size: 24),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -70,7 +96,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('Yayasan Finance', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.0.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.0.1 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -230,7 +256,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('Yayasan Finance v1.0.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('Yayasan Finance v1.0.1 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
             ]);
           },
         ),
