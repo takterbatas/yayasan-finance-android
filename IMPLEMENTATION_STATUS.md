@@ -1,7 +1,61 @@
-# IMPLEMENTATION_STATUS — YaFi v1.0.8+9 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.0.9+10 (dulu: Yayasan Finance)
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.0.9+10 — Form transaksi disederhanakan + saldo per Unit
+Alur input Bendahara (persis permintaan user): Tambah Transaksi → pilih jenis
+Pemasukan / Pengeluaran / Pindah Saldo → tanggal → Unit → Kategori → Keterangan
+(opsional) → Jumlah → Bukti (opsional) → Simpan.
+- **Pilihan Kas/Bank DIHAPUS dari form.** Bendahara tidak lagi ditanya rekening.
+  Transaksi baru otomatis memakai satu rekening default di belakang layar
+  (`AppDb.defaultAccount`: diutamakan rekening aktif tipe kas bernama
+  "Kas Tunai", bila tidak ada, rekening aktif pertama menurut nama; error jelas
+  bila tidak ada rekening aktif). **Skema database TIDAK berubah** dan tabel
+  rekening TIDAK dihapus — Rekonsiliasi kas/bank tetap ada untuk admin, dan
+  transfer antar rekening tetap ada di layar Kas & Bank.
+  Field Nama Donatur/Penerima dan Metode Pembayaran juga dihapus dari form
+  (metode default "Tunai", party null) — yang dicatat hanya keterangan bebas.
+- **Saldo PER UNIT.** Dihitung dari transaksi Disetujui per unit (pemasukan −
+  pengeluaran). Tampil di Dashboard (kartu "Saldo per Unit" + Saldo Global
+  Yayasan) dan di Laporan Kesimpulan (rincian saldo per unit). Saldo global =
+  jumlah saldo semua unit + saldo awal rekening, dan SAMA dengan saldo di
+  `summary()`/Neraca (identitas: saldo rekening = saldo awal + arus transaksi
+  disetujui) — Dashboard, Laporan, dan Neraca konsisten dari data yang sama.
+  Unit Master Data bersaldo 0 tetap tampil; unit lama dari data contoh ikut
+  tampil supaya totalnya = saldo global.
+- **Pindah Saldo = pindah antar UNIT** (bukan antar rekening): pilih Unit Asal →
+  Unit Tujuan → jumlah → simpan. Saldo global tidak berubah; unit asal
+  berkurang, unit tujuan bertambah. Tetap butuh persetujuan Ketua.
+  **Dipilih 2 transaksi berpasangan** (bukan 1 transaksi dengan kolom unit
+  asal/tujuan) karena: (1) TANPA mengubah skema database — `Tx` hanya punya
+  satu kolom `unit`; (2) jurnal yang sudah ada langsung konsisten — tiap kaki
+  memposting jurnalnya sendiri lewat `journalFor` (keluar: Beban Pindah Saldo
+  / Kas; masuk: Kas / Pendapatan Pindah Saldo), keduanya seimbang; (3) alur
+  persetujuan yang sama berlaku untuk kedua kaki secara atomik. Kedua kaki
+  diikat kode pasangan di deskripsi, mis. `[PS-2026-0001] Pindah saldo:
+  MTs Al-Ihsan → MA Al-Ihsan` (helper murni di `models.dart`:
+  `isInternalTransfer`, `transferPairCode`, `transferPairCodeOf`,
+  `transferPairUnitsOf`). Persetujuan/penolakan/pengajuan/ubah/hapus/reversal
+  pasangan bersifat atomik (kedua kaki bersamaan).
+  Konsekuensi yang disadari: kedua kaki DIKECUALIKAN dari total
+  pemasukan/pengeluaran, grafik, kesimpulan per kategori, dan arus kas (bukan
+  uang masuk/keluar yayasan), tapi TETAP dihitung di saldo per unit dan tetap
+  muncul di rincian debet/kredit.
+- **Validasi saldo unit (tanpa pengecualian, semua peran):** pengeluaran tidak
+  boleh melebihi saldo unit. Dicek di `insertTx`, `updateTxDraft`, saat
+  persetujuan di `_applyStatus` (cek ulang atomik di dalam transaksi DB, karena
+  saldo bisa berubah sejak draft dibuat), `transferBetweenUnits`,
+  `updateTransfer`, dan `recordPayablePayment`. Pesan error menyebut saldo
+  tersedia vs dibutuhkan. Sisa saldo unit ditampilkan live di form saat unit
+  dipilih. Reversal DIKECUALIKAN (koreksi harus tetap bisa dilakukan walau
+  saldo sementara tidak cukup).
+- **Dialog bayar Piutang/Utang** juga tidak lagi menanyakan rekening (pakai
+  rekening default; `recordReceivablePayment`/`recordPayablePayment` menerima
+  accountId kosong).
+- Verifikasi lokal: `flutter analyze` 0 error, `flutter test` 47/47 lolos
+  (termasuk test baru `test/unit_balances_test.dart`: agregasi saldo per unit,
+  unit 0 tetap tampil, unit lama ikut, transfer & reversal, parser kode pasangan).
 
 ## ✅ BARU di v1.0.8+9 — Redesign Visual (referensi aplikasi keuangan profesional)
 User mengeluh tampilan v1.0.7 "asal jadi, jelek, tidak layak" ditunjukkan ke
@@ -345,3 +399,11 @@ Dribbble dashboard/statistic, Ryan Sael overview, dark/light statistics):
    install dengan urutan Backup di v1.0.1 → uninstall → install
    v1.0.2 → Pulihkan Data. Setelah itu, update berikutnya (v1.0.3)
    harus diuji menimpa langsung tanpa uninstall.
+4. **v1.0.9+10 (BARU):** setelah run Build APK hijau + artifact ada, user
+   membacakan sidik jari SHA-256 APK dari log run — harus
+   `42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7`.
+   Lalu uji install MENIMPA versi terpasang tanpa uninstall (overwrite
+   BELUM terbukti sampai dicoba). Perhatian: data contoh masih memakai unit
+   lama ('Operasional' bersaldo negatif −Rp 53.670.000) sehingga pengeluaran
+   baru untuk unit itu ditolak sampai ada pemasukan — itu perilaku yang
+   disengaja (disiplin anggaran), bukan bug.

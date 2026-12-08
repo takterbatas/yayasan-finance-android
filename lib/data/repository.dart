@@ -18,6 +18,18 @@ abstract class FinanceRepository {
   Future<void> deleteTxDraft(String id, AppUser by);
   Future<void> changeStatus(String txId, String to, AppUser by, {String? note});
   Future<void> reverseTx(String txId, AppUser by, {String? note});
+  // Saldo per unit & rekening default (v1.0.9) — Bendahara tidak lagi
+  // ditanya rekening; saldo dihitung & ditampilkan per unit.
+  Future<({String id, String name})> defaultAccount();
+  Future<int> unitBalance(String unit);
+  Future<({List<UnitBalance> units, int total, int opening, int global})> unitBalances();
+  // Pindah Saldo antar unit (v1.0.9): 2 transaksi berpasangan.
+  Future<({String pairCode, String outId, String inId})> transferBetweenUnits({
+    required String fromUnit, required String toUnit, required int amount,
+    required String date, String? note, String? attachmentPath,
+    String? attachmentName, required AppUser by, required bool submit,
+  });
+  Future<void> updateTransfer(String pairCode, {required int amount, required String date, String? note, required AppUser by});
   Future<List<CashBankAccount>> listAccounts();
   Future<void> transfer(String fromId, String toId, int amount, AppUser by, String note);
   Future<List<Budget>> listBudgets(int year);
@@ -91,6 +103,15 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<void> deleteTxDraft(String id, AppUser by) => _db.deleteTxDraft(id, by);
   @override Future<void> changeStatus(String id, String to, AppUser by, {String? note}) => _db.changeStatus(id, to, by, note: note);
   @override Future<void> reverseTx(String id, AppUser by, {String? note}) => _db.reverseTx(id, by, note: note);
+  @override Future<({String id, String name})> defaultAccount() => _db.defaultAccount();
+  @override Future<int> unitBalance(String unit) => _db.unitBalance(unit);
+  @override Future<({List<UnitBalance> units, int total, int opening, int global})> unitBalances() => _db.unitBalances();
+  @override Future<({String pairCode, String outId, String inId})> transferBetweenUnits({
+    required String fromUnit, required String toUnit, required int amount,
+    required String date, String? note, String? attachmentPath,
+    String? attachmentName, required AppUser by, required bool submit,
+  }) => _db.transferBetweenUnits(fromUnit: fromUnit, toUnit: toUnit, amount: amount, date: date, note: note, attachmentPath: attachmentPath, attachmentName: attachmentName, by: by, submit: submit);
+  @override Future<void> updateTransfer(String pairCode, {required int amount, required String date, String? note, required AppUser by}) => _db.updateTransfer(pairCode, amount: amount, date: date, note: note, by: by);
   @override Future<List<CashBankAccount>> listAccounts() => _db.listAccounts();
   @override Future<void> transfer(String f, String t, int a, AppUser by, String n) => _db.transfer(f, t, a, by, n);
   @override Future<List<Budget>> listBudgets(int y) => _db.listBudgets(y);

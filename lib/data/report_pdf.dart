@@ -17,11 +17,13 @@ typedef MonthlyBar = ({String label, int income, int expense});
 /// Rangkum transaksi DISETUJUI per kategori (murni - bisa diuji).
 /// Mengembalikan pemasukan & pengeluaran per kategori (urut terbesar dulu)
 /// beserta total masing-masing.
+/// Pindah Saldo antar unit DIKECUALIKAN (bukan pemasukan/pengeluaran nyata).
 ({List<CategoryRow> income, List<CategoryRow> expense, int totalIncome, int totalExpense}) summarizeByCategory(List<Tx> txs) {
   int totalIncome = 0, totalExpense = 0;
   final inMap = <String, int>{};
   final exMap = <String, int>{};
   for (final t in txs) {
+    if (isInternalTransfer(t.category)) continue;
     if (t.isIncome) {
       totalIncome += t.amount;
       inMap[t.category] = (inMap[t.category] ?? 0) + t.amount;
@@ -114,10 +116,12 @@ List<CategoryRow> topCategories(List<CategoryRow> rows, {int max = 5}) {
 
 /// Jumlah transaksi per kategori (untuk legenda donat: "3 transaksi").
 /// Kunci peta = nama kategori, nilai = jumlah transaksi jenis itu.
+/// Pindah Saldo antar unit DIKECUALIKAN (bukan pemasukan/pengeluaran nyata).
 ({Map<String, int> income, Map<String, int> expense}) countByCategory(List<Tx> txs) {
   final inMap = <String, int>{};
   final exMap = <String, int>{};
   for (final t in txs) {
+    if (isInternalTransfer(t.category)) continue;
     if (t.isIncome) {
       inMap[t.category] = (inMap[t.category] ?? 0) + 1;
     } else {

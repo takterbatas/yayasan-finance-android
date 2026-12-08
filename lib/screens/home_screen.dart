@@ -96,7 +96,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.0.8 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.0.9 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -149,6 +149,7 @@ class _DashboardTabState extends State<DashboardTab> {
   late Future<List<Tx>> _latest;
   late Future<String> _org;
   late Future<({int receivable, int payable, int dueSoon})> _extra;
+  late Future<({List<UnitBalance> units, int total, int opening, int global})> _unitBalances;
 
   @override
   void initState() {
@@ -163,6 +164,7 @@ class _DashboardTabState extends State<DashboardTab> {
     _latest = repo.listTransactions();
     _org = repo.orgName();
     _extra = repo.summaryExtra();
+    _unitBalances = repo.unitBalances();
   }
 
   Future<void> _refresh() async {
@@ -186,7 +188,7 @@ class _DashboardTabState extends State<DashboardTab> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder(
-          future: Future.wait([_summary, _monthly, _latest, _org, _extra]),
+          future: Future.wait([_summary, _monthly, _latest, _org, _extra, _unitBalances]),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
@@ -197,6 +199,7 @@ class _DashboardTabState extends State<DashboardTab> {
             final latest = (snap.data![2] as List<Tx>).take(5).toList();
             final org = snap.data![3] as String;
             final extra = snap.data![4] as ({int receivable, int payable, int dueSoon});
+            final ub = snap.data![5] as ({List<UnitBalance> units, int total, int opening, int global});
             // Grafik: 6 bulan terakhir s.d. bulan berjalan di tahun ini.
             final now = DateTime.now();
             final endIdx = now.month; // eksklusif: monthly[0..11] = Jan..Des
@@ -248,6 +251,42 @@ class _DashboardTabState extends State<DashboardTab> {
                 ]),
               ),
               const SizedBox(height: 16),
+              // Saldo per Unit (v1.0.9): pemasukan − pengeluaran yang sudah
+              // disetujui, per lembaga. Unit bersaldo 0 tetap tampil.
+              // Saldo Global = jumlah saldo semua unit (+ saldo awal rekening)
+              // dan SAMA dengan 'Saldo Saat Ini' di atas — keduanya dari
+              // transaksi Disetujui yang sama.
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.account_balance_outlined, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(child: Text('Saldo per Unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                      Text('Global: ${formatRp(ub.global)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    ]),
+                    const SizedBox(height: 4),
+                    const Text('Dihitung dari transaksi yang sudah disetujui.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                    const SizedBox(height: 8),
+                    ...ub.units.map((u) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(children: [
+                            Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 13))),
+                            Text(formatRp(u.balance),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                                    color: u.balance < 0 ? AppColors.error : AppColors.ink)),
+                          ]),
+                        )),
+                    const Divider(height: 16),
+                    Row(children: [
+                      const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                      Text(formatRp(ub.global), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
+                    ]),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 16),
               Card(
                 child: InkWell(
                   onTap: () => Navigator.pushNamed(context, '/receivables'),
@@ -297,7 +336,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.0.8 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('YaFi v1.0.9 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
             ]);
           },
         ),

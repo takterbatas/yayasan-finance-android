@@ -261,7 +261,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Keuangan')),
       body: FutureBuilder(
-      future: Future.wait([repo.listBudgets(_year), repo.summary(), _loadTx(), repo.balanceSheet(), repo.ledgerLines(), repo.trialBalance(), repo.cashFlow(_periodStart(), _periodEnd()), repo.orgProfile(), repo.nameByRole('bendahara'), repo.nameByRole('ketua'), repo.monthly(_year), repo.monthly(_year - 1)]),
+      future: Future.wait([repo.listBudgets(_year), repo.summary(), _loadTx(), repo.balanceSheet(), repo.ledgerLines(), repo.trialBalance(), repo.cashFlow(_periodStart(), _periodEnd()), repo.orgProfile(), repo.nameByRole('bendahara'), repo.nameByRole('ketua'), repo.monthly(_year), repo.monthly(_year - 1), repo.unitBalances()]),
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snap.hasError) return Center(child: Text('Gagal memuat laporan: ${snap.error}'));
@@ -285,6 +285,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         final ketuaName = snap.data![9] as String?;
         final monthlyThis = snap.data![10] as List<({String label, int income, int expense})>;
         final monthlyPrev = snap.data![11] as List<({String label, int income, int expense})>;
+        final ub = snap.data![12] as ({List<UnitBalance> units, int total, int opening, int global});
         final totalDebit = trial.fold<int>(0, (a, r) => a + r.debit);
         final totalCredit = trial.fold<int>(0, (a, r) => a + r.credit);
         final budget = budgets.isEmpty ? null : budgets.first;
@@ -505,6 +506,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ..._categoryRows('Pengeluaran', summary.expense, exMonth, counts.expense),
                   const SizedBox(height: 12),
                   Text(_conclusionText(summary, inMonth, exMonth, s.balance), style: const TextStyle(fontSize: 13)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Saldo per Unit (v1.0.9) — rincian saldo tiap lembaga dari
+            // transaksi yang disetujui. Totalnya (Saldo Global) sama dengan
+            // 'Saldo Akhir (keseluruhan)' di atas — keduanya dari data yang
+            // sama, sehingga Dashboard, Laporan, dan Neraca konsisten.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Saldo per Unit', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  const Text('Pemasukan − pengeluaran yang sudah disetujui, per lembaga.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  const SizedBox(height: 10),
+                  ...ub.units.map((u) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(children: [
+                          Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 13))),
+                          Text(formatRp(u.balance),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                                  color: u.balance < 0 ? AppColors.error : AppColors.ink)),
+                        ]),
+                      )),
+                  const Divider(height: 16),
+                  Row(children: [
+                    const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                    Text(formatRp(ub.global), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
+                  ]),
                 ]),
               ),
             ),

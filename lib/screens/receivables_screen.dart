@@ -103,9 +103,8 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
 
   Future<void> _payDialog(Receivable r) async {
     final user = context.read<AppState>().user!;
-    final accounts = await context.read<AppState>().repo.listAccounts();
-    if (accounts.isEmpty) { showSnack(context, 'Tidak ada rekening kas/bank.', error: true); return; }
-    String accountId = accounts.first.id;
+    // v1.0.9: Bendahara tidak ditanya rekening — pembayaran memakai rekening
+    // default di belakang layar (recordReceivablePayment, accountId kosong).
     String method = 'Transfer Bank';
     DateTime date = DateTime.now();
     final amountC = TextEditingController();
@@ -138,13 +137,6 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                 onChanged: (v) => setD(() => method = v ?? method),
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: accountId,
-                decoration: const InputDecoration(labelText: 'Rekening Tujuan'),
-                items: accounts.map((a) => DropdownMenuItem(value: a.id, child: Text('${a.name} — ${formatRp(a.currentBalance)}'))).toList(),
-                onChanged: (v) => setD(() => accountId = v ?? accountId),
-              ),
-              const SizedBox(height: 8),
               const Text('Pembayaran dibuat sebagai transaksi pemasukan Diajukan — kas baru masuk saat Ketua menyetujui. Bila ditolak, sisa piutang dikembalikan.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
@@ -159,7 +151,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
     final amount = parseRupiah(amountC.text);
     try {
       final number = await context.read<AppState>().repo.recordReceivablePayment(
-          r.id, amount, date.toIso8601String().substring(0, 10), method, accountId, user);
+          r.id, amount, date.toIso8601String().substring(0, 10), method, '', user);
       if (mounted) { showSnack(context, 'Pembayaran dicatat: $number (menunggu persetujuan Ketua).'); setState(() {}); }
     } catch (e) {
       if (mounted) showSnack(context, 'Gagal mencatat pembayaran: $e', error: true);

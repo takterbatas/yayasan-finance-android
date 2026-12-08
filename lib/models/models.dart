@@ -245,6 +245,83 @@ class Reconciliation {
   const Reconciliation({required this.id, required this.accountId, required this.accountName, required this.appBalance, required this.actualBalance, required this.difference, required this.date, this.note, required this.createdByName});
 }
 
+/// Kategori transfer internal antar unit (v1.0.9): BUKAN pemasukan/
+/// pengeluaran nyata — hanya memindahkan saldo dari satu unit ke unit lain.
+/// Karena itu kategori ini DIKECUALIKAN dari total pemasukan/pengeluaran,
+/// grafik bulanan, kesimpulan per kategori, dan arus kas (arus bersihnya
+/// nol), tapi TETAP dihitung di saldo per unit (asal berkurang, tujuan
+/// bertambah) dan tetap muncul di rincian debet/kredit.
+bool isInternalTransfer(String category) =>
+    category == 'Pindah Saldo' || category == 'Reversal Pindah Saldo';
+
+/// Kode pasangan pindah saldo antar unit (v1.0.9). Ditulis di deskripsi
+/// kedua kaki transfer, mis. '[PS-2026-0001] Pindah saldo: MTs Al-Ihsan
+/// → MA Al-Ihsan'. Kedua kaki memakai kode yang sama supaya persetujuan,
+/// penolakan, ubah, hapus, dan reversal selalu berlaku untuk PASANGAN
+/// (atomik) — tanpa menambah kolom skema database.
+String transferPairCode(String txNumber) => 'PS-${txNumber.substring(4)}';
+
+/// Ambil kode pasangan dari deskripsi transaksi (null bila bukan kaki transfer).
+String? transferPairCodeOf(String? description) {
+  if (description == null) return null;
+  final m = RegExp(r'\[(PS-\d{4}-\d{4})\]').firstMatch(description);
+  return m?.group(1);
+}
+
+/// Ambil unit asal & tujuan dari deskripsi kaki transfer
+/// (null bila format deskripsi bukan transfer).
+({String from, String to})? transferPairUnitsOf(String? description) {
+  if (description == null) return null;
+  final m = RegExp(r'Pindah saldo: (.+?) → (.+?)( — |$)').firstMatch(description);
+  if (m == null) return null;
+  return (from: m.group(1)!, to: m.group(2)!);
+}
+
+/// Satu baris saldo per unit (murni - bisa diuji).
+typedef UnitBalance = ({String unit, int income, int expense, int balance});
+
+/// Hitung saldo per unit dari transaksi DISETUJUI (murni - bisa diuji).
+/// - [units] = unit aktif dari Master Data: SELALU tampil, walau saldonya 0.
+/// - Unit lain yang muncul di transaksi tapi tidak ada di Master Data
+///   (mis. nama unit lama pada data contoh: 'Pendidikan', 'Sosial',
+///   'Operasional') ikut ditampilkan supaya jumlah semua baris = saldo
+///   global — tidak ada uang yang hilang dari daftar.
+/// - Pindah Saldo antar unit TETAP dihitung (kaki keluar mengurangi unit
+///   asal, kaki masuk menambah unit tujuan; bersih global nol), begitu pula
+///   reversal-nya. Jadi total semua baris = pemasukan − pengeluaran yang
+///   disetujui = saldo global (bila saldo awal rekening 0; bila ada saldo
+///   awal, selisihnya = total saldo awal — lihat `unitBalances` di database).
+List<UnitBalance> unitBalancesFromRows(
+    List<({String unit, String type, int amount})> rows, List<String> units) {
+  final income = <String, int>{};
+  final expense = <String, int>{};
+  final seen = <String>{};
+  for (final r in rows) {
+    seen.add(r.unit);
+    if (r.type == 'pemasukan') {
+      income[r.unit] = (income[r.unit] ?? 0) + r.amount;
+    } else {
+      expense[r.unit] = (expense[r.unit] ?? 0) + r.amount;
+    }
+  }
+  UnitBalance row(String unit) {
+    final i = income[unit] ?? 0;
+    final e = expense[unit] ?? 0;
+    return (unit: unit, income: i, expense: e, balance: i - e);
+  }
+
+  final out = <UnitBalance>[];
+  for (final u in units) {
+    out.add(row(u));
+  }
+  // Unit lama di luar Master Data (data contoh / transaksi lama).
+  final extra = seen.difference(units.toSet()).toList()..sort();
+  for (final u in extra) {
+    out.add(row(u));
+  }
+  return out;
+}
+
 /// Aturan transisi status transaksi (single source of truth, dipakai UI + test).
 /// Draft -> diajukan -> disetujui/ditolak. Disetujui -> dibatalkan HANYA via reversal.
 bool canTransition(String from, String to) {
