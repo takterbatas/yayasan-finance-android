@@ -75,8 +75,12 @@ flutter build apk --release
 
 ## Backup dulu — sebelum update / uninstall
 APK memakai **signing debug**. Mulai v1.0.2 kunci debug-nya TETAP (satu
-keystore yang sama di semua build), jadi update v1.0.2 → v1.0.3 dst. bisa
-menimpa tanpa uninstall. Tapi update ke v1.0.2 dari v1.0.0/v1.0.1 **masih
+keystore yang sama di semua build), jadi update v1.0.2 → v1.0.3 dst. **diharapkan**
+bisa menimpa tanpa uninstall — TAPI update v1.0.2 → v1.0.3 pada 2026-12-08
+GAGAL menimpa padahal 1.0.2 diinstal dari run #24 dan kunci/workflow tidak
+berubah; penyebabnya belum diketahui. v1.0.4 dibuat khusus untuk menguji
+apakah update v1.0.3 → v1.0.4 bisa menimpa. Jangan anggap menimpa sudah
+terbukti sebelum uji itu berhasil. Update ke v1.0.2 dari v1.0.0/v1.0.1 **masih
 butuh satu kali uninstall**, karena kunci debug lama (dibuat baru tiap
 runner GitHub) sudah hilang selamanya — tidak ada cara membuat v1.0.2
 menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
