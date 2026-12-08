@@ -1,13 +1,83 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _busy = false;
+
+  /// Backup semua data keuangan ke satu file JSON (disimpan/dibagikan).
+  Future<void> _backup() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final data = await context.read<AppState>().repo.exportBackup();
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
+      final stamp = DateTime.now().toIso8601String().substring(0, 16).replaceAll(RegExp(r'[-:]'), '').replaceAll('T', '-');
+      final fileName = 'yayasan-finance-backup-$stamp.json';
+      // Simpan lewat pemilih file sistem (SAF) — file JSON nyata di HP pengguna.
+      final saved = await FilePicker.platform.saveFile(fileName: fileName, type: FileType.custom, allowedExtensions: ['json'], bytes: Uint8List.fromList(utf8.encode(jsonStr)));
+      if (saved != null) {
+        if (mounted) showSnack(context, 'Backup tersimpan: $saved');
+        return;
+      }
+      // Fallback: bagikan file lewat share sheet.
+      final tmp = File('${Directory.systemTemp.path}/$fileName');
+      await tmp.writeAsString(jsonStr);
+      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup Yayasan Finance — simpan file ini sebelum uninstall/update.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Backup gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Pulihkan data dari file JSON backup. MENGGANTI semua data saat ini.
+  Future<void> _restore() async {
+    if (_busy) return;
+    final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+    if (res == null || res.files.single.path == null) return;
+    Map<String, Object?> data;
+    try {
+      final text = await File(res.files.single.path!).readAsString();
+      final decoded = jsonDecode(text);
+      if (decoded is! Map<String, dynamic>) throw const FormatException('Format file tidak valid.');
+      data = Map<String, Object?>.from(decoded);
+    } catch (e) {
+      if (mounted) showSnack(context, 'File backup tidak bisa dibaca: $e', error: true);
+      return;
+    }
+    if (!mounted) return;
+    final tables = data['tables'];
+    final txCount = tables is Map && tables['transactions'] is List ? (tables['transactions'] as List).length : 0;
+    final ok = await confirmDialog(context, 'Pulihkan data?',
+        'Isi backup ($txCount transaksi) akan MENGGANTI semua data yang ada di aplikasi saat ini. Lanjutkan?');
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      final user = context.read<AppState>().user!;
+      final n = await context.read<AppState>().repo.importBackup(data, user);
+      if (mounted) showSnack(context, 'Data dipulihkan: $n transaksi. Saldo dihitung ulang.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Pulihkan gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +125,37 @@ class SettingsScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Backup & Pulihkan Data', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('PENTING sebelum update/uninstall: APK ini masih signing debug, jadi update belum tentu bisa menimpa versi lama — data di HP bisa hilang saat uninstall. Backup dulu, simpan file JSON-nya, lalu Pulihkan setelah install versi baru.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _busy ? null : _backup,
+                  icon: const Icon(Icons.backup_outlined),
+                  label: Text(_busy ? 'Memproses...' : 'Backup Data'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _restore,
+                  icon: const Icon(Icons.restore_outlined),
+                  label: const Text('Pulihkan Data'),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text('Backup berisi semua transaksi, jurnal, kas/bank, anggaran, persetujuan, dan audit log. Akun pengguna tidak ikut (akun demo sudah ada di instalasi baru). Pulihkan MENGGANTI semua data saat ini dengan isi backup.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               const Text('Aplikasi ini dimuat dengan data contoh (40 transaksi disetujui + 2 diajukan) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
@@ -82,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('Yayasan Finance v1.0.0 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('Yayasan Finance v1.0.1 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -109,7 +210,7 @@ class SettingsScreen extends StatelessWidget {
           YayasanLogo(size: 64),
           SizedBox(height: 10),
           Text('Yayasan Finance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text('v1.0.0 (build 1)', style: TextStyle(color: AppColors.muted)),
+          Text('v1.0.1 (build 2)', style: TextStyle(color: AppColors.muted)),
           SizedBox(height: 8),
           Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
         ]),
