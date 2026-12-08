@@ -183,7 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('Yayasan Finance v1.0.5 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('Yayasan Finance v1.0.6 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -210,7 +210,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           YayasanLogo(size: 64),
           SizedBox(height: 10),
           Text('Yayasan Finance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text('v1.0.5 (build 6)', style: TextStyle(color: AppColors.muted)),
+          Text('v1.0.6 (build 7)', style: TextStyle(color: AppColors.muted)),
           SizedBox(height: 8),
           Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
         ]),
