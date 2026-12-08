@@ -122,8 +122,13 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.attach_file),
-                title: Text(t.attachmentName ?? 'Bukti transaksi'),
-                subtitle: Text(t.attachmentPath!, overflow: TextOverflow.ellipsis),
+                // v1.0.1: HANYA nama file, 1 baris + ellipsis — path mentah
+                // (/data/user/0/...) tidak lagi ditampilkan.
+                title: Text(
+                  (t.attachmentName ?? t.attachmentPath!.split('/').last).split('/').last,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: TextButton(onPressed: () => OpenFilex.open(t.attachmentPath!), child: const Text('Lihat')),
               ),
             ),
