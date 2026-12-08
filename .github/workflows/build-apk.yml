@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Kunci debug TETAP (v1.0.2): pakai keystore debug yang sama di tiap run,
+      # supaya update berikutnya bisa menimpa tanpa uninstall. Tanpa ini AGP
+      # membuat debug.keystore baru di tiap runner dan tanda tangan berubah.
+      # Gradle TIDAK diubah — signingConfig debug tetap seperti semula.
       - run: mkdir -p ~/.android && base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore && ls -l ~/.android/debug.keystore
       - uses: actions/setup-java@v5
         with:
@@ -21,8 +25,12 @@ jobs:
           channel: stable
       - run: flutter --version
       - run: flutter pub get
+      # Lengkapi file Android yang hilang (gradle wrapper, res, icon)
+      # tanpa menimpa lib/main.dart yang sudah ada.
       - run: flutter create --platforms=android .
       - run: flutter pub get
+      # Cache Gradle supaya tidak download ulang Kotlin tiap run
+      # (mengurangi risiko 429 Too Many Requests dari Maven Central).
       - uses: actions/cache@v4
         with:
           path: |
@@ -31,6 +39,8 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
+      # Build dengan retry: kalau Maven Central 429, tunggu 60 detik
+      # lalu coba lagi, sampai 3 kali.
       - run: |
           for i in 1 2 3; do
             echo "Build attempt $i"
@@ -43,3 +53,11 @@ jobs:
         with:
           name: yayasan-finance-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      # Cetak sidik jari kunci yang dipakai (pembuktian update):
+      # kalau SHA256 APK sama dengan kunci tetap, update seharusnya bisa menimpa.
+      - name: Print APK signature fingerprint
+        run: |
+          echo "--- keystore tetap ---"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name|SHA256"
+          echo "--- APK hasil build ---"
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E "Owner|SHA256"
