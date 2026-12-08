@@ -13,7 +13,8 @@ import 'screens/transaction_detail_screen.dart';
 import 'screens/transaction_form_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'screens/reports_screen.dart';
-import 'screens/settings_screen.dart';
+import 'screens/payables_screen.dart';
+import 'screens/receivables_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +46,8 @@ class YayasanFinanceApp extends StatelessWidget {
         '/approvals': (_) => const ApprovalsScreen(),
         '/budgets': (_) => const BudgetScreen(),
         '/cash-bank': (_) => const CashBankScreen(),
+        '/receivables': (_) => const ReceivablesScreen(),
+        '/payables': (_) => const PayablesScreen(),
         '/audit-log': (_) => const AuditLogScreen(),
         '/notifications': (_) => const NotificationsScreen(),
         '/users': (_) => const UsersScreen(),
