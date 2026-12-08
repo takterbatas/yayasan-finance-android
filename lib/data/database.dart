@@ -20,7 +20,22 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 1, onCreate: (d, v) async {
+    return openDatabase(path, version: 2, onCreate: (d, v) async {
+      await _createV1Tables(d);
+      await _createV2Tables(d);
+      await _seed(d);
+      await _seedDebts(d);
+    }, onUpgrade: (d, oldV, newV) async {
+      // Migrasi AMAN untuk pengguna v1.0.2 (DB versi 1): tabel baru dibuat
+      // bila belum ada, data lama (transaksi, saldo) TIDAK disentuh.
+      if (oldV < 2) {
+        await _createV2Tables(d);
+        await _seedDebts(d);
+      }
+    });
+  }
+
+  Future<void> _createV1Tables(DatabaseExecutor d) async {
       await d.execute('''CREATE TABLE organizations(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT, phone TEXT,
         email TEXT, npwp TEXT, period_year INTEGER NOT NULL DEFAULT 2025,
@@ -82,9 +97,83 @@ class AppDb {
       await d.execute('CREATE INDEX idx_tx_date ON transactions(date)');
       await d.execute('CREATE INDEX idx_tx_type ON transactions(type)');
       await d.execute('CREATE INDEX idx_audit_created ON audit_logs(created_at)');
-      await _seed(d);
-    });
   }
+
+  /// Tabel Phase 5 (v1.0.3, DB versi 2): piutang, utang, pembayaran, rekonsiliasi.
+  /// CREATE TABLE IF NOT EXISTS supaya onUpgrade aman dijalankan ulang.
+  Future<void> _createV2Tables(DatabaseExecutor d) async {
+    await d.execute('''CREATE TABLE IF NOT EXISTS receivables(
+      id TEXT PRIMARY KEY, party TEXT NOT NULL, category TEXT NOT NULL,
+      unit TEXT NOT NULL, total_amount INTEGER NOT NULL,
+      paid_amount INTEGER NOT NULL DEFAULT 0, due_date TEXT NOT NULL,
+      date TEXT NOT NULL, description TEXT, is_seed INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL, created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL)''');
+    await d.execute('''CREATE TABLE IF NOT EXISTS receivable_payments(
+      id TEXT PRIMARY KEY, receivable_id TEXT NOT NULL, amount INTEGER NOT NULL,
+      date TEXT NOT NULL, payment_method TEXT NOT NULL,
+      account_id TEXT NOT NULL, account_name TEXT NOT NULL,
+      tx_id TEXT, status TEXT NOT NULL DEFAULT 'diajukan',
+      created_by TEXT NOT NULL, created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL)''');
+    await d.execute('''CREATE TABLE IF NOT EXISTS payables(
+      id TEXT PRIMARY KEY, party TEXT NOT NULL, category TEXT NOT NULL,
+      unit TEXT NOT NULL, total_amount INTEGER NOT NULL,
+      paid_amount INTEGER NOT NULL DEFAULT 0, due_date TEXT NOT NULL,
+      date TEXT NOT NULL, description TEXT, is_seed INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL, created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL)''');
+    await d.execute('''CREATE TABLE IF NOT EXISTS payable_payments(
+      id TEXT PRIMARY KEY, payable_id TEXT NOT NULL, amount INTEGER NOT NULL,
+      date TEXT NOT NULL, payment_method TEXT NOT NULL,
+      account_id TEXT NOT NULL, account_name TEXT NOT NULL,
+      tx_id TEXT, status TEXT NOT NULL DEFAULT 'diajukan',
+      created_by TEXT NOT NULL, created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL)''');
+    await d.execute('''CREATE TABLE IF NOT EXISTS reconciliations(
+      id TEXT PRIMARY KEY, account_id TEXT NOT NULL, account_name TEXT NOT NULL,
+      app_balance INTEGER NOT NULL, actual_balance INTEGER NOT NULL,
+      difference INTEGER NOT NULL, date TEXT NOT NULL, note TEXT,
+      created_by TEXT NOT NULL, created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL)''');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_rcv_due ON receivables(due_date)');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_pay_due ON payables(due_date)');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_rec_acc ON reconciliations(account_id)');
+  }
+
+  /// Seed piutang/utang contoh (hanya bila tabel masih kosong — aman untuk
+  /// onUpgrade: pengguna lama tidak mendapat duplikat).
+  /// PENTING: piutang/utang BUKAN kas — total Dashboard tidak berubah.
+  /// Pembayaran seed adalah catatan historis (tanpa transaksi kas terkait),
+  /// supaya saldo kas tetap sama dengan sebelum v1.0.3.
+  Future<void> _seedDebts(DatabaseExecutor d) async {
+    final count = await d.rawQuery('SELECT COUNT(*) AS c FROM receivables');
+    if ((count.first['c'] as num).toInt() > 0) return;
+    final now = _now();
+    const by = 'u-bendahara';
+    const byName = 'Ahmad Fauzi';
+    Future<void> rcv(String id, String party, String cat, String unit, int total, int paid, String due, String date, String desc) async {
+      await d.insert('receivables', {'id': id, 'party': party, 'category': cat, 'unit': unit, 'total_amount': total, 'paid_amount': paid, 'due_date': due, 'date': date, 'description': desc, 'is_seed': 1, 'created_by': by, 'created_by_name': byName, 'created_at': now});
+    }
+    Future<void> rcvPay(String id, String rcvId, int amount, String date, String method, String accId, String accName) async {
+      await d.insert('receivable_payments', {'id': id, 'receivable_id': rcvId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'disetujui', 'created_by': by, 'created_by_name': byName, 'created_at': now});
+    }
+    Future<void> pay(String id, String party, String cat, String unit, int total, int paid, String due, String date, String desc) async {
+      await d.insert('payables', {'id': id, 'party': party, 'category': cat, 'unit': unit, 'total_amount': total, 'paid_amount': paid, 'due_date': due, 'date': date, 'description': desc, 'is_seed': 1, 'created_by': by, 'created_by_name': byName, 'created_at': now});
+    }
+    Future<void> payPay(String id, String payId, int amount, String date, String method, String accId, String accName) async {
+      await d.insert('payable_payments', {'id': id, 'payable_id': payId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'disetujui', 'created_by': by, 'created_by_name': byName, 'created_at': now});
+    }
+    await rcv('seed-rcv-1', 'Santri Kelas 7A', 'SPP', 'Pendidikan', 2000000, 500000, '2026-12-12', '2026-12-01', 'SPP Desember 2026 (sisa setelah angsuran pertama)');
+    await rcvPay('seed-rcv-pay-1', 'seed-rcv-1', 500000, '2026-12-05', 'Transfer Bank', 'acc-bri', 'BRI');
+    await rcv('seed-rcv-2', 'H. Budi Santoso', 'Donasi dijanjikan', 'Sosial', 5000000, 0, '2026-12-20', '2026-12-03', 'Janji donasi pembangunan');
+    await rcv('seed-rcv-3', 'Jamaah Masjid', 'Infaq', 'Sosial', 1000000, 1000000, '2026-12-05', '2026-12-01', 'Infaq Jumat — lunas');
+    await rcvPay('seed-rcv-pay-2', 'seed-rcv-3', 1000000, '2026-12-05', 'Tunai', 'acc-kas', 'Kas Tunai');
+    await pay('seed-pay-1', 'PLN', 'Listrik & Air', 'Operasional', 1200000, 0, '2026-12-12', '2026-12-08', 'Tagihan listrik Desember 2026');
+    await pay('seed-pay-2', 'Toko ATK', 'Pengadaan', 'Pendidikan', 750000, 250000, '2026-12-20', '2026-12-02', 'Pembelian ATK (DP Rp 250.000)');
+    await payPay('seed-pay-pay-1', 'seed-pay-2', 250000, '2026-12-02', 'Tunai', 'acc-kas', 'Kas Tunai');
+  }
+
 
   // ---- hash password lokal sederhana (salt + iterasi). ----
   // BUKAN pengganti Supabase Auth: hanya untuk login offline Phase 1.
@@ -294,6 +383,13 @@ class AppDb {
           'UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
         if (n != 1) throw StateError('Rekening kas/bank tidak ditemukan.');
       }
+      // v1.0.3 — transaksi ini mungkin pembayaran piutang/utang (tertaut lewat
+      // tx_id di tabel pembayaran). Sisa piutang/utang berkurang saat pembayaran
+      // DICATAT (bukan saat disetujui), supaya bendahara langsung melihat sisa
+      // terbaru — tapi kas baru bergerak saat disetujui (blok di atas).
+      // Karena itu: bila Ketua MENOLAK, sisa harus dikembalikan; bila
+      // transaksi ditolak lalu diajukan ulang, sisa diterapkan kembali.
+      await _syncPaymentLink(txn, txId, tx.amount, to);
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Status ${tx.number}: ${tx.status} -> $to${note != null ? ' ($note)' : ''}',
@@ -303,6 +399,329 @@ class AppDb {
     if (to == 'diajukan') await notify('Pengajuan baru: ${tx.number}', '${tx.createdByName} mengajukan ${tx.type} ${formatRp(tx.amount)} (${tx.category}).', txId: txId);
     if (to == 'disetujui') await notify('Disetujui: ${tx.number}', '${by.name} menyetujui ${tx.type} ${formatRp(tx.amount)}.', txId: txId);
     if (to == 'ditolak') await notify('Ditolak: ${tx.number}', '${by.name} menolak ${tx.type} ${formatRp(tx.amount)}.${note != null ? ' Alasan: $note' : ''}', txId: txId);
+  }
+
+  // ================= PIUTANG & UTANG (v1.0.3, Phase 5) =================
+  // Aturan: piutang/utang yang BELUM dibayar TIDAK dihitung sebagai kas.
+  // Pembayaran dicatat sebagai transaksi Diajukan (menunggu Ketua); kas baru
+  // bergerak saat disetujui. Sisa berkurang saat pembayaran DICATAT, dan
+  // dikembalikan bila Ketua menolak (lihat _syncPaymentLink).
+
+  Future<String> _nextTxNumberTxn(Transaction txn) async {
+    final y = DateTime.now().year;
+    final r = await txn.rawQuery('SELECT COUNT(*) AS c FROM transactions WHERE number LIKE ?', ['TRX-$y-%']);
+    final n = (r.first['c'] as num).toInt() + 1;
+    return 'TRX-$y-${n.toString().padLeft(4, '0')}';
+  }
+
+  /// Sinkronkan pembayaran tertaut saat status transaksi berubah.
+  /// Dipanggil di DALAM transaksi DB (changeStatus / reverseTx).
+  Future<void> _syncPaymentLink(Transaction txn, String txId, int amount, String to) async {
+    final rp = await txn.query('receivable_payments', where: 'tx_id = ?', whereArgs: [txId]);
+    if (rp.isNotEmpty) {
+      final p = rp.first;
+      final rid = p['receivable_id'] as String;
+      final cur = p['status'] as String;
+      if (to == 'disetujui') {
+        await txn.update('receivable_payments', {'status': 'disetujui'}, where: 'id = ?', whereArgs: [p['id']]);
+      } else if (to == 'ditolak' || to == 'dibatalkan') {
+        if (cur != 'ditolak' && cur != 'dibatalkan') {
+          await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, rid]);
+        }
+        await txn.update('receivable_payments', {'status': to}, where: 'id = ?', whereArgs: [p['id']]);
+      } else if (to == 'diajukan' && cur == 'ditolak') {
+        await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, rid]);
+        await txn.update('receivable_payments', {'status': 'diajukan'}, where: 'id = ?', whereArgs: [p['id']]);
+      }
+      return;
+    }
+    final pp = await txn.query('payable_payments', where: 'tx_id = ?', whereArgs: [txId]);
+    if (pp.isNotEmpty) {
+      final p = pp.first;
+      final pid = p['payable_id'] as String;
+      final cur = p['status'] as String;
+      if (to == 'disetujui') {
+        await txn.update('payable_payments', {'status': 'disetujui'}, where: 'id = ?', whereArgs: [p['id']]);
+      } else if (to == 'ditolak' || to == 'dibatalkan') {
+        if (cur != 'ditolak' && cur != 'dibatalkan') {
+          await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, pid]);
+        }
+        await txn.update('payable_payments', {'status': to}, where: 'id = ?', whereArgs: [p['id']]);
+      } else if (to == 'diajukan' && cur == 'ditolak') {
+        await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, pid]);
+        await txn.update('payable_payments', {'status': 'diajukan'}, where: 'id = ?', whereArgs: [p['id']]);
+      }
+    }
+  }
+
+  Receivable _rcvFromRow(Map<String, Object?> r) => Receivable(
+        id: r['id'] as String, party: r['party'] as String, category: r['category'] as String,
+        unit: r['unit'] as String, totalAmount: (r['total_amount'] as num).toInt(),
+        paidAmount: (r['paid_amount'] as num).toInt(), dueDate: r['due_date'] as String,
+        date: r['date'] as String, description: r['description'] as String?,
+        isSeed: (r['is_seed'] as num).toInt());
+
+  Payable _payFromRow(Map<String, Object?> r) => Payable(
+        id: r['id'] as String, party: r['party'] as String, category: r['category'] as String,
+        unit: r['unit'] as String, totalAmount: (r['total_amount'] as num).toInt(),
+        paidAmount: (r['paid_amount'] as num).toInt(), dueDate: r['due_date'] as String,
+        date: r['date'] as String, description: r['description'] as String?,
+        isSeed: (r['is_seed'] as num).toInt());
+
+  Future<List<Receivable>> listReceivables() async {
+    final d = await db;
+    final rows = await d.query('receivables', orderBy: 'due_date ASC');
+    return rows.map(_rcvFromRow).toList();
+  }
+
+  Future<Receivable?> getReceivable(String id) async {
+    final d = await db;
+    final rows = await d.query('receivables', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : _rcvFromRow(rows.first);
+  }
+
+  Future<void> addReceivable(Receivable r, AppUser by) async {
+    final d = await db;
+    await d.insert('receivables', {
+      'id': _id('rcv'), 'party': r.party, 'category': r.category, 'unit': r.unit,
+      'total_amount': r.totalAmount, 'paid_amount': 0, 'due_date': r.dueDate,
+      'date': r.date, 'description': r.description, 'is_seed': 0,
+      'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
+    });
+    await audit(by.id, by.name, 'Buat piutang ${r.party} (${r.category}) ${formatRp(r.totalAmount)}, jatuh tempo ${r.dueDate}', 'Piutang');
+  }
+
+  Future<List<ReceivablePayment>> listReceivablePayments(String receivableId) async {
+    final d = await db;
+    final rows = await d.query('receivable_payments', where: 'receivable_id = ?', whereArgs: [receivableId], orderBy: 'date DESC, created_at DESC');
+    return rows.map((r) => ReceivablePayment(
+      id: r['id'] as String, receivableId: r['receivable_id'] as String,
+      amount: (r['amount'] as num).toInt(), date: r['date'] as String,
+      paymentMethod: r['payment_method'] as String, accountId: r['account_id'] as String,
+      accountName: r['account_name'] as String, txId: r['tx_id'] as String?,
+      status: r['status'] as String, createdByName: r['created_by_name'] as String)).toList();
+  }
+
+  /// Catat pembayaran piutang. Mengembalikan nomor transaksi pemasukan yang
+  /// dibuat (status Diajukan — menunggu persetujuan Ketua).
+  Future<String> recordReceivablePayment(String receivableId, int amount, String date, String method, String accountId, AppUser by) async {
+    final d = await db;
+    final rcv = await getReceivable(receivableId);
+    if (rcv == null) throw StateError('Piutang tidak ditemukan.');
+    if (amount <= 0) throw StateError('Jumlah pembayaran harus lebih dari Rp 0.');
+    if (amount > rcv.remaining) throw StateError('Pembayaran melebihi sisa piutang (${formatRp(rcv.remaining)}).');
+    final accs = await d.query('cash_bank_accounts', where: 'id = ?', whereArgs: [accountId]);
+    if (accs.isEmpty) throw StateError('Rekening tidak ditemukan.');
+    final accName = accs.first['name'] as String;
+    var number = '';
+    await d.transaction((txn) async {
+      final payId = _id('rcp');
+      final txId = _id('trx');
+      number = await _nextTxNumberTxn(txn);
+      await txn.insert('receivable_payments', {
+        'id': payId, 'receivable_id': receivableId, 'amount': amount, 'date': date,
+        'payment_method': method, 'account_id': accountId, 'account_name': accName,
+        'tx_id': txId, 'status': 'diajukan',
+        'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
+      });
+      await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, receivableId]);
+      await txn.insert('transactions', {
+        'id': txId, 'number': number, 'type': 'pemasukan', 'category': 'Pembayaran Piutang',
+        'party': rcv.party, 'unit': rcv.unit, 'amount': amount,
+        'payment_method': method, 'account_id': accountId, 'account_name': accName,
+        'date': date,
+        'description': 'Pembayaran piutang ${rcv.category} — ${rcv.party} (sisa setelah ini: ${formatRp(rcv.remaining - amount)})',
+        'status': 'diajukan', 'created_by': by.id, 'created_by_name': by.name,
+        'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
+      });
+      await txn.insert('approvals', {
+        'id': _id('apr'), 'tx_id': txId, 'tx_number': number,
+        'approver_id': by.id, 'approver_name': by.name,
+        'decision': 'diajukan', 'note': null, 'prev_status': 'draft', 'new_status': 'diajukan', 'created_at': _now(),
+      });
+      await txn.insert('audit_logs', {
+        'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
+        'action': 'Bayar piutang ${rcv.party} ${formatRp(amount)} -> $number (menunggu persetujuan Ketua)',
+        'module': 'Piutang', 'record_id': receivableId, 'detail': null, 'created_at': _now(),
+      });
+    });
+    await notify('Pembayaran piutang diajukan: $number', '${by.name} mencatat pembayaran piutang ${rcv.party} ${formatRp(amount)}.', txId: null);
+    return number;
+  }
+
+  Future<List<Payable>> listPayables() async {
+    final d = await db;
+    final rows = await d.query('payables', orderBy: 'due_date ASC');
+    return rows.map(_payFromRow).toList();
+  }
+
+  Future<Payable?> getPayable(String id) async {
+    final d = await db;
+    final rows = await d.query('payables', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : _payFromRow(rows.first);
+  }
+
+  Future<void> addPayable(Payable p, AppUser by) async {
+    final d = await db;
+    await d.insert('payables', {
+      'id': _id('pyb'), 'party': p.party, 'category': p.category, 'unit': p.unit,
+      'total_amount': p.totalAmount, 'paid_amount': 0, 'due_date': p.dueDate,
+      'date': p.date, 'description': p.description, 'is_seed': 0,
+      'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
+    });
+    await audit(by.id, by.name, 'Buat utang ${p.party} (${p.category}) ${formatRp(p.totalAmount)}, jatuh tempo ${p.dueDate}', 'Utang');
+  }
+
+  Future<List<PayablePayment>> listPayablePayments(String payableId) async {
+    final d = await db;
+    final rows = await d.query('payable_payments', where: 'payable_id = ?', whereArgs: [payableId], orderBy: 'date DESC, created_at DESC');
+    return rows.map((r) => PayablePayment(
+      id: r['id'] as String, payableId: r['payable_id'] as String,
+      amount: (r['amount'] as num).toInt(), date: r['date'] as String,
+      paymentMethod: r['payment_method'] as String, accountId: r['account_id'] as String,
+      accountName: r['account_name'] as String, txId: r['tx_id'] as String?,
+      status: r['status'] as String, createdByName: r['created_by_name'] as String)).toList();
+  }
+
+  /// Catat pembayaran utang. Mengembalikan nomor transaksi pengeluaran yang
+  /// dibuat (status Diajukan — menunggu persetujuan Ketua).
+  Future<String> recordPayablePayment(String payableId, int amount, String date, String method, String accountId, AppUser by) async {
+    final d = await db;
+    final pbl = await getPayable(payableId);
+    if (pbl == null) throw StateError('Utang tidak ditemukan.');
+    if (amount <= 0) throw StateError('Jumlah pembayaran harus lebih dari Rp 0.');
+    if (amount > pbl.remaining) throw StateError('Pembayaran melebihi sisa utang (${formatRp(pbl.remaining)}).');
+    final accs = await d.query('cash_bank_accounts', where: 'id = ?', whereArgs: [accountId]);
+    if (accs.isEmpty) throw StateError('Rekening tidak ditemukan.');
+    final acc = accs.first;
+    if ((acc['current_balance'] as num).toInt() < amount) throw StateError('Saldo ${acc['name']} tidak mencukupi untuk pembayaran ini.');
+    final accName = acc['name'] as String;
+    var number = '';
+    await d.transaction((txn) async {
+      final payId = _id('pyp');
+      final txId = _id('trx');
+      number = await _nextTxNumberTxn(txn);
+      await txn.insert('payable_payments', {
+        'id': payId, 'payable_id': payableId, 'amount': amount, 'date': date,
+        'payment_method': method, 'account_id': accountId, 'account_name': accName,
+        'tx_id': txId, 'status': 'diajukan',
+        'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
+      });
+      await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, payableId]);
+      await txn.insert('transactions', {
+        'id': txId, 'number': number, 'type': 'pengeluaran', 'category': 'Pembayaran Utang',
+        'party': pbl.party, 'unit': pbl.unit, 'amount': amount,
+        'payment_method': method, 'account_id': accountId, 'account_name': accName,
+        'date': date,
+        'description': 'Pembayaran utang ${pbl.category} — ${pbl.party} (sisa setelah ini: ${formatRp(pbl.remaining - amount)})',
+        'status': 'diajukan', 'created_by': by.id, 'created_by_name': by.name,
+        'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
+      });
+      await txn.insert('approvals', {
+        'id': _id('apr'), 'tx_id': txId, 'tx_number': number,
+        'approver_id': by.id, 'approver_name': by.name,
+        'decision': 'diajukan', 'note': null, 'prev_status': 'draft', 'new_status': 'diajukan', 'created_at': _now(),
+      });
+      await txn.insert('audit_logs', {
+        'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
+        'action': 'Bayar utang ${pbl.party} ${formatRp(amount)} -> $number (menunggu persetujuan Ketua)',
+        'module': 'Utang', 'record_id': payableId, 'detail': null, 'created_at': _now(),
+      });
+    });
+    await notify('Pembayaran utang diajukan: $number', '${by.name} mencatat pembayaran utang ${pbl.party} ${formatRp(amount)}.', txId: null);
+    return number;
+  }
+
+  // ================= REKONSILIASI (v1.0.3, Phase 5) =================
+  // Rekonsiliasi HANYA mencatat selisih — TIDAK PERNAH mengubah saldo.
+  // Perbaikan saldo hanya lewat transaksi koreksi yang disetujui.
+  Future<List<Reconciliation>> listReconciliations({String? accountId, int limit = 50}) async {
+    final d = await db;
+    final rows = await d.query('reconciliations',
+        where: accountId == null ? null : 'account_id = ?', whereArgs: accountId == null ? null : [accountId],
+        orderBy: 'date DESC, created_at DESC', limit: limit);
+    return rows.map((r) => Reconciliation(
+      id: r['id'] as String, accountId: r['account_id'] as String, accountName: r['account_name'] as String,
+      appBalance: (r['app_balance'] as num).toInt(), actualBalance: (r['actual_balance'] as num).toInt(),
+      difference: (r['difference'] as num).toInt(), date: r['date'] as String,
+      note: r['note'] as String?, createdByName: r['created_by_name'] as String)).toList();
+  }
+
+  Future<Reconciliation?> latestReconciliation(String accountId) async {
+    final list = await listReconciliations(accountId: accountId, limit: 1);
+    return list.isEmpty ? null : list.first;
+  }
+
+  Future<void> recordReconciliation(String accountId, int actualBalance, String date, String? note, AppUser by) async {
+    final d = await db;
+    final accs = await d.query('cash_bank_accounts', where: 'id = ?', whereArgs: [accountId]);
+    if (accs.isEmpty) throw StateError('Rekening tidak ditemukan.');
+    final appBalance = (accs.first['current_balance'] as num).toInt();
+    final accName = accs.first['name'] as String;
+    await d.insert('reconciliations', {
+      'id': _id('rec'), 'account_id': accountId, 'account_name': accName,
+      'app_balance': appBalance, 'actual_balance': actualBalance,
+      'difference': actualBalance - appBalance, 'date': date, 'note': note,
+      'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
+    });
+    await audit(by.id, by.name,
+      'Rekonsiliasi $accName $date: aplikasi ${formatRp(appBalance)} vs nyata ${formatRp(actualBalance)} (selisih ${formatRp(actualBalance - appBalance)})',
+      'Kas & Bank', recordId: accountId);
+  }
+
+  // ================= RINGKASAN PIUTANG/UTANG + LAPORAN (v1.0.3) =================
+  Future<({int receivable, int payable, int dueSoon})> summaryExtra() async {
+    final d = await db;
+    final r = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM receivables');
+    final p = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM payables');
+    final due = await d.rawQuery(
+      "SELECT COUNT(*) AS c FROM (SELECT due_date FROM receivables WHERE total_amount > paid_amount "
+      "UNION ALL SELECT due_date FROM payables WHERE total_amount > paid_amount) "
+      "WHERE due_date <= date('now', '+7 days')");
+    return (
+      receivable: (r.first['t'] as num).toInt(),
+      payable: (p.first['t'] as num).toInt(),
+      dueSoon: (due.first['c'] as num).toInt(),
+    );
+  }
+
+  /// Buku Besar: semua baris jurnal dari transaksi yang disetujui,
+  /// diurutkan tanggal (saldo berjalan dihitung di UI per akun).
+  Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines() async {
+    final d = await db;
+    final rows = await d.rawQuery(
+      'SELECT je.date AS date, je.number AS number, je.description AS description, '
+      'jl.account AS account, jl.debit AS debit, jl.credit AS credit '
+      'FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_id '
+      'ORDER BY je.date ASC, je.number ASC, jl.debit DESC');
+    return rows.map((r) => (
+      date: r['date'] as String, number: r['number'] as String,
+      description: (r['description'] as String?) ?? '',
+      account: r['account'] as String,
+      debit: (r['debit'] as num).toInt(), credit: (r['credit'] as num).toInt())).toList();
+  }
+
+  /// Trial Balance: total debit & kredit per akun dari jurnal.
+  Future<List<({String account, int debit, int credit})>> trialBalance() async {
+    final d = await db;
+    final rows = await d.rawQuery(
+      'SELECT account, COALESCE(SUM(debit),0) AS debit, COALESCE(SUM(credit),0) AS credit '
+      'FROM journal_lines GROUP BY account ORDER BY account ASC');
+    return rows.map((r) => (
+      account: r['account'] as String,
+      debit: (r['debit'] as num).toInt(), credit: (r['credit'] as num).toInt())).toList();
+  }
+
+  /// Neraca: Aset (Kas & Bank + sisa Piutang) = Kewajiban (sisa Utang) + Aset Neto.
+  Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet() async {
+    final d = await db;
+    final c = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
+    final r = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM receivables');
+    final p = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM payables');
+    final cash = (c.first['t'] as num).toInt();
+    final receivable = (r.first['t'] as num).toInt();
+    final payable = (p.first['t'] as num).toInt();
+    return (cash: cash, receivable: receivable, payable: payable, netAssets: cash + receivable - payable);
   }
 
   /// Reversal: transaksi yang sudah disetujui TIDAK dihapus/diedit diam-diam.
@@ -338,6 +757,8 @@ class AppDb {
       final delta = tx.isIncome ? -tx.amount : tx.amount;
       await txn.rawUpdate('UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
       await txn.update('transactions', {'status': 'dibatalkan', 'reversed_by': revId, 'updated_at': _now()}, where: 'id = ?', whereArgs: [txId]);
+      // Bila transaksi asal adalah pembayaran piutang/utang, sisa dikembalikan.
+      await _syncPaymentLink(txn, txId, tx.amount, 'dibatalkan');
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Reversal ${tx.number} -> $revNumber (saldo dikembalikan ${formatRp(tx.amount)})',
@@ -437,6 +858,10 @@ class AppDb {
     var removed = 0;
     await d.transaction((txn) async {
       removed = await txn.delete('transactions', where: 'is_seed = 1');
+      await txn.delete('receivable_payments', where: 'receivable_id IN (SELECT id FROM receivables WHERE is_seed = 1)');
+      await txn.delete('receivables', where: 'is_seed = 1');
+      await txn.delete('payable_payments', where: 'payable_id IN (SELECT id FROM payables WHERE is_seed = 1)');
+      await txn.delete('payables', where: 'is_seed = 1');
       await txn.delete('journal_entries', where: "description LIKE 'Reversal%'");
       await txn.delete('journal_lines', where: "journal_id NOT IN (SELECT id FROM journal_entries)");
       await txn.delete('journal_entries', where: "tx_id NOT IN (SELECT id FROM transactions)");
@@ -465,6 +890,8 @@ class AppDb {
     'organizations', 'organizational_units', 'cash_bank_accounts', 'budgets',
     'transactions', 'journal_entries', 'journal_lines', 'approvals',
     'attachments', 'notifications', 'audit_logs',
+    'receivables', 'receivable_payments', 'payables', 'payable_payments',
+    'reconciliations',
   ];
 
   Future<Map<String, Object?>> exportBackup() async {
@@ -475,7 +902,7 @@ class AppDb {
     }
     return {
       'app': 'yayasan-finance',
-      'formatVersion': 1,
+      'formatVersion': 2,
       'exportedAt': _now(),
       'tables': tables,
     };
@@ -494,10 +921,10 @@ class AppDb {
     var txCount = 0;
     await d.transaction((txn) async {
       // Hapus data lama (anak dulu, baru induk) lalu isi dari backup.
-      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations']) {
+      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations', 'receivable_payments', 'receivables', 'payable_payments', 'payables', 'reconciliations']) {
         await txn.delete(t);
       }
-      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs'];
+      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs', 'receivables', 'receivable_payments', 'payables', 'payable_payments', 'reconciliations'];
       for (final t in order) {
         final rows = tables[t];
         if (rows is! List) continue;
