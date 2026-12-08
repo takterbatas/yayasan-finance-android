@@ -96,7 +96,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('Yayasan Finance', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.0.1 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.0.2 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -256,7 +256,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('Yayasan Finance v1.0.1 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('Yayasan Finance v1.0.2 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
             ]);
           },
         ),
