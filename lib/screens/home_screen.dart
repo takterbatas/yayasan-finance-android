@@ -96,7 +96,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.0.7 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.0.8 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -159,7 +159,7 @@ class _DashboardTabState extends State<DashboardTab> {
   void _load() {
     final repo = context.read<AppState>().repo;
     _summary = repo.summary();
-    _monthly = repo.monthly(2025);
+    _monthly = repo.monthly(DateTime.now().year);
     _latest = repo.listTransactions();
     _org = repo.orgName();
     _extra = repo.summaryExtra();
@@ -197,7 +197,15 @@ class _DashboardTabState extends State<DashboardTab> {
             final latest = (snap.data![2] as List<Tx>).take(5).toList();
             final org = snap.data![3] as String;
             final extra = snap.data![4] as ({int receivable, int payable, int dueSoon});
-            return ListView(padding: const EdgeInsets.all(16), children: [
+            // Grafik: 6 bulan terakhir s.d. bulan berjalan di tahun ini.
+            final now = DateTime.now();
+            final endIdx = now.month; // eksklusif: monthly[0..11] = Jan..Des
+            final startIdx = (endIdx - 6).clamp(0, 12);
+            final chartData = monthly.sublist(startIdx, endIdx);
+            final chartLabel = chartData.isEmpty
+                ? 'Belum ada data grafik'
+                : '${chartData.first.label}–${chartData.last.label} ${now.year} • dihitung dari transaksi yang disetujui';
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 112), children: [
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -206,7 +214,7 @@ class _DashboardTabState extends State<DashboardTab> {
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(org, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
-                      const Text('Periode: 2025', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('Periode: ${now.year}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                       Text('Masuk sebagai ${user.name} • ${user.roleLabel}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     ])),
                   ]),
@@ -275,9 +283,9 @@ class _DashboardTabState extends State<DashboardTab> {
                       const Text('Grafik Keuangan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       TextButton(onPressed: () => Navigator.pushNamed(context, '/reports'), child: const Text('Lihat Detail >')),
                     ]),
-                    LineChartWidget(data: monthly.sublist(0, 6)),
+                    LineChartWidget(data: chartData),
                     const SizedBox(height: 4),
-                    const Text('Jan–Jun 2025 • dihitung dari transaksi yang disetujui', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                    Text(chartLabel, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                   ]),
                 ),
               ),
@@ -289,7 +297,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.0.7 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('YaFi v1.0.8 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
             ]);
           },
         ),
@@ -298,19 +306,26 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   Widget _sumCard(String label, int value, Color color, IconData icon, bool income) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            CircleAvatar(radius: 14, backgroundColor: color.withOpacity(.12), child: Icon(icon, size: 16, color: color)),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
-          ]),
-          const SizedBox(height: 8),
-          Text(formatRp(value), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
-        ]),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.09),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(.18)),
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 30, height: 30,
+            decoration: BoxDecoration(color: color.withOpacity(.14), shape: BoxShape.circle),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted))),
+        ]),
+        const SizedBox(height: 10),
+        Text(formatRp(value), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+      ]),
     );
   }
 }

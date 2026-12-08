@@ -21,12 +21,19 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   String _period = 'Bulanan';
-  int _year = 2025;
-  int _month = 6;
+  // Default = bulan berjalan (bukan Juni 2025 yang ter-hardcode dulu).
+  int _year = DateTime.now().year;
+  int _month = DateTime.now().month;
   int _semester = 1; // 1 = Jan–Jun, 2 = Jul–Des
   String _pageSize = 'A4'; // A4 (210×297 mm) atau F4 (210×330 mm)
   String _subView = 'Neraca';
   bool _exporting = false;
+
+  /// Pilihan tahun untuk dropdown periode (2024 s.d. tahun depan).
+  List<int> get _years {
+    final now = DateTime.now().year;
+    return [for (var y = 2024; y <= now + 1; y++) y];
+  }
 
   static const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
@@ -298,116 +305,171 @@ class _ReportsScreenState extends State<ReportsScreen> {
         // Grafik & kesimpulan dihitung dari transaksi DISETUJUI periode ini.
         final sortedPeriod = [...inPeriodTxs]..sort((a, b) => a.date.compareTo(b.date) == 0 ? a.number.compareTo(b.number) : a.date.compareTo(b.date));
         final summary = summarizeByCategory(sortedPeriod);
+        final counts = countByCategory(sortedPeriod);
         final bars = chartMonths(thisYear: monthlyThis, prevYear: monthlyPrev, year: _year, month: _month, period: _period, semester: _semester);
         final detailRows = statementRows(sortedPeriod, cf.opening);
+        // Bila periode yang dipilih kosong tapi ada data di bulan lain,
+        // tawarkan lompat ke bulan terakhir berdata (jangan tampilkan
+        // laporan kosong tanpa alasan).
+        final latest = latestDataMonth(txs);
+        final showJump = sortedPeriod.isEmpty && latest != null && (latest.year != _year || latest.month != _month);
+        final surplus = inMonth - exMonth;
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
+            // Chip periode: Wrap (2 baris bila perlu) — SEMUA chip terlihat,
+            // tidak ada yang terpotong di tepi kanan.
+            Wrap(
+              spacing: 8, runSpacing: 8,
+              children: [
                 for (final p in ['Bulanan', 'Semester', 'Tahunan', 'Kustom'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(p),
-                      selected: _period == p,
-                      selectedColor: AppColors.primary,
-                      labelStyle: TextStyle(color: _period == p ? Colors.white : AppColors.ink),
-                      onSelected: (_) {
-                        setState(() => _period = p);
-                        if (p == 'Kustom') showSnack(context, 'Rentang kustom: gunakan filter tanggal di daftar transaksi. Periode laporan mengikuti tahun berjalan.');
-                      },
-                    ),
-                  ),
-              ]),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              const Text('Ukuran kertas PDF:', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              for (final ps in ['A4', 'F4'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(ps == 'A4' ? 'A4 (210×297 mm)' : 'F4 (210×330 mm)'),
-                    selected: _pageSize == ps,
+                  ChoiceChip(
+                    label: Text(p),
+                    selected: _period == p,
                     selectedColor: AppColors.primary,
-                    labelStyle: TextStyle(color: _pageSize == ps ? Colors.white : AppColors.ink),
-                    onSelected: (_) => setState(() => _pageSize = ps),
+                    labelStyle: TextStyle(color: _period == p ? Colors.white : AppColors.ink),
+                    onSelected: (_) {
+                      setState(() => _period = p);
+                      if (p == 'Kustom') showSnack(context, 'Rentang kustom: gunakan filter tanggal di daftar transaksi. Periode laporan mengikuti tahun berjalan.');
+                    },
                   ),
-                ),
-            ]),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Ukuran kertas PDF: segmen lebar penuh — tidak pernah meluber.
+            const Text('Ukuran kertas PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
+            const SizedBox(height: 6),
+            ChoiceSegment(
+              options: const ['A4', 'F4'],
+              labels: const ['A4 (210×297 mm)', 'F4 (210×330 mm)'],
+              selected: _pageSize,
+              onChanged: (v) => setState(() => _pageSize = v),
+            ),
             const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Column(children: [
-                  if (_period == 'Bulanan')
-                    DropdownButtonFormField<int>(
-                      value: _month,
-                      decoration: const InputDecoration(labelText: 'Periode'),
-                      items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text('${_bulan[i]} $_year'))),
-                      onChanged: (v) => setState(() => _month = v ?? 6),
-                    )
-                  else if (_period == 'Semester')
-                    DropdownButtonFormField<int>(
-                      value: _semester,
-                      decoration: const InputDecoration(labelText: 'Periode'),
-                      items: const [
-                        DropdownMenuItem(value: 1, child: Text('Semester 1 (Januari–Juni)')),
-                        DropdownMenuItem(value: 2, child: Text('Semester 2 (Juli–Desember)')),
-                      ],
-                      onChanged: (v) => setState(() => _semester = v ?? 1),
-                    )
-                  else
-                    InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Periode'),
-                      child: Text('Tahun $_year', style: const TextStyle(fontSize: 15)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      width: 34, height: 34,
+                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), shape: BoxShape.circle),
+                      child: const Icon(Icons.calendar_month_outlined, size: 18, color: AppColors.primary),
                     ),
-                  const SizedBox(height: 4),
-                  Text('Periode: $periodLabel', style: const TextStyle(color: AppColors.muted)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Periode Laporan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
+                        Text(periodLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    if (_period == 'Bulanan') ...[
+                      Expanded(child: _DropdownBox<int>(
+                        value: _month,
+                        items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(_bulan[i]))),
+                        onChanged: (v) => setState(() => _month = v ?? _month),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: _DropdownBox<int>(
+                        value: _year,
+                        items: _years.map((y) => DropdownMenuItem(value: y, child: Text('$y'))).toList(),
+                        onChanged: (v) => setState(() => _year = v ?? _year),
+                      )),
+                    ] else if (_period == 'Semester') ...[
+                      Expanded(child: _DropdownBox<int>(
+                        value: _semester,
+                        items: const [
+                          DropdownMenuItem(value: 1, child: Text('Semester 1 (Jan–Jun)')),
+                          DropdownMenuItem(value: 2, child: Text('Semester 2 (Jul–Des)')),
+                        ],
+                        onChanged: (v) => setState(() => _semester = v ?? _semester),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: _DropdownBox<int>(
+                        value: _year,
+                        items: _years.map((y) => DropdownMenuItem(value: y, child: Text('$y'))).toList(),
+                        onChanged: (v) => setState(() => _year = v ?? _year),
+                      )),
+                    ] else
+                      Expanded(child: _DropdownBox<int>(
+                        value: _year,
+                        items: _years.map((y) => DropdownMenuItem(value: y, child: Text('Tahun $y'))).toList(),
+                        onChanged: (v) => setState(() => _year = v ?? _year),
+                      )),
+                  ]),
                 ]),
               ),
             ),
-            const SizedBox(height: 16),
+            if (showJump) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: AppColors.warning.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.warning.withOpacity(.35))),
+                child: Row(children: [
+                  const Icon(Icons.info_outline, color: AppColors.warning),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Belum ada transaksi yang disetujui di $periodLabel. Data terakhir: ${_bulan[latest.month - 1]} ${latest.year}.', style: const TextStyle(fontSize: 13))),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _period = 'Bulanan';
+                      _year = latest.year;
+                      _month = latest.month;
+                    }),
+                    child: const Text('Lihat'),
+                  ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 20),
             // 1) GRAFIK — cara Pimpinan membaca: grafik dulu.
-            const Text('1. Grafik', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
+            const SectionHeader(number: '1', title: 'Grafik', subtitle: 'Pemasukan vs pengeluaran & per kategori'),
+            const SizedBox(height: 10),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Pemasukan vs Pengeluaran — $periodLabel', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
-                  MonthlyBarChartWidget(data: bars),
+                  MonthlyBarChartWidget(
+                    data: bars,
+                    emptyActionLabel: showJump ? 'Lihat periode terakhir berdata' : 'Tambah transaksi',
+                    onEmptyAction: showJump
+                        ? () => setState(() {
+                              _period = 'Bulanan';
+                              _year = latest.year;
+                              _month = latest.month;
+                            })
+                        : () => Navigator.pushNamed(context, '/transaction-form'),
+                  ),
                   const SizedBox(height: 16),
                   const Divider(),
                   const SizedBox(height: 8),
-                  CategoryDonutWidget(title: 'Pemasukan per Kategori', rows: topCategories(summary.income), total: inMonth),
+                  CategoryDonutWidget(title: 'Pemasukan per Kategori', rows: topCategories(summary.income), total: inMonth, counts: counts.income),
                   const SizedBox(height: 16),
-                  CategoryDonutWidget(title: 'Pengeluaran per Kategori', rows: topCategories(summary.expense), total: exMonth),
-                  const SizedBox(height: 6),
-                  const Text('Dihitung dari transaksi berstatus Disetujui di database lokal.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  CategoryDonutWidget(title: 'Pengeluaran per Kategori', rows: topCategories(summary.expense), total: exMonth, counts: counts.expense),
                 ]),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             // 2) KESIMPULAN
-            const Text('2. Kesimpulan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(children: [
-                  _moneyRow('Pemasukan', inMonth, AppColors.teal, icon: Icons.add_circle_outline),
-                  _moneyRow('Pengeluaran', exMonth, AppColors.error, icon: Icons.remove_circle_outline),
-                  const Divider(),
-                  _moneyRow('Saldo Akhir (keseluruhan)', s.balance, AppColors.navy, icon: Icons.account_balance_wallet_outlined),
-                  const SizedBox(height: 6),
-                  const Text('Dihitung dari transaksi berstatus Disetujui di database lokal.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                ]),
-              ),
+            const SectionHeader(number: '2', title: 'Kesimpulan', subtitle: 'Ringkasan periode ini dari transaksi yang disetujui'),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: KpiCard(label: 'Pemasukan', value: inMonth, color: AppColors.teal, icon: Icons.arrow_downward, caption: '${counts.income.values.fold<int>(0, (a, b) => a + b)} transaksi')),
+              const SizedBox(width: 12),
+              Expanded(child: KpiCard(label: 'Pengeluaran', value: exMonth, color: AppColors.error, icon: Icons.arrow_upward, caption: '${counts.expense.values.fold<int>(0, (a, b) => a + b)} transaksi')),
+            ]),
+            const SizedBox(height: 12),
+            KpiCard(
+              label: 'Saldo Akhir (keseluruhan)',
+              value: s.balance,
+              color: AppColors.navy,
+              icon: Icons.account_balance_wallet_outlined,
+              caption: surplus >= 0 ? 'Surplus ${formatRp(surplus)} pada periode ini' : 'Defisit ${formatRp(-surplus)} pada periode ini',
+              solid: true,
             ),
             const SizedBox(height: 12),
             Card(
@@ -437,62 +499,58 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Per Kategori', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  ..._categoryRows('Pemasukan', summary.income, inMonth),
-                  const SizedBox(height: 8),
-                  ..._categoryRows('Pengeluaran', summary.expense, exMonth),
                   const SizedBox(height: 10),
+                  ..._categoryRows('Pemasukan', summary.income, inMonth, counts.income),
+                  const SizedBox(height: 12),
+                  ..._categoryRows('Pengeluaran', summary.expense, exMonth, counts.expense),
+                  const SizedBox(height: 12),
                   Text(_conclusionText(summary, inMonth, exMonth, s.balance), style: const TextStyle(fontSize: 13)),
                 ]),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             // 3) RINCIAN TRANSAKSI
-            const Text('3. Rincian Transaksi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
+            const SectionHeader(number: '3', title: 'Rincian Transaksi', subtitle: 'Debet / kredit / saldo berjalan'),
+            const SizedBox(height: 10),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Debet / Kredit / Saldo Berjalan — $periodLabel', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   _moneyRow('Saldo Awal', cf.opening, AppColors.primary),
                   const Divider(),
                   if (detailRows.isEmpty)
-                    const Text('Belum ada transaksi yang disetujui pada periode ini.', style: TextStyle(color: AppColors.muted))
+                    const EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Belum ada rincian',
+                      subtitle: 'Belum ada transaksi yang disetujui pada periode ini.',
+                    )
                   else
-                    ...detailRows.map((r) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(children: [
-                            Expanded(child: Text('${r.date} • ${r.description}${r.unit.isNotEmpty ? ' • ${r.unit}' : ''}', style: const TextStyle(fontSize: 12))),
-                            Text(r.debit > 0 ? 'D ${formatRp(r.debit)}' : 'K ${formatRp(r.credit)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 8),
-                            SizedBox(width: 110, child: Text('Saldo ${formatRp(r.balance)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
-                          ]),
-                        )),
+                    ...detailRows.asMap().entries.map((e) => Column(children: [
+                          if (e.key > 0) const Divider(height: 1),
+                          _detailTile(e.value),
+                        ])),
                   const Divider(),
                   _moneyRow('Saldo Akhir', s.balance, AppColors.navy),
                 ]),
               ),
             ),
-            const SizedBox(height: 16),
-            const Text('Laporan Lanjutan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
+            const SizedBox(height: 20),
+            const SectionHeader(number: '4', title: 'Laporan Lanjutan', subtitle: 'Neraca, Buku Besar, Trial Balance, Arus Kas'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8, runSpacing: 8,
+              children: [
                 for (final v in ['Neraca', 'Buku Besar', 'Trial Balance', 'Arus Kas'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(v),
-                      selected: _subView == v,
-                      selectedColor: AppColors.primary,
-                      labelStyle: TextStyle(color: _subView == v ? Colors.white : AppColors.ink),
-                      onSelected: (_) => setState(() => _subView = v),
-                    ),
+                  ChoiceChip(
+                    label: Text(v),
+                    selected: _subView == v,
+                    selectedColor: AppColors.primary,
+                    labelStyle: TextStyle(color: _subView == v ? Colors.white : AppColors.ink),
+                    onSelected: (_) => setState(() => _subView = v),
                   ),
-              ]),
+              ],
             ),
             const SizedBox(height: 8),
             if (_subView == 'Arus Kas')
@@ -681,20 +739,48 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return out;
   }
 
-  /// Baris tabel kesimpulan per kategori (nominal + %) untuk layar Laporan.
-  List<Widget> _categoryRows(String title, List<CategoryRow> rows, int total) {
+  /// Baris kesimpulan per kategori ala referensi: nama + jumlah transaksi,
+  /// nominal + %, dan progress bar. Warna mengikuti palet donat (urutan sama).
+  List<Widget> _categoryRows(String title, List<CategoryRow> rows, int total, Map<String, int> counts) {
     return [
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
+      const SizedBox(height: 8),
       if (rows.isEmpty)
         const Text('Tidak ada data pada periode ini.', style: TextStyle(color: AppColors.muted)),
-      ...rows.map((r) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Expanded(child: Text(r.category, style: const TextStyle(fontSize: 13))),
-              Text('${r.percent.toStringAsFixed(1)}% • ${formatRp(r.amount)}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+      ...rows.asMap().entries.map((e) {
+        final r = e.value;
+        final color = categoryPalette[e.key % categoryPalette.length];
+        final n = counts[r.category];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(children: [
+            Row(children: [
+              Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.category, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  if (n != null) Text('$n transaksi', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(formatRp(r.amount), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                Text('${r.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              ]),
             ]),
-          )),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: (r.percent / 100).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: AppColors.border,
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+          ]),
+        );
+      }),
       Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -703,6 +789,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ]),
       ),
     ];
+  }
+
+  /// Satu baris rincian: ikon arah + uraian/tanggal/unit + debet/kredit + saldo.
+  Widget _detailTile(DetailRow r) {
+    final isIn = r.debit > 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        CircleAvatar(
+          radius: 18,
+          backgroundColor: (isIn ? AppColors.teal : AppColors.error).withOpacity(.12),
+          child: Icon(isIn ? Icons.arrow_downward : Icons.arrow_upward, size: 17, color: isIn ? AppColors.teal : AppColors.error),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(r.description, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text('${formatTanggal(DateTime.parse(r.date))}${r.unit.isNotEmpty ? ' • ${r.unit}' : ''}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(isIn ? 'D ${formatRp(r.debit)}' : 'K ${formatRp(r.credit)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isIn ? AppColors.teal : AppColors.error)),
+          const SizedBox(height: 2),
+          Text('Saldo ${formatRp(r.balance)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+        ]),
+      ]),
+    );
   }
 
   /// Kalimat kesimpulan otomatis (sama datanya dengan PDF).
@@ -742,5 +857,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
           const Spacer(),
           Text(formatRp(value), style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
+      );
+}
+
+/// Dropdown dalam kotak ber-border sendiri (tanpa InputDecoration labelText)
+/// supaya label tidak pernah menabrak garis border — cacat yang terlihat di
+/// screenshot v1.0.7 (label "Periode" terpotong garis).
+class _DropdownBox<T> extends StatelessWidget {
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+  const _DropdownBox({required this.value, required this.items, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<T>(
+            value: value,
+            isExpanded: true,
+            icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.muted),
+            style: const TextStyle(fontSize: 14, color: AppColors.ink),
+            items: items,
+            onChanged: onChanged,
+          ),
+        ),
       );
 }
