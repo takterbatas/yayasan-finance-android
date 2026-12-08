@@ -724,6 +724,78 @@ class AppDb {
     return (cash: cash, receivable: receivable, payable: payable, netAssets: cash + receivable - payable);
   }
 
+  /// Laporan Arus Kas formal (v1.0.6): dihitung dari transaksi DISETUJUI
+  /// pada rentang [start, end) (tanggal YYYY-MM-DD).
+  /// - Klasifikasi per kategori (contains, tak peduli huruf besar/kecil):
+  ///   didahulukan Pendanaan (Pinjaman / Hibah Modal) lalu Investasi
+  ///   (Aset / Peralatan / Investasi), sisanya Operasi. Kategori
+  ///   'Reversal ...' ikut klasifikasi asalnya (membalikkan arus asal).
+  /// - Pembayaran piutang/utang TIDAK dihitung ganda: pembayarannya sudah
+  ///   menjadi transaksi (Diajukan → Disetujui) dan masuk lewat sini.
+  /// - Transfer internal tidak mengubah total kas (pindah antar rekening).
+  /// - Saldo awal dihitung MANDIRI (saldo awal rekening + arus bersih
+  ///   transaksi disetujui SEBELUM periode), bukan dari saldo akhir,
+  ///   sehingga `check` benar-benar menguji rekonsiliasi: saldo akhir
+  ///   harus = saldo awal + arus bersih periode.
+  Future<({
+    int opening, int closing, int netChange, int check,
+    List<({String label, int amount})> operatingIn,
+    List<({String label, int amount})> operatingOut,
+    List<({String label, int amount})> investingIn,
+    List<({String label, int amount})> investingOut,
+    List<({String label, int amount})> financingIn,
+    List<({String label, int amount})> financingOut,
+  })> cashFlow(String start, String end) async {
+    final d = await db;
+    final rows = await d.rawQuery(
+      "SELECT type, category, COALESCE(SUM(amount),0) AS t FROM transactions "
+      "WHERE status='disetujui' AND date >= ? AND date < ? GROUP BY type, category",
+      [start, end]);
+    final opIn = {'SPP': 0, 'Donasi': 0, 'Infaq': 0, 'Hibah': 0, 'Lainnya': 0};
+    final opOut = {'Gaji & Honorarium': 0, 'Operasional': 0, 'Pendidikan': 0, 'Pembangunan': 0, 'Lainnya': 0};
+    var invIn = 0, invOut = 0, finIn = 0, finOut = 0, net = 0;
+    for (final r in rows) {
+      final cat = (r['category'] as String).toLowerCase();
+      final amt = (r['t'] as num).toInt();
+      final income = r['type'] == 'pemasukan';
+      net += income ? amt : -amt;
+      if (cat.contains('pinjaman') || cat.contains('hibah modal')) {
+        if (income) { finIn += amt; } else { finOut += amt; }
+      } else if (cat.contains('aset') || cat.contains('peralatan') || cat.contains('investasi')) {
+        if (income) { invIn += amt; } else { invOut += amt; }
+      } else if (income) {
+        if (cat.contains('spp')) { opIn['SPP'] = opIn['SPP']! + amt; }
+        else if (cat.contains('donasi')) { opIn['Donasi'] = opIn['Donasi']! + amt; }
+        else if (cat.contains('infaq') || cat.contains('shadaqah') || cat.contains('zakat')) { opIn['Infaq'] = opIn['Infaq']! + amt; }
+        else if (cat.contains('hibah')) { opIn['Hibah'] = opIn['Hibah']! + amt; }
+        else { opIn['Lainnya'] = opIn['Lainnya']! + amt; }
+      } else {
+        if (cat.contains('gaji') || cat.contains('honor')) { opOut['Gaji & Honorarium'] = opOut['Gaji & Honorarium']! + amt; }
+        else if (cat.contains('operasional')) { opOut['Operasional'] = opOut['Operasional']! + amt; }
+        else if (cat.contains('pendidikan') || cat.contains('atk') || cat.contains('buku') || cat.contains('pengadaan')) { opOut['Pendidikan'] = opOut['Pendidikan']! + amt; }
+        else if (cat.contains('pembangunan') || cat.contains('renovasi')) { opOut['Pembangunan'] = opOut['Pembangunan']! + amt; }
+        else { opOut['Lainnya'] = opOut['Lainnya']! + amt; }
+      }
+    }
+    final openBal = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
+    final before = await d.rawQuery(
+      "SELECT COALESCE(SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END),0) AS t "
+      "FROM transactions WHERE status='disetujui' AND date < ?", [start]);
+    final opening = (openBal.first['t'] as num).toInt() + (before.first['t'] as num).toInt();
+    final bal = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
+    final closing = (bal.first['t'] as num).toInt();
+    return (
+      opening: opening, closing: closing, netChange: net,
+      check: closing - (opening + net),
+      operatingIn: opIn.entries.map((e) => (label: e.key, amount: e.value)).toList(),
+      operatingOut: opOut.entries.map((e) => (label: e.key, amount: e.value)).toList(),
+      investingIn: [(label: 'Penjualan Aset', amount: invIn)],
+      investingOut: [(label: 'Pembelian Aset / Peralatan', amount: invOut)],
+      financingIn: [(label: 'Penerimaan Pinjaman / Hibah Modal', amount: finIn)],
+      financingOut: [(label: 'Pembayaran Pinjaman', amount: finOut)],
+    );
+  }
+
   /// Reversal: transaksi yang sudah disetujui TIDAK dihapus/diedit diam-diam.
   /// Dibuat transaksi reversal berlawanan + jurnal pembalik, saldo dikembalikan.
   Future<void> reverseTx(String txId, AppUser by, {String? note}) async {
