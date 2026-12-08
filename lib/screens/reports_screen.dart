@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../core/theme.dart';
+import '../data/report_excel.dart';
+import '../data/report_pdf.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
@@ -19,6 +21,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String _period = 'Bulanan';
   int _year = 2025;
   int _month = 6;
+  String _subView = 'Neraca';
   bool _exporting = false;
 
   static const _bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -72,19 +75,81 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
   }
 
+  Future<void> _saveBytes(Uint8List bytes, String fileName, String ext, String label) async {
+    final saved = await FilePicker.platform.saveFile(fileName: fileName, type: FileType.custom, allowedExtensions: [ext], bytes: bytes);
+    if (saved != null) {
+      if (mounted) showSnack(context, 'Laporan $label tersimpan: $saved');
+      return;
+    }
+    final tmp = File('${Directory.systemTemp.path}/$fileName');
+    await tmp.writeAsBytes(bytes);
+    await Share.shareXFiles([XFile(tmp.path)], text: 'Laporan Keuangan Yayasan Finance');
+  }
+
+  Future<void> _exportPdf(List<({String account, int debit, int credit})> trial, ({int cash, int receivable, int payable, int netAssets}) bs, int income, int expense, int balance, int anggaran, int realized) async {
+    setState(() => _exporting = true);
+    try {
+      final totalDebit = trial.fold<int>(0, (a, r) => a + r.debit);
+      final totalCredit = trial.fold<int>(0, (a, r) => a + r.credit);
+      final bytes = await buildReportPdf(PdfReportData(
+        orgName: 'Yayasan Pendidikan Al-Muttaqin',
+        periodLabel: _period == 'Bulanan' ? '${_bulan[_month - 1]} $_year' : 'Tahun $_year',
+        income: income, expense: expense, balance: balance,
+        budgetAmount: anggaran, budgetRealized: realized,
+        cash: bs.cash, receivable: bs.receivable, payable: bs.payable, netAssets: bs.netAssets,
+        trialRows: trial, totalDebit: totalDebit, totalCredit: totalCredit,
+      ));
+      final fileName = 'laporan-keuangan-${_year}-${_period == 'Bulanan' ? _month.toString().padLeft(2, '0') : 'tahun'}.pdf';
+      await _saveBytes(bytes, fileName, 'pdf', 'PDF');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Export PDF gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _exportExcel(List<({String account, int debit, int credit})> trial, ({int cash, int receivable, int payable, int netAssets}) bs, int income, int expense, int balance, int anggaran, int realized, List<Tx> txs) async {
+    setState(() => _exporting = true);
+    try {
+      final totalDebit = trial.fold<int>(0, (a, r) => a + r.debit);
+      final totalCredit = trial.fold<int>(0, (a, r) => a + r.credit);
+      final bytes = buildReportExcel(
+        orgName: 'Yayasan Pendidikan Al-Muttaqin',
+        periodLabel: _period == 'Bulanan' ? '${_bulan[_month - 1]} $_year' : 'Tahun $_year',
+        income: income, expense: expense, balance: balance,
+        budgetAmount: anggaran, budgetRealized: realized,
+        cash: bs.cash, receivable: bs.receivable, payable: bs.payable, netAssets: bs.netAssets,
+        trialRows: trial, totalDebit: totalDebit, totalCredit: totalCredit,
+        txs: txs.map((t) => (number: t.number, date: t.date, type: t.type, category: t.category, party: t.party ?? '', amount: t.amount)).toList(),
+      );
+      if (bytes == null) throw StateError('Gagal membuat file Excel (encode mengembalikan null).');
+      final fileName = 'laporan-keuangan-${_year}-${_period == 'Bulanan' ? _month.toString().padLeft(2, '0') : 'tahun'}.xlsx';
+      await _saveBytes(Uint8List.fromList(bytes), fileName, 'xlsx', 'Excel');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Export Excel gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = context.read<AppState>().repo;
     return Scaffold(
       appBar: AppBar(title: const Text('Laporan Keuangan')),
       body: FutureBuilder(
-      future: Future.wait([repo.listBudgets(_year), repo.summary(), _loadTx()]),
+      future: Future.wait([repo.listBudgets(_year), repo.summary(), _loadTx(), repo.balanceSheet(), repo.ledgerLines(), repo.trialBalance()]),
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snap.hasError) return Center(child: Text('Gagal memuat laporan: ${snap.error}'));
         final budgets = snap.data![0] as List<Budget>;
         final s = snap.data![1] as ({int income, int expense, int balance, int pending});
         final txs = snap.data![2] as List<Tx>;
+        final bs = snap.data![3] as ({int cash, int receivable, int payable, int netAssets});
+        final ledger = snap.data![4] as List<({String date, String number, String description, String account, int debit, int credit})>;
+        final trial = snap.data![5] as List<({String account, int debit, int credit})>;
+        final totalDebit = trial.fold<int>(0, (a, r) => a + r.debit);
+        final totalCredit = trial.fold<int>(0, (a, r) => a + r.credit);
         final budget = budgets.isEmpty ? null : budgets.first;
         final anggaranTahunan = budget?.amount ?? 0;
         // v1.0.1 — donat MENGIKUTI periode yang dipilih (sebelumnya selalu tahunan
@@ -173,6 +238,82 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            const Text('Laporan Lanjutan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final v in ['Neraca', 'Buku Besar', 'Trial Balance'])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(v),
+                      selected: _subView == v,
+                      selectedColor: AppColors.primary,
+                      labelStyle: TextStyle(color: _subView == v ? Colors.white : AppColors.ink),
+                      onSelected: (_) => setState(() => _subView = v),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            if (_subView == 'Neraca')
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(children: [
+                    _moneyRow('Aset — Kas & Bank', bs.cash, AppColors.primary),
+                    _moneyRow('Aset — Piutang (sisa)', bs.receivable, AppColors.teal),
+                    _moneyRow('Total Aset', bs.cash + bs.receivable, AppColors.navy),
+                    const Divider(),
+                    _moneyRow('Kewajiban — Utang (sisa)', bs.payable, AppColors.error),
+                    _moneyRow('Aset Neto (Aset − Kewajiban)', bs.netAssets, AppColors.green),
+                    const SizedBox(height: 6),
+                    const Text('Neraca dihitung dari saldo rekening saat ini + sisa piutang/utang. Aset = Kewajiban + Aset Neto.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                ),
+              )
+            else if (_subView == 'Trial Balance')
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(children: [
+                    ...trial.map((r) => _moneyRow(r.account, r.debit - r.credit, AppColors.navy)),
+                    const Divider(),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      const Text('TOTAL Debit', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(formatRp(totalDebit), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ]),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      const Text('TOTAL Kredit', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(formatRp(totalCredit), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text(
+                      totalDebit == totalCredit
+                          ? 'Total debit = total kredit — jurnal seimbang.'
+                          : 'PERINGATAN: total debit TIDAK sama dengan total kredit.',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+                          color: totalDebit == totalCredit ? AppColors.success : AppColors.error),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Nilai per akun = debit − kredit (positif = saldo debit).', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                ),
+              )
+            else
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (ledger.isEmpty) const Text('Belum ada jurnal (belum ada transaksi yang disetujui).', style: TextStyle(color: AppColors.muted)),
+                    ..._ledgerGroups(ledger),
+                    const SizedBox(height: 6),
+                    const Text('Saldo berjalan per akun = akumulasi (debit − kredit) dari jurnal yang disetujui.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -182,13 +323,67 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text('Export PDF/Excel belum tersedia di Phase 1 — Export CSV di atas adalah file nyata yang tersimpan di HP. PDF menyusul di Phase 6.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _exporting ? null : () => _exportPdf(trial, bs, inMonth, exMonth, s.balance, anggaran, realized),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Export PDF'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _exporting ? null : () => _exportExcel(trial, bs, inMonth, exMonth, s.balance, anggaran, realized, inPeriod.toList()),
+                  icon: const Icon(Icons.table_chart_outlined),
+                  label: const Text('Export Excel'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            const Text('Export PDF dan Excel adalah file nyata (PDF berisi kop, ringkasan, neraca, dan trial balance; Excel berisi sheet Ringkasan, Neraca, Trial Balance, dan Transaksi).', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
             const SizedBox(height: 16),
           ]),
         );
       },
     ),
     );
+  }
+
+  /// Buku Besar dikelompokkan per akun, masing-masing dengan saldo berjalan.
+  List<Widget> _ledgerGroups(List<({String date, String number, String description, String account, int debit, int credit})> ledger) {
+    final groups = <String, List<({String date, String number, String description, String account, int debit, int credit})>>{};
+    for (final l in ledger) {
+      groups.putIfAbsent(l.account, () => []).add(l);
+    }
+    final out = <Widget>[];
+    for (final entry in groups.entries) {
+      var running = 0;
+      out.add(Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)));
+      out.add(const SizedBox(height: 4));
+      for (final l in entry.value) {
+        running += l.debit - l.credit;
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            Expanded(child: Text('${formatTanggal(DateTime.parse(l.date))} • ${l.number}', style: const TextStyle(fontSize: 12))),
+            Text(l.debit > 0 ? 'D ${formatRp(l.debit)}' : 'K ${formatRp(l.credit)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            SizedBox(width: 110, child: Text('Saldo ${formatRp(running)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.muted))),
+          ]),
+        ));
+      }
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('Saldo akhir akun', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(formatRp(running), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.navy)),
+        ]),
+      ));
+    }
+    return out;
   }
 
   Widget _moneyRow(String label, int value, Color color, {IconData? icon}) => Padding(
