@@ -1,7 +1,51 @@
-# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.2+3
+# IMPLEMENTATION_STATUS — Yayasan Finance v1.0.3+4
 
 Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.0.3+4 — Phase 5 Manajemen + Phase 6 Laporan (offline)
+- **Piutang** (layar baru, drawer → Piutang): tambah piutang (SPP / Donasi
+  dijanjikan / Infaq / Lainnya, unit, jumlah, jatuh tempo), bayar sebagian
+  (tanggal, jumlah, metode, rekening tujuan). Sisa berkurang, status otomatis
+  Belum Lunas / Sebagian / Lunas / Jatuh Tempo. Pembayaran piutang dibuat
+  sebagai transaksi pemasukan **Diajukan** — kas baru masuk saat Ketua
+  menyetujui; bila ditolak, sisa piutang dikembalikan. Piutang yang belum
+  dibayar TIDAK dihitung sebagai kas/saldo.
+- **Utang** (layar baru, drawer → Utang): sama untuk tagihan vendor/biaya
+  operasional (Listrik & Air / Pengadaan / Operasional / Gaji / Lainnya).
+  Pembayaran utang dibuat sebagai transaksi pengeluaran **Diajukan**; kas
+  baru keluar saat disetujui; bila ditolak, sisa utang dikembalikan.
+  Utang belum dibayar TIDAK dihitung sebagai pengeluaran kas.
+- **Rekonsiliasi Kas & Bank** (Kas & Bank → tombol Rekonsiliasi per rekening):
+  input saldo nyata, tampilkan saldo aplikasi vs nyata vs selisih, simpan
+  hasil + audit log. **TIDAK ada penyesuaian saldo diam-diam** — selisih
+  hanya dicatat; perbaikan saldo hanya lewat transaksi koreksi yang disetujui.
+- **Dashboard**: kartu "Piutang Rp X • Utang Rp Y" (total sisa) + badge
+  pengingat jatuh tempo ≤7 hari bila ada.
+- **Neraca** (Laporan → Laporan Lanjutan): Aset (Kas & Bank + sisa Piutang)
+  = Kewajiban (sisa Utang) + Aset Neto (dihitung). Semua dari DB.
+- **Buku Besar** (Laporan → Laporan Lanjutan): jurnal disetujui per akun
+  dengan saldo berjalan.
+- **Trial Balance** (Laporan → Laporan Lanjutan): debit/kredit per akun,
+  total debit = total kredit, peringatan bila tidak seimbang.
+- **Export PDF nyata** (paket `pdf` 3.11.1 — dipin eksak, karena 3.13.x
+  butuh Dart ≥3.12 dan tidak cocok dengan Flutter 3.35.7/Dart 3.9): kop
+  yayasan, periode, ringkasan, neraca, trial balance. **Export Excel nyata**
+  (paket `excel` 4.0.6): sheet Ringkasan, Neraca, Trial Balance, Transaksi.
+  Keduanya file nyata yang disimpan/dibagikan dari HP; CSV tetap ada.
+  **Belum terverifikasi live**: PDF/Excel baru diuji lewat build GitHub
+  Actions + uji HP user (seperti fitur-fitur sebelumnya).
+- **Database v1 → v2 (migrasi aman)**: tabel baru `receivables`,
+  `receivable_payments`, `payables`, `payable_payments`, `reconciliations`
+  dibuat dengan `CREATE TABLE IF NOT EXISTS` di `onUpgrade`; data lama
+  (transaksi, saldo) tidak disentuh. Seed: 3 piutang + 2 utang contoh
+  (konsisten, tidak mengubah total Dashboard — piutang/utang bukan kas).
+  Backup JSON naik ke formatVersion 2 (mencakup 5 tabel baru).
+- **Versi naik ke 1.0.3+4** — tampil di Drawer, Beranda, Login, Pengaturan.
+- **JUJUR: update v1.0.2 → v1.0.3 seharusnya menimpa tanpa uninstall**
+  karena kunci debug tetap sudah dipakai sejak v1.0.2 — tetapi ini
+  **belum terbukti** sampai user mencoba install v1.0.3 di atas v1.0.2
+  yang terpasang. Jangan klaim terbukti sebelum uji HP itu.
 
 ## ✅ BARU di v1.0.2+3 — satu tujuan: update bisa menimpa tanpa uninstall
 - **Kunci debug TETAP** — keystore debug standar Android (alias
