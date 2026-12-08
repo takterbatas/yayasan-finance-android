@@ -19,6 +19,16 @@ class PdfReportData {
   final List<({String account, int debit, int credit})> trialRows;
   final int totalDebit;
   final int totalCredit;
+  // Laporan Arus Kas formal (v1.0.6) — sudah dihitung dari DB oleh pemanggil.
+  final ({
+    int opening, int closing, int netChange, int check,
+    List<({String label, int amount})> operatingIn,
+    List<({String label, int amount})> operatingOut,
+    List<({String label, int amount})> investingIn,
+    List<({String label, int amount})> investingOut,
+    List<({String label, int amount})> financingIn,
+    List<({String label, int amount})> financingOut,
+  }) cashFlow;
   const PdfReportData({
     required this.orgName,
     required this.periodLabel,
@@ -34,6 +44,7 @@ class PdfReportData {
     required this.trialRows,
     required this.totalDebit,
     required this.totalCredit,
+    required this.cashFlow,
   });
 }
 
@@ -122,6 +133,36 @@ Future<Uint8List> buildReportPdf(PdfReportData d) async {
         pw.SizedBox(height: 8),
         pw.Text('Catatan: semua angka dihitung dari transaksi berstatus Disetujui di database lokal. Piutang/utang yang belum dibayar tidak dihitung sebagai kas.',
             style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+        pw.SizedBox(height: 16),
+        pw.Text('Laporan Arus Kas', style: sectionStyle),
+        pw.SizedBox(height: 6),
+        moneyTable([
+          ['Saldo Awal Kas & Bank', formatRp(d.cashFlow.opening)],
+          ['A. Arus Kas dari Aktivitas Operasi', ''],
+          ...d.cashFlow.operatingIn.map((r) => ['  Arus masuk — ${r.label}', formatRp(r.amount)]),
+          ['  Jumlah Arus Masuk Operasi', formatRp(d.cashFlow.operatingIn.fold<int>(0, (a, r) => a + r.amount))],
+          ...d.cashFlow.operatingOut.map((r) => ['  Arus keluar — ${r.label}', formatRp(r.amount)]),
+          ['  Jumlah Arus Keluar Operasi', formatRp(d.cashFlow.operatingOut.fold<int>(0, (a, r) => a + r.amount))],
+          ['  Arus Kas Bersih dari Operasi', formatRp(d.cashFlow.operatingIn.fold<int>(0, (a, r) => a + r.amount) - d.cashFlow.operatingOut.fold<int>(0, (a, r) => a + r.amount))],
+          ['B. Arus Kas dari Aktivitas Investasi', ''],
+          ...d.cashFlow.investingIn.map((r) => ['  ${r.label}', formatRp(r.amount)]),
+          ...d.cashFlow.investingOut.map((r) => ['  ${r.label}', formatRp(r.amount)]),
+          ['  Arus Kas Bersih dari Investasi', formatRp(d.cashFlow.investingIn.fold<int>(0, (a, r) => a + r.amount) - d.cashFlow.investingOut.fold<int>(0, (a, r) => a + r.amount))],
+          ['C. Arus Kas dari Aktivitas Pendanaan', ''],
+          ...d.cashFlow.financingIn.map((r) => ['  ${r.label}', formatRp(r.amount)]),
+          ...d.cashFlow.financingOut.map((r) => ['  ${r.label}', formatRp(r.amount)]),
+          ['  Arus Kas Bersih dari Pendanaan', formatRp(d.cashFlow.financingIn.fold<int>(0, (a, r) => a + r.amount) - d.cashFlow.financingOut.fold<int>(0, (a, r) => a + r.amount))],
+          ['Kenaikan (Penurunan) Kas Bersih', formatRp(d.cashFlow.netChange)],
+          ['Saldo Akhir Kas & Bank', formatRp(d.cashFlow.closing)],
+        ]),
+        pw.SizedBox(height: 8),
+        pw.Text(
+          d.cashFlow.check == 0
+              ? 'Saldo akhir cocok dengan total saldo rekening Kas & Bank (selisih Rp 0).'
+              : 'PERINGATAN: saldo akhir TIDAK cocok dengan rekening (selisih ${formatRp(d.cashFlow.check)}) — periksa transaksi/saldo.',
+          style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold,
+              color: d.cashFlow.check == 0 ? PdfColors.green800 : PdfColors.red800),
+        ),
       ],
     ),
   );
