@@ -20,17 +20,17 @@
 - [x] Lampiran bukti (pilih file lokal, lihat via open_filex)
 - [x] Approval workflow (draft → diajukan → disetujui/ditolak, reversal)
 
-## Phase 5 — MANAGEMENT (sebagian)
+## Phase 5 — MANAGEMENT (selesai)
 - [x] Anggaran tahunan + realisasi + peringatan 90%
 - [x] Rekonsiliasi sederhana (saldo berjalan per rekening)
-- [ ] Piutang & utang + pembayaran sebagian + aging — BELUM
-- [ ] Rekonsiliasi bank formal (cocokkan mutasi) — BELUM
+- [x] Piutang & utang + pembayaran sebagian + aging (v1.0.3)
+- [x] Rekonsiliasi bank formal — cocokkan saldo aplikasi vs nyata per rekening (v1.0.3)
 
-## Phase 6 — REPORTING (sebagian)
+## Phase 6 — REPORTING (selesai, offline)
 - [x] Laporan keuangan + grafik + donat realisasi anggaran
 - [x] Export CSV nyata (file tersimpan/dibagikan)
-- [ ] Export PDF/Excel — BELUM
-- [ ] Laporan lanjutan (arus kas formal, neraca, buku besar, trial balance) — BELUM
+- [x] Export PDF/Excel nyata (v1.0.3)
+- [x] Laporan lanjutan: neraca, buku besar, trial balance (v1.0.3); arus kas formal (v1.0.6)
 
 ## Phase 7 — SECURITY AND AUDIT (sebagian)
 - [x] Audit log append-only, pemisahan tugas, role di lapisan data
