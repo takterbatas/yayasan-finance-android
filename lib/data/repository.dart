@@ -49,6 +49,17 @@ abstract class FinanceRepository {
   Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines();
   Future<List<({String account, int debit, int credit})>> trialBalance();
   Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet();
+  // Phase 6 — Laporan Arus Kas formal (v1.0.6). Rentang [start, end),
+  // tanggal YYYY-MM-DD.
+  Future<({
+    int opening, int closing, int netChange, int check,
+    List<({String label, int amount})> operatingIn,
+    List<({String label, int amount})> operatingOut,
+    List<({String label, int amount})> investingIn,
+    List<({String label, int amount})> investingOut,
+    List<({String label, int amount})> financingIn,
+    List<({String label, int amount})> financingOut,
+  })> cashFlow(String start, String end);
 }
 
 class SqliteFinanceRepository implements FinanceRepository {
@@ -93,4 +104,13 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines() => _db.ledgerLines();
   @override Future<List<({String account, int debit, int credit})>> trialBalance() => _db.trialBalance();
   @override Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet() => _db.balanceSheet();
+  @override Future<({
+    int opening, int closing, int netChange, int check,
+    List<({String label, int amount})> operatingIn,
+    List<({String label, int amount})> operatingOut,
+    List<({String label, int amount})> investingIn,
+    List<({String label, int amount})> investingOut,
+    List<({String label, int amount})> financingIn,
+    List<({String label, int amount})> financingOut,
+  })> cashFlow(String start, String end) => _db.cashFlow(start, end);
 }
