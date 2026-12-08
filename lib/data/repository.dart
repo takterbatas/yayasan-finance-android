@@ -28,6 +28,8 @@ abstract class FinanceRepository {
   Future<List<String>> listUnits();
   Future<String> orgName();
   Future<int> clearSeedData(AppUser by);
+  Future<Map<String, Object?>> exportBackup();
+  Future<int> importBackup(Map<String, Object?> data, AppUser by);
   Future<void> loginAudit(AppUser u);
 }
 
@@ -54,6 +56,8 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<List<String>> listUnits() => _db.listUnits();
   @override Future<String> orgName() => _db.orgName();
   @override Future<int> clearSeedData(AppUser by) => _db.clearSeedData(by);
+  @override Future<Map<String, Object?>> exportBackup() => _db.exportBackup();
+  @override Future<int> importBackup(Map<String, Object?> data, AppUser by) => _db.importBackup(data, by);
   @override Future<void> loginAudit(AppUser u) =>
       _db.audit(u.id, u.name, 'Login berhasil', 'Autentikasi');
 }
