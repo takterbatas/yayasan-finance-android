@@ -15,6 +15,13 @@ jobs:
       # membuat debug.keystore baru di tiap runner dan tanda tangan berubah.
       # Gradle TIDAK diubah — signingConfig debug tetap seperti semula.
       - run: mkdir -p ~/.android && base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore && ls -l ~/.android/debug.keystore
+      # Buat android/key.properties supaya Gradle memakai kunci tetap secara
+      # EKSPLISIT. Terbukti di run #52: AGP mengabaikan ~/.android/debug.keystore
+      # dan membuat kunci debug baru sendiri (APK 60aaede2... ≠ kunci 42:D9...).
+      # key.properties dibuat di runner saja, tidak pernah di-commit.
+      - run: |
+          printf 'storeFile=%s/.android/debug.keystore\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' "$HOME" > android/key.properties
+          ls -l android/key.properties
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
