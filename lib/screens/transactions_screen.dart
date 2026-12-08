@@ -34,26 +34,31 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final body = Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(children: [
-          for (final f in [('semua', 'Semua'), ('pemasukan', 'Pemasukan'), ('pengeluaran', 'Pengeluaran')])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(f.$2),
-                selected: _filter == f.$1,
-                selectedColor: AppColors.primary,
-                labelStyle: TextStyle(color: _filter == f.$1 ? Colors.white : AppColors.ink),
-                onSelected: (_) => setState(() => _filter = f.$1),
+        // Baris filter bisa di-scroll horizontal: di layar sempit 3 chip +
+        // dropdown unit tidak lagi meluber / terpotong di tepi kanan.
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final f in [('semua', 'Semua'), ('pemasukan', 'Pemasukan'), ('pengeluaran', 'Pengeluaran')])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(f.$2),
+                  selected: _filter == f.$1,
+                  selectedColor: AppColors.primary,
+                  labelStyle: TextStyle(color: _filter == f.$1 ? Colors.white : AppColors.ink),
+                  onSelected: (_) => setState(() => _filter = f.$1),
+                ),
               ),
+            const SizedBox(width: 4),
+            DropdownButton<String>(
+              value: _unit,
+              underline: const SizedBox(),
+              items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontSize: 13)))).toList(),
+              onChanged: (v) => setState(() => _unit = v ?? 'Semua'),
             ),
-          const Spacer(),
-          DropdownButton<String>(
-            value: _unit,
-            underline: const SizedBox(),
-            items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontSize: 13)))).toList(),
-            onChanged: (v) => setState(() => _unit = v ?? 'Semua'),
-          ),
-        ]),
+          ]),
+        ),
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -76,7 +81,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             return RefreshIndicator(
               onRefresh: () async => setState(() {}),
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                // Padding bawah 96px: item terakhir bisa di-scroll penuh
+                // di atas FAB (+), tidak lagi tertutup tombol.
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
                 itemCount: list.length,
                 itemBuilder: (c, i) => TxTile(list[i]),
               ),
@@ -90,13 +97,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Transaksi')),
         body: body,
+        // Halaman Transaksi standalone (dibuka dari Dashboard "Lihat Semua"):
+        // FAB juga di tengah bawah, lingkaran navy — konsisten dengan nav utama.
         floatingActionButton: user.canInput
             ? FloatingActionButton(
                 onPressed: () => Navigator.pushNamed(context, '/transaction-form').then((_) => setState(() {})),
-                backgroundColor: AppColors.primary,
-                child: const Icon(Icons.add, color: Colors.white),
+                backgroundColor: AppColors.navy,
+                shape: const CircleBorder(),
+                child: const Icon(Icons.add, color: Colors.white, size: 30),
               )
             : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       );
     }
     return Scaffold(
