@@ -1,8 +1,8 @@
 import 'package:excel/excel.dart';
 
 /// Bangun file Excel (.xlsx) laporan keuangan: sheet Ringkasan, Neraca,
-/// Trial Balance, dan Transaksi. Mengembalikan byte .xlsx (atau null bila
-/// encode gagal) — pemanggil yang menyimpan/membagikannya.
+/// Trial Balance, Arus Kas, dan Transaksi. Mengembalikan byte .xlsx (atau null
+/// bila encode gagal) — pemanggil yang menyimpan/membagikannya.
 List<int>? buildReportExcel({
   required String orgName,
   required String periodLabel,
@@ -19,6 +19,15 @@ List<int>? buildReportExcel({
   required int totalDebit,
   required int totalCredit,
   required List<({String number, String date, String type, String category, String party, int amount})> txs,
+  required ({
+    int opening, int closing, int netChange, int check,
+    List<({String label, int amount})> operatingIn,
+    List<({String label, int amount})> operatingOut,
+    List<({String label, int amount})> investingIn,
+    List<({String label, int amount})> investingOut,
+    List<({String label, int amount})> financingIn,
+    List<({String label, int amount})> financingOut,
+  }) cashFlow,
 }) {
   final excel = Excel.createExcel();
 
@@ -76,6 +85,34 @@ List<int>? buildReportExcel({
   put(tb, 0, totalRow, 'TOTAL');
   put(tb, 1, totalRow, totalDebit);
   put(tb, 2, totalRow, totalCredit);
+
+  // --- Arus Kas (v1.0.6) ---
+  final cf = excel['Arus Kas'];
+  header(cf, ['Uraian', 'Jumlah (Rp)']);
+  final cfRows = <List<Object>>[
+    ['Saldo Awal Kas & Bank', cashFlow.opening],
+    ['A. Arus Kas dari Aktivitas Operasi', ''],
+    ...cashFlow.operatingIn.map((r) => [r.label, r.amount]),
+    ['Jumlah Arus Masuk Operasi', cashFlow.operatingIn.fold<int>(0, (a, r) => a + r.amount)],
+    ...cashFlow.operatingOut.map((r) => [r.label, r.amount]),
+    ['Jumlah Arus Keluar Operasi', cashFlow.operatingOut.fold<int>(0, (a, r) => a + r.amount)],
+    ['Arus Kas Bersih dari Operasi', cashFlow.operatingIn.fold<int>(0, (a, r) => a + r.amount) - cashFlow.operatingOut.fold<int>(0, (a, r) => a + r.amount)],
+    ['B. Arus Kas dari Aktivitas Investasi', ''],
+    ...cashFlow.investingIn.map((r) => [r.label, r.amount]),
+    ...cashFlow.investingOut.map((r) => [r.label, r.amount]),
+    ['Arus Kas Bersih dari Investasi', cashFlow.investingIn.fold<int>(0, (a, r) => a + r.amount) - cashFlow.investingOut.fold<int>(0, (a, r) => a + r.amount)],
+    ['C. Arus Kas dari Aktivitas Pendanaan', ''],
+    ...cashFlow.financingIn.map((r) => [r.label, r.amount]),
+    ...cashFlow.financingOut.map((r) => [r.label, r.amount]),
+    ['Arus Kas Bersih dari Pendanaan', cashFlow.financingIn.fold<int>(0, (a, r) => a + r.amount) - cashFlow.financingOut.fold<int>(0, (a, r) => a + r.amount)],
+    ['Kenaikan (Penurunan) Kas Bersih', cashFlow.netChange],
+    ['Saldo Akhir Kas & Bank', cashFlow.closing],
+    ['Selisih Rekonsiliasi (harus 0)', cashFlow.check],
+  ];
+  for (var i = 0; i < cfRows.length; i++) {
+    put(cf, 0, 1 + i, cfRows[i][0]);
+    if (cfRows[i][1] is int) put(cf, 1, 1 + i, cfRows[i][1] as int);
+  }
 
   // --- Transaksi (periode yang dipilih, hanya yang Disetujui) ---
   final trx = excel['Transaksi'];
