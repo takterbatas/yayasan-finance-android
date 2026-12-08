@@ -59,6 +59,58 @@ class _CashBankScreenState extends State<CashBankScreen> {
     }
   }
 
+  Future<void> _reconcile(CashBankAccount a) async {
+    final user = context.read<AppState>().user!;
+    final actualC = TextEditingController(text: a.currentBalance.toString());
+    final noteC = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Rekonsiliasi — ${a.name}'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _recRow('Saldo aplikasi', formatRp(a.currentBalance)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: actualC,
+                keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
+                decoration: const InputDecoration(labelText: 'Saldo Nyata (Rp) *', prefixText: 'Rp ', helperText: 'Dari buku bank / hitung kas fisik'),
+                onChanged: (_) => setD(() {}),
+              ),
+              const SizedBox(height: 8),
+              _recRow('Selisih (nyata − aplikasi)', formatRp(parseRupiah(actualC.text) - a.currentBalance)),
+              const SizedBox(height: 8),
+              TextField(controller: noteC, decoration: const InputDecoration(labelText: 'Catatan (Opsional)')),
+              const SizedBox(height: 8),
+              const Text('Rekonsiliasi HANYA mencatat selisih — saldo aplikasi TIDAK diubah. Perbaikan saldo hanya lewat transaksi koreksi yang disetujui.',
+                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan Rekonsiliasi')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await context.read<AppState>().repo.recordReconciliation(
+          a.id, parseRupiah(actualC.text), DateTime.now().toIso8601String().substring(0, 10),
+          noteC.text.trim().isEmpty ? null : noteC.text.trim(), user);
+      if (mounted) { showSnack(context, 'Rekonsiliasi tersimpan (selisih dicatat, saldo tidak diubah).'); setState(() {}); }
+    } catch (e) {
+      if (mounted) showSnack(context, 'Gagal menyimpan: $e', error: true);
+    }
+  }
+
+  Widget _recRow(String k, String v) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [Text(k), Text(v, style: const TextStyle(fontWeight: FontWeight.w700))],
+      );
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user!;
@@ -82,12 +134,39 @@ class _CashBankScreenState extends State<CashBankScreen> {
             ),
             const SizedBox(height: 12),
             ...accounts.map((a) => Card(
-                  child: ListTile(
-                    leading: CircleAvatar(backgroundColor: AppColors.primary.withOpacity(.1), child: Icon(a.type == 'kas' ? Icons.money_outlined : Icons.account_balance_outlined, color: AppColors.primary)),
-                    title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${a.type == 'kas' ? 'Kas Tunai' : 'Bank'}${a.accountNumber != null ? ' • ${a.accountNumber}' : ''}\nSaldo awal: ${formatRp(a.openingBalance)}'),
-                    isThreeLine: true,
-                    trailing: Text(formatRp(a.currentBalance), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(backgroundColor: AppColors.primary.withOpacity(.1), child: Icon(a.type == 'kas' ? Icons.money_outlined : Icons.account_balance_outlined, color: AppColors.primary)),
+                        title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text('${a.type == 'kas' ? 'Kas Tunai' : 'Bank'}${a.accountNumber != null ? ' • ${a.accountNumber}' : ''}\nSaldo awal: ${formatRp(a.openingBalance)}'),
+                        isThreeLine: true,
+                        trailing: Text(formatRp(a.currentBalance), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                      ),
+                      FutureBuilder<Reconciliation?>(
+                        future: context.read<AppState>().repo.latestReconciliation(a.id),
+                        builder: (c, rsnap) {
+                          final r = rsnap.data;
+                          if (r == null) return const Text('Belum pernah direkonsiliasi.', style: TextStyle(fontSize: 12, color: AppColors.muted));
+                          final diffColor = r.difference == 0 ? AppColors.success : AppColors.error;
+                          return Text(
+                            'Rekonsiliasi terakhir ${formatTanggal(DateTime.parse(r.date))}: nyata ${formatRp(r.actualBalance)} • selisih ${formatRp(r.difference)}',
+                            style: TextStyle(fontSize: 12, color: diffColor, fontWeight: FontWeight.w700),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton.icon(
+                          onPressed: user.canInput ? () => _reconcile(a) : null,
+                          icon: const Icon(Icons.fact_check_outlined, size: 18),
+                          label: const Text('Rekonsiliasi'),
+                        ),
+                      ),
+                    ]),
                   ),
                 )),
             const SizedBox(height: 12),
