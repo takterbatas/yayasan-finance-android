@@ -1,7 +1,62 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.1+13 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.2+14 (dulu: Yayasan Finance)
 
 Status per 2026-12-10. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.2.2+14 — Perbaikan PIN 5/6 digit, layar kunci besar, sidik jari
+
+- **BUG PIN 5/6 DIGIT DIPERBAIKI (laporan user 2026-12-10).** Layar kunci
+  v1.2.1 memverifikasi PIN begitu 4 digit diketik, padahal setup mengizinkan
+  4–6 digit — PIN 5/6 digit selalu "PIN salah" di digit ke-4. Kini:
+  `PinStore.setPin` menyimpan panjang PIN (`yafi_pin_len_<userId>`,
+  `pinLength()`); layar kunci membaca panjang tersimpan, menampilkan titik
+  sejumlah itu, dan verifikasi otomatis HANYA saat digit == panjang
+  tersimpan. PIN lama tanpa panjang tersimpan: 6 titik + tombol centang "✓"
+  kirim manual (aktif bila 4–6 digit diketik); bila berhasil, panjangnya
+  disimpan untuk buka berikutnya. Setup/ubah PIN tetap 4–6 digit; semua teks
+  konsisten "PIN 4–6 digit". Kunci 5 menit setelah 5x salah + fallback kata
+  sandi TIDAK diubah.
+- **LAYAR KUNCI DIPERBESAR (permintaan user).** Avatar radius 36→48, inisial
+  26→32sp, nama 18→22sp, titik PIN 16→20px (jarak lebih lebar), tombol
+  keypad 76×64→88×76, angka keypad 26→32sp, teks error 14→16sp, judul YaFi
+  24→28sp. Tetap muat di layar kecil (SingleChildScrollView) dan target
+  sentuh ≥48dp.
+- **SIDIK JARI — PERBAIKAN AKAR (prioritas tertinggi).** Fakta: sidik jari
+  user TERDAFTAR dan berfungsi di aplikasi lain, tapi toggle YaFi di v1.2.1
+  gagal dengan snackbar GENERIK "Sidik jari tidak berhasil diverifikasi"
+  padahal izin USE_BIOMETRIC sudah ada di manifest v1.2.1. Analisis kode
+  `local_auth` 2.3.0 / `local_auth_android` 1.0.56: (1) `authenticate()` dengan
+  `biometricOnly: true` memakai BIOMETRIC_STRONG saja — sensor sidik jari
+  kelas lemah (Class 2, umum di HP vendor) ditolak, sementara aplikasi lain
+  memakai mode longgar; (2) `getAvailableBiometrics()` yang kosong dijadikan
+  vonis "belum terdaftar" — padahal daftar itu kosong di sebagian perangkat
+  vendor walaupun sidik jari terdaftar; (3) `useErrorDialogs: true` (default)
+  menampilkan dialog sistem "ke Pengaturan" yang bila dibatalkan user
+  menghasilkan FAILURE generik. Perbaikan v1.2.2: `BiometricAuth` ditulis
+  ulang — `isAvailable` hanya `isDeviceSupported + canCheckBiometrics`
+  (TANPA gerbang daftar biometrik); `authenticateDetailed()` mengembalikan
+  `BioAuthOutcome` (hasil + kode error mentah); percobaan 1 ketat
+  (`biometricOnly: true`, `useErrorDialogs: false`), bila gagal/`notEnrolled`
+  → percobaan 2 longgar (`biometricOnly: false`: biometrik lemah + kredensial
+  perangkat — cara aplikasi lain); SEMUA kode PlatformException dipetakan
+  (`NotEnrolled`, `NotAvailable`, `LockedOut`, `PermanentlyLockedOut`,
+  `UserCanceled`, `auth_in_progress` → busy, `no_activity` /
+  `no_fragment_activity` → unavailable, sisanya failed dengan kode mentah
+  dibawa); toggle TIDAK dibatalkan/dimatikan oleh hasil deteksi — percobaan
+  yang memutuskan. Layar Keamanan menampilkan **kartu diagnostik**
+  (Perangkat mendukung / Bisa cek biometrik / Biometrik terdeteksi /
+  Pemeriksaan terakhir + kode) supaya user bisa melaporkan apa yang tertulis
+  bila toggle tetap gagal. **Izin di APK terverifikasi:** `flutter create
+  --platforms=android .` (langkah yang sama dengan workflow) TIDAK mengubah
+  `AndroidManifest.xml` sama sekali (SHA256 identik sebelum/sesudah) — izin
+  `USE_BIOMETRIC` + `USE_FINGERPRINT` di manifest repo masuk ke APK.
+  Pengujian di perangkat nyata TETAP menunggu user.
+- **TEST.** 19 test baru v1.2.2 (PIN 4/5/6 digit buka kunci, PIN salah +
+  sisa percobaan, PIN lama kirim manual + panjang tersimpan, biometrik:
+  ketat gagal → longgar berhasil, notEnrolled ketat dicoba ulang longgar,
+  LockedOut tidak dicoba ulang, kode mentah dibawa, daftar kosong bukan
+  vonis). Mock channel `local_auth` ditambahkan — tanpanya `_init` layar
+  kunci menggantung di lingkungan test. Total suite: 97/97 hijau.
 
 ## ✅ BARU di v1.2.1+13 — Perbaikan layar kunci, visual, halaman & blank
 - **BUG LAYAR KUNCI DIPERBAIKI.** v1.2.0: user sudah mengatur PIN tapi buka

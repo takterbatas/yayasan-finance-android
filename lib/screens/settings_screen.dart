@@ -400,6 +400,10 @@ class _SecurityScreenState extends State<SecurityScreen> {
   bool _bioEnabled = false;
   bool _bioAvailable = false;
   bool _checkingBio = false;
+  /// Status diagnostik perangkat (v1.2.2) + hasil pemeriksaan terakhir,
+  /// supaya penyebab gagal bisa dilaporkan user apa adanya.
+  BioDeviceStatus? _bioStatus;
+  String? _lastBioCheck;
 
   @override
   void initState() {
@@ -412,7 +416,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final hasPin = await PinStore().hasPin(user.id);
     final bioEnabled = await PinStore().biometricEnabled(user.id);
     final bioAvailable = await BiometricAuth().isAvailable;
-    if (mounted) setState(() { _hasPin = hasPin; _bioEnabled = bioEnabled; _bioAvailable = bioAvailable; _loading = false; });
+    final bioStatus = await BiometricAuth().deviceStatus();
+    if (mounted) setState(() { _hasPin = hasPin; _bioEnabled = bioEnabled; _bioAvailable = bioAvailable; _bioStatus = bioStatus; _loading = false; });
   }
 
   // v1.2.1: atur PIN adalah HALAMAN (PinSetupPage), bukan dialog.
@@ -450,39 +455,78 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final user = context.read<AppState>().user!;
     if (value) {
       setState(() => _checkingBio = true);
-      final result = await BiometricAuth().authenticateDetailed(reason: 'Aktifkan sidik jari untuk YaFi');
+      final outcome = await BiometricAuth().authenticateDetailed(reason: 'Aktifkan sidik jari untuk YaFi');
       setState(() => _checkingBio = false);
       if (!mounted) return;
-      switch (result) {
+      // Simpan hasil pemeriksaan terakhir untuk diagnostik (v1.2.2).
+      setState(() => _lastBioCheck = _describeOutcome(outcome));
+      switch (outcome.result) {
         case BioAuthResult.success:
           await PinStore().setBiometricEnabled(user.id, true);
-          showSnack(context, 'Sidik jari diaktifkan. Pastikan PIN juga aktif.');
+          showSnack(
+            context,
+            outcome.usedDeviceCredentialFallback
+                ? 'Sidik jari diaktifkan. Catatan: HP ini memakai mode kompatibilitas (sidik jari / kunci perangkat).'
+                : 'Sidik jari diaktifkan. Pastikan PIN juga aktif.',
+          );
         case BioAuthResult.notEnrolled:
-          // Perangkat mendukung tapi belum ada sidik jari terdaftar —
-          // bedakan dari "verifikasi gagal" (v1.2.1). Nonaktifkan opsi
-          // agar toggle tidak tampak bisa dipakai.
-          setState(() => _bioAvailable = false);
           showSnack(
             context,
             'Belum ada sidik jari terdaftar di Pengaturan Android HP ini. Daftarkan sidik jari dulu di Pengaturan → Keamanan, lalu aktifkan di sini.',
             error: true,
           );
         case BioAuthResult.notAvailable:
-          setState(() => _bioAvailable = false);
           showSnack(context, 'Perangkat ini tidak mendukung sidik jari.', error: true);
         case BioAuthResult.lockedOut:
           showSnack(context, 'Sidik jari terkunci sementara karena terlalu banyak percobaan gagal. Coba lagi nanti atau pakai PIN.', error: true);
         case BioAuthResult.canceled:
           showSnack(context, 'Verifikasi sidik jari dibatalkan.');
+        case BioAuthResult.busy:
+          showSnack(context, 'Autentikasi lain sedang berjalan. Tunggu sebentar lalu coba lagi.', error: true);
+        case BioAuthResult.unavailable:
+          showSnack(context, 'Aplikasi sedang tidak aktif saat verifikasi. Buka kembali aplikasi lalu coba lagi.', error: true);
         case BioAuthResult.failed:
-          showSnack(context, 'Sidik jari tidak berhasil diverifikasi.', error: true);
+          // v1.2.2: tampilkan kode error mentah — JANGAN sembunyikan di
+          // balik pesan generik; kode itu yang dibutuhkan untuk diagnosis.
+          showSnack(
+            context,
+            'Sidik jari tidak berhasil diverifikasi.${outcome.code != null ? ' (Kode: ${outcome.code})' : ''} Coba lagi — pastikan jari bersih dan tempelkan dengan benar.',
+            error: true,
+          );
       }
+      _load();
       return;
     }
     await PinStore().setBiometricEnabled(user.id, false);
     if (mounted) showSnack(context, 'Sidik jari dinonaktifkan.');
     _load();
   }
+
+  /// Ringkasan hasil pemeriksaan biometrik terakhir untuk diagnostik.
+  String _describeOutcome(BioAuthOutcome o) {
+    final base = switch (o.result) {
+      BioAuthResult.success => 'berhasil',
+      BioAuthResult.notEnrolled => 'belum terdaftar',
+      BioAuthResult.notAvailable => 'tidak didukung',
+      BioAuthResult.lockedOut => 'terkunci sementara',
+      BioAuthResult.canceled => 'dibatalkan pengguna',
+      BioAuthResult.failed => 'gagal',
+      BioAuthResult.busy => 'sibuk (autentikasi lain berjalan)',
+      BioAuthResult.unavailable => 'aplikasi tidak aktif',
+    };
+    final code = o.code != null ? ' (kode: ${o.code})' : '';
+    final fallback = o.usedDeviceCredentialFallback ? ' • mode kompatibilitas' : '';
+    return '$base$code$fallback';
+  }
+
+  /// Satu baris status di kartu diagnostik.
+  Widget _diagRow(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 150, child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.muted))),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -529,20 +573,48 @@ class _SecurityScreenState extends State<SecurityScreen> {
               const Text('Sidik Jari', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
-                !_bioAvailable
-                    ? 'Perangkat ini tidak mendukung sidik jari (tidak ada sensor atau belum ada sidik jari terdaftar). Opsi ini disembunyikan.'
-                    : _hasPin
-                        ? 'Buka kunci dengan sidik jari perangkat. Hanya lapisan tambahan — sesi dan otorisasi tetap dikelola aplikasi.'
-                        : 'Aktifkan PIN dulu — sidik jari hanya membuka kunci bila PIN sudah aktif.',
+                !_hasPin
+                    ? 'Aktifkan PIN dulu — sidik jari hanya membuka kunci bila PIN sudah aktif.'
+                    : 'Buka kunci dengan sidik jari perangkat. Hanya lapisan tambahan — sesi dan otorisasi tetap dikelola aplikasi.',
                 style: const TextStyle(fontSize: 14, color: AppColors.muted),
               ),
               const SizedBox(height: 8),
+              // v1.2.2: toggle TIDAK lagi dimatikan oleh hasil deteksi
+              // (_bioAvailable) — deteksi bisa salah di perangkat vendor;
+              // biarkan percobaan authenticate yang memutuskan, dan
+              // hasilnya dijelaskan lewat pesan + kartu diagnostik.
               SwitchListTile(
-                value: _bioEnabled && _bioAvailable,
-                onChanged: (!_bioAvailable || !_hasPin || _checkingBio) ? null : _toggleBio,
+                value: _bioEnabled,
+                onChanged: (!_hasPin || _checkingBio) ? null : _toggleBio,
                 title: const Text('Masuk dengan sidik jari'),
                 contentPadding: EdgeInsets.zero,
               ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Kartu diagnostik (v1.2.2): status perangkat apa adanya supaya
+        // penyebab gagal bisa dilaporkan user tanpa menebak.
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Diagnostik perangkat', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              _diagRow('Perangkat mendukung', _bioStatus == null ? '…' : (_bioStatus!.supported ? 'Ya' : 'Tidak')),
+              _diagRow('Bisa cek biometrik', _bioStatus == null ? '…' : (_bioStatus!.canCheck ? 'Ya' : 'Tidak')),
+              _diagRow(
+                'Biometrik terdeteksi',
+                _bioStatus == null
+                    ? '…'
+                    : (_bioStatus!.enrolled.isEmpty
+                        ? 'tidak terdeteksi (bukan berarti belum terdaftar)'
+                        : _bioStatus!.enrolled.join(', ')),
+              ),
+              if (_bioStatus?.errorCode != null)
+                _diagRow('Kode error cek', _bioStatus!.errorCode!),
+              if (_lastBioCheck != null)
+                _diagRow('Pemeriksaan terakhir', _lastBioCheck!),
             ]),
           ),
         ),
