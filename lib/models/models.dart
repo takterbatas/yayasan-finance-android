@@ -7,9 +7,13 @@ class AppUser {
   final String id;
   final String name;
   final String email;
+  /// Username untuk login (v1.2.0): login memakai username, BUKAN email.
+  /// Username dibuat/diatur admin; email tetap disimpan sebagai kontak.
+  final String username;
   final String role; // bendahara | ketua | auditor | unit_admin | super_admin
   final String? unit;
-  const AppUser({required this.id, required this.name, required this.email, required this.role, this.unit});
+  final bool active;
+  const AppUser({required this.id, required this.name, required this.email, this.username = '', required this.role, this.unit, this.active = true});
 
   bool get isAuditor => role == 'auditor';
   bool get canInput => role == 'bendahara' || role == 'unit_admin' || role == 'super_admin';
@@ -17,6 +21,9 @@ class AppUser {
   /// Kelola Master Data (kategori, unit, rekening):
   /// Super Admin dan Ketua. Bendahara/Auditor hanya lihat.
   bool get canManageMaster => role == 'super_admin' || role == 'ketua';
+  /// Admin (Super Admin) — satu-satunya yang menyetujui/menolak permintaan
+  /// perubahan transaksi dan melakukan reversal koreksi (v1.2.0).
+  bool get isAdmin => role == 'super_admin';
   String get roleLabel => switch (role) {
         'bendahara' => 'Bendahara',
         'ketua' => 'Ketua Yayasan',
@@ -327,3 +334,202 @@ List<({String account, int debit, int credit})> journalFor(Tx tx) {
   }
   return [(account: 'Beban: ${tx.category}', debit: tx.amount, credit: 0), (account: 'Kas/Bank: ${tx.accountName}', debit: 0, credit: tx.amount)];
 }
+
+/// ============ v1.2.0 — Filter transaksi terpusat ============
+/// Satu parameter filter dipakai di Transaksi, Grafik, Analisis Kategori,
+/// dan Laporan — supaya hasil perhitungan tidak berbeda antar layar
+/// (REQUIREMENTS_SPEC.md § Catatan pengembangan).
+/// Tanggal disimpan sebagai 'yyyy-MM-dd' (sama seperti kolom `date` di DB),
+/// jadi perbandingan string sudah benar secara kronologis.
+class TxFilter {
+  /// Mode tanggal: 'semua' | 'tanggal' | 'rentang' | 'bulan' | 'rentang-bulan' | 'tahun'
+  final String dateMode;
+  final String? date; // satu tanggal 'yyyy-MM-dd'
+  final String? start; // rentang mulai 'yyyy-MM-dd'
+  final String? end; // rentang akhir 'yyyy-MM-dd' (inklusif)
+  final int? year;
+  final int? month; // 1..12 (mode 'bulan')
+  final int? startMonth; // 1..12 (mode 'rentang-bulan')
+  final int? endMonth; // 1..12 (mode 'rentang-bulan')
+  /// Jenis: 'semua' | 'pemasukan' | 'pengeluaran'
+  final String type;
+  /// 'Semua' = semua unit; selain itu nama unit persis.
+  final String unit;
+  /// 'Semua' = semua kategori; selain itu nama kategori persis.
+  final String category;
+  final String query;
+  const TxFilter({
+    this.dateMode = 'semua',
+    this.date,
+    this.start,
+    this.end,
+    this.year,
+    this.month,
+    this.startMonth,
+    this.endMonth,
+    this.type = 'semua',
+    this.unit = 'Semua',
+    this.category = 'Semua',
+    this.query = '',
+  });
+
+  bool get hasDate => dateMode != 'semua';
+  bool get hasFilter =>
+      hasDate || type != 'semua' || unit != 'Semua' || category != 'Semua' || query.trim().isNotEmpty;
+
+  TxFilter copyWith({
+    String? dateMode, String? date, String? start, String? end,
+    int? year, int? month, int? startMonth, int? endMonth,
+    String? type, String? unit, String? category, String? query,
+  }) => TxFilter(
+        dateMode: dateMode ?? this.dateMode,
+        date: date ?? this.date,
+        start: start ?? this.start,
+        end: end ?? this.end,
+        year: year ?? this.year,
+        month: month ?? this.month,
+        startMonth: startMonth ?? this.startMonth,
+        endMonth: endMonth ?? this.endMonth,
+        type: type ?? this.type,
+        unit: unit ?? this.unit,
+        category: category ?? this.category,
+        query: query ?? this.query,
+      );
+
+  /// Rentang tanggal efektif (inklusif) untuk mode tanggal yang aktif.
+  /// Null bila mode 'semua'. Dipakai query SQL & perhitungan saldo awal.
+  ({String start, String end})? get dateRange {
+    switch (dateMode) {
+      case 'tanggal':
+        if (date == null) return null;
+        return (start: date!, end: date!);
+      case 'rentang':
+        if (start == null || end == null) return null;
+        return (start: start!, end: end!);
+      case 'bulan':
+        if (year == null || month == null) return null;
+        final s = '${year!}-${month!.toString().padLeft(2, '0')}-01';
+        final e = month == 12
+            ? '${year! + 1}-01-01'
+            : '${year!}-${(month! + 1).toString().padLeft(2, '0')}-01';
+        return (start: s, end: _dayBefore(e));
+      case 'rentang-bulan':
+        if (year == null || startMonth == null || endMonth == null) return null;
+        final s = '${year!}-${startMonth!.toString().padLeft(2, '0')}-01';
+        final e = endMonth == 12
+            ? '${year! + 1}-01-01'
+            : '${year!}-${(endMonth! + 1).toString().padLeft(2, '0')}-01';
+        return (start: s, end: _dayBefore(e));
+      case 'tahun':
+        if (year == null) return null;
+        return (start: '${year!}-01-01', end: '${year!}-12-31');
+      default:
+        return null;
+    }
+  }
+
+  static String _dayBefore(String ymd) {
+    final d = DateTime.parse(ymd).subtract(const Duration(days: 1));
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  /// Uji satu transaksi terhadap filter ini (murni - bisa diuji).
+  /// Dipakai test & penyaringan di memori; query SQL di database.dart
+  /// memakai aturan yang sama.
+  bool matches(Tx t) {
+    if (type != 'semua' && t.type != type) return false;
+    if (unit != 'Semua' && t.unit != unit) return false;
+    if (category != 'Semua' && t.category != category) return false;
+    final r = dateRange;
+    if (r != null && (t.date.compareTo(r.start) < 0 || t.date.compareTo(r.end) > 0)) return false;
+    final q = query.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      final hay = '${t.number} ${t.category} ${t.party ?? ''} ${t.description ?? ''}'.toLowerCase();
+      if (!hay.contains(q)) return false;
+    }
+    return true;
+  }
+
+  /// Label filter untuk judul file & isi laporan (spec: export harus
+  /// mencantumkan filter yang dipakai).
+  String label() {
+    const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    final parts = <String>[];
+    final r = dateRange;
+    if (r != null) {
+      if (dateMode == 'tanggal') {
+        parts.add('Tanggal ${r.start}');
+      } else if (dateMode == 'bulan' && year != null && month != null) {
+        parts.add('${bulan[month! - 1]} $year');
+      } else if (dateMode == 'rentang-bulan' && year != null && startMonth != null && endMonth != null) {
+        parts.add('${bulan[startMonth! - 1]}–${bulan[endMonth! - 1]} $year');
+      } else if (dateMode == 'tahun' && year != null) {
+        parts.add('Tahun $year');
+      } else {
+        parts.add('${r.start} s.d. ${r.end}');
+      }
+    }
+    if (type != 'semua') parts.add(type == 'pemasukan' ? 'Pemasukan' : 'Pengeluaran');
+    if (unit != 'Semua') parts.add('Unit: $unit');
+    if (category != 'Semua') parts.add('Kategori: $category');
+    if (query.trim().isNotEmpty) parts.add('Cari: "${query.trim()}"');
+    return parts.isEmpty ? 'Semua transaksi' : parts.join(' • ');
+  }
+}
+
+/// ============ v1.2.0 — Permintaan perubahan transaksi ============
+/// Bendahara TIDAK bisa langsung edit/hapus transaksi tercatat.
+/// Ia mengajukan permintaan (dengan alasan); Admin/Super Admin menyetujui
+/// atau menolak. Pencatatan BARU tetap langsung Tercatat tanpa persetujuan
+/// (keputusan user 2026-12-09) — yang butuh persetujuan admin hanyalah
+/// PERUBAHAN/PENGHAPUSAN transaksi yang sudah tercatat.
+/// Audit trail: siapa mengajukan, siapa menyetujui/menolak, kapan.
+class ChangeRequest {
+  final String id;
+  final String txId;
+  final String txNumber;
+  /// 'edit' | 'hapus'
+  final String action;
+  final String requestedBy;
+  final String requestedByName;
+  final String reason;
+  /// 'menunggu' | 'disetujui' | 'ditolak'
+  final String status;
+  final String? decidedBy;
+  final String? decidedByName;
+  final String? decidedAt;
+  /// Edit: JSON nilai baru {type, category, unit, date, description, amount, party}.
+  final String? newValuesJson;
+  final String createdAt;
+  const ChangeRequest({
+    required this.id,
+    required this.txId,
+    required this.txNumber,
+    required this.action,
+    required this.requestedBy,
+    required this.requestedByName,
+    required this.reason,
+    required this.status,
+    this.decidedBy,
+    this.decidedByName,
+    this.decidedAt,
+    this.newValuesJson,
+    required this.createdAt,
+  });
+  bool get isPending => status == 'menunggu';
+  String get actionLabel => action == 'edit' ? 'Ubah Transaksi' : 'Hapus Transaksi';
+}
+
+/// ============ v1.2.0 — Keamanan password ============
+/// Standar minimum password (login username + ubah password + reset admin):
+/// minimal 8 karakter, mengandung huruf dan angka.
+bool isStrongPassword(String password) {
+  if (password.length < 8) return false;
+  final hasLetter = RegExp(r'[A-Za-z]').hasMatch(password);
+  final hasDigit = RegExp(r'[0-9]').hasMatch(password);
+  return hasLetter && hasDigit;
+}
+
+/// Username: 3–30 karakter, huruf kecil/angka/titik/underscore/dash.
+bool isValidUsername(String username) =>
+    RegExp(r'^[a-z0-9._-]{3,30}$').hasMatch(username);

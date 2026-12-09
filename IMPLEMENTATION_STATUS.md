@@ -1,9 +1,136 @@
-# IMPLEMENTATION_STATUS — YaFi v1.1.0+11 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.0+12 (dulu: Yayasan Finance)
 
 Status per 2026-12-09. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
 
+## ✅ BARU di v1.2.0+12 — Spesifikasi Kebutuhan (REQUIREMENTS_SPEC.md)
+Seluruh Spesifikasi Kebutuhan (ditranskrip dari 3 foto catatan user,
+`REQUIREMENTS_SPEC.md`) + `DESIGN_STANDARDS.md` (Material Design 3).
+- **LOGIN USERNAME (bukan email).** Migrasi DB v4 → v5 (`_migrateToV5`):
+  kolom `username` di tabel users; akun demo diberi username `admin`,
+  `bendahara`, `ketua`, `auditor` (password tetap sama); pengguna lain
+  diturunkan dari bagian depan email (didenda-duplikasi). Login mencari
+  user berdasarkan username (`LOWER(username)`, hanya `active = 1`).
+  Email lama tetap disimpan sebagai data kontak. Username diatur admin
+  di Kelola Pengguna (validasi 3–30 karakter huruf kecil/angka/titik/
+  underscore/dash); password kuat min 8 karakter huruf + angka.
+- **LAYAR KUNCI (koreksi user 2026-12-09, konsep layar 1).** Bila PIN/
+  biometrik sudah diatur, setiap buka aplikasi HANYA tampil layar kunci:
+  avatar inisial + nama + peran, titik-titik PIN, keypad angka, tombol
+  sidik jari di sel kiri bawah keypad. TIDAK ada form username/password
+  di layar ini. Login username + kata sandi hanya saat login pertama
+  kali (belum ada sesi/PIN) atau lewat tautan kecil "Masuk dengan kata
+  sandi" dari layar kunci. Splash mengarahkan: sesi ada + PIN aktif →
+  layar kunci; sesi ada tanpa PIN → Dashboard; tanpa sesi → Login.
+  PIN benar / sidik jari cocok → langsung Dashboard. PIN salah 5x →
+  kunci sementara 5 menit (keypad nonaktif + hitung mundur) + wajib
+  kata sandi; login kata sandi berhasil menghapus kunci. PIN disimpan
+  ter-hash di secure storage (`flutter_secure_storage`); sidik jari via
+  `local_auth` (biometricOnly) — bila perangkat tidak mendukung, opsi
+  disembunyikan dengan penjelasan. PIN/biometrik HANYA lapisan tambahan,
+  bukan pengganti sesi/otorisasi.
+- **PROFIL & UBAH PASSWORD.** Pengaturan → Profil (ubah nama sendiri;
+  username/email read-only), Ubah Password (lama + baru + konfirmasi,
+  validasi kekuatan), Keamanan (atur/ubah/nonaktifkan PIN, toggle sidik
+  jari). Admin (Super Admin) di Kelola Pengguna: tambah/edit/nonaktifkan
+  pengguna, reset password pengguna.
+- **FILTER LENGKAP (TxFilter, murni & teruji).** Satu tanggal, rentang
+  tanggal, bulan, rentang bulan, tahun, unit, kategori, jenis, pencarian
+  teks — semua bisa dikombinasikan (SQL + `matches()` yang sama).
+  Total nominal hasil filter tampil di atas daftar. Kartu Pemasukan/
+  Pengeluaran di Dashboard bisa diketuk → Rincian dengan filter jenis +
+  bulan berjalan. Saldo = saldo awal + pemasukan − pengeluaran (bukan
+  hanya jumlah periode tampil) — dihitung lewat `cashFlow` (saldo awal)
+  + transaksi periode; tidak berubah di v1.2.0, sudah benar.
+- **EXPORT MENGIKUTI FILTER.** Export PDF/Excel/CSV dari Rincian dan
+  Laporan memakai filter aktif (bukan seluruh data); judul file & isi
+  laporan mencantumkan filter yang dipakai (`TxFilter.label()`).
+- **GRAFIK.** Halaman Grafik tersendiri: toggle Batang/Garis (tetap
+  terlihat), filter Harian/Mingguan/Bulanan/Tahunan/Rentang di panel
+  Filter, donat per kategori, tombol "Lihat Analisis Kategori".
+  `aggregateSeries` murni: rentang pendek (≤31 hari) → bucket harian,
+  ≤370 hari → bulanan, selebihnya tahunan (sebelumnya rentang jatuh ke
+  bucket tahunan — menyesatkan). Pindah Saldo & non-tercatat dikecualikan.
+- **ANALISIS KATEGORI (baru).** Daftar kategori pemasukan/pengeluaran:
+  nama, total nominal, % terhadap total jenisnya, jumlah transaksi,
+  progress bar. Urutkan lewat menu dropdown (lihat "Desain Urutkan").
+  Ketuk kategori → Rincian dengan filter kategori itu; ketuk transaksi
+  → detail. Export PDF kategori (A4, kop, TTD).
+- **PERMINTAAN EDIT/HAPUS KE ADMIN (baru).** BUKAN kembalinya alur
+  persetujuan pencatatan: pencatatan baru TETAP langsung Tercatat tanpa
+  persetujuan. Bendahara TIDAK bisa langsung edit/hapus transaksi
+  tercatat — ia mengajukan PERMINTAAN (alasan wajib; edit: nilai baru
+  prefilled) ke Admin. Super Admin menyetujui/menolak di layar
+  Permintaan Perubahan (badge jumlah menunggu di drawer). Setujui edit →
+  jurnal lama dibalik + transaksi diperbarui di tempat (id/nomor sama,
+  validasi saldo unit tanpa transaksi lama); setujui hapus → reversal.
+  Semua tercatat di audit log (pengaju, penyetuju/penolak, waktu) +
+  notifikasi ke pemohon. Reversal koreksi langsung HANYA Super Admin.
+  DB v5: tabel baru `change_requests`; backup formatVersion 4.
+- **LOADING & FEEDBACK.** Skeleton saat memuat (Dashboard, Transaksi,
+  Laporan, Grafik, Analisis Kategori, Cetak, Permintaan Perubahan);
+  snackbar sukses/gagal simpan/edit/ekspor; indikator proses saat
+  ekspor berjalan. Notifikasi mencatat transaksi baru, permintaan
+  perubahan, dan keputusan admin.
+- **KOREKSI 1 — TIDAK ADA Laporan 3 halaman.** Struktur 3 halaman
+  berganti v1.1.0 (tab + PageView + Sebelumnya/Berikutnya) DIBATALKAN
+  (koreksi user 2026-12-09) dan DIHAPUS. `reports_screen.dart` kini
+  HUB: kartu menu Grafik Keuangan, Analisis Kategori, Rincian Transaksi,
+  Cetak Laporan — masing-masing layar sendiri. Cetak Laporan tetap ada
+  sebagai pratinjau PDF tersendiri (kop, ringkasan, rincian, TTD).
+- **KOREKSI 2 — PDF A4 SAJA.** Pilihan kertas F4 dihapus dari semua layar
+  dan dari pembuatan PDF (`report_pdf.dart` selalu `PdfPageFormat.a4`).
+  Test PDF F4 dihapus; test PDF kini A4 saja.
+- **KOREKSI 3 — DESAIN FILTER profesional (konsep layar 4).** Filter
+  TIDAK memenuhi halaman — disembunyikan secara default. Halaman utama
+  HANYA menampilkan kolom pencarian + tombol "Filter" (badge jumlah
+  filter aktif, mis. "Filter • 2 aktif") + tombol "Urutkan". Ketuk Filter
+  → bottom sheet berisi SEMUA opsi (jenis, periode, unit, kategori) +
+  tombol Reset dan Terapkan Filter (bekerja pada draf — baru diterapkan
+  saat Terapkan). Filter aktif tampil sebagai chip kecil yang bisa
+  dihapus (✕). Berlaku untuk Rincian Transaksi, Grafik (periode masuk
+  panel; toggle Batang/Garis tetap terlihat; baris ringkasan
+  "Filter: Bulanan • Des 2026"), dan Analisis Kategori.
+- **KOREKSI 4 — DESAIN URUTKAN profesional (konsep layar 6).** Bukan dua
+  chip "Terbesar dulu / Terkecil dulu". SATU tombol ikon "⇅ Urutkan" +
+  teks kecil status urutan ("Diurutkan: Nominal ↓"); ketuk → menu
+  dropdown kecil berjudul "Urutkan berdasarkan" (pilihan aktif
+  bertanda centang): "Nominal: Besar → Kecil", "Nominal: Kecil → Besar",
+  "Nama: A → Z". Widget bersama `SortMenuButton` di `widgets/common.dart`.
+  Pola yang sama di Rincian Transaksi (Tanggal terbaru/terlama, Jumlah
+  terbesar/terkecil + teks status di kartu total).
+- **KOREKSI 5 — DESAIN PENCARIAN & FILTER (gambar acuan
+  `search-filter-design.png`, 3 keadaan).** (A) Normal: kolom pencarian
+  paling atas (ikon kaca pembesar + hint "Cari transaksi…"), di bawahnya
+  tombol "Filter • n" (badge) + tombol ikon Urutkan, lalu chip filter
+  aktif (✕). (B) Mencari: ketik langsung menampilkan hasil (tanpa tombol
+  Cari), kolom fokus dengan tombol hapus ✕, "Pencarian terakhir" (riwayat,
+  maks 5, tanpa duplikat, tersimpan per layar di SharedPreferences) saat
+  kolom kosong, dan jumlah hasil ("4 hasil untuk 'syahriyah'") +
+  catatan "Hasil mengikuti filter yang aktif." (C) Filter terbuka:
+  bottom sheet (lihat Koreksi 3). Pencarian dan filter saling mengikuti:
+  hasil pencarian menghormati filter aktif dan sebaliknya. Berlaku untuk
+  Rincian Transaksi (mencari transaksi), Grafik (mencari donat kategori),
+  dan Analisis Kategori (mencari daftar kategori).
+- **File baru v1.2.0:** `lib/data/pin_store.dart`, `lib/data/tx_export.dart`,
+  `lib/data/search_history.dart`,
+  `lib/screens/pin_unlock_screen.dart`, `lib/screens/report_chart_screen.dart`,
+  `lib/screens/category_analysis_screen.dart`, `lib/screens/print_report_screen.dart`,
+  `lib/screens/change_requests_screen.dart`, `test/yafi_v120_test.dart`.
+  `REQUIREMENTS_SPEC.md` + `DESIGN_STANDARDS.md` ikut di-push sebagai
+  dokumen acuan (gambar konsep `concept-v120.png` hanya di workspace —
+  file PNG tidak bisa di-push lewat konektor).
+- Verifikasi lokal (Flutter 3.35.7): `flutter analyze` 0 error (120 info
+  lint gaya lama yang sudah ada sebelumnya), `flutter test` 69/69 lolos
+  (baru `test/yafi_v120_test.dart`: 24 test — TxFilter kombinasi,
+  aggregateSeries, ChangeRequest, RecentSearches, validator username/password, PDF A4).
+- Build APK: (diisi setelah push — nomor run, durasi, ukuran artifact).
+
 ## ✅ BARU di v1.1.0+11 — Alur persetujuan DIHAPUS + Laporan disederhanakan + 3 halaman
+> **DIBATALKAN di v1.2.0 (koreksi user 2026-12-09):** struktur Laporan 3
+> halaman berganti di bawah ini DIHAPUS; Laporan mengikuti
+> REQUIREMENTS_SPEC.md (Grafik, Analisis Kategori, Rincian, Cetak Laporan
+> sebagai layar sendiri). Pilihan kertas F4 juga dihapus di v1.2.0 (PDF A4 saja).
 Koreksi besar user (2026-12-09): aplikasi ini PENCATATAN dana yang SUDAH MASUK
 dan SUDAH KELUAR + LAPORAN. Tidak ada persetujuan sama sekali.
 - **Transaksi langsung TERCATAT.** Status Draft/Diajukan/Disetujui/Ditolak
@@ -48,10 +175,10 @@ dan SUDAH KELUAR + LAPORAN. Tidak ada persetujuan sama sekali.
   Metode `balanceSheet`, `ledgerLines`, `trialBalance` dihapus dari
   database + repository; `cashFlow` dipertahankan HANYA untuk saldo awal
   periode di Rincian. Kop, TTD (Ketua "Mengetahui", Bendahara), periode
-  Bulanan/Semester/Tahunan, dan pilihan kertas A4/F4 TETAP. Excel kini 2
+  Bulanan/Semester/Tahunan, dan pilihan kertas A4/F4 TETAP (F4 dihapus di v1.2.0: PDF A4 saja). Excel kini 2
   sheet: Kesimpulan + Rincian (debet/kredit/saldo berjalan).
-- **LAPORAN JADI 3 HALAMAN BERGANTI (tanpa scroll panjang).** Layar Laporan
-  bukan lagi satu `SingleChildScrollView` panjang, melainkan tab di atas
+- **LAPORAN JADI 3 HALAMAN BERGANTI (tanpa scroll panjang) — DIBATALKAN di
+  v1.2.0 (lihat bagian v1.2.0 di atas).** Layar Laporan bukan lagi satu `SingleChildScrollView` panjang, melainkan tab di atas
   (1. Grafik, 2. Kesimpulan, 3. Rincian) + `PageView` (bisa swipe) + tombol
   Sebelumnya/Berikutnya + indikator titik di bawah. Tiap halaman hanya satu
   bagian; yang boleh scroll internal hanyalah daftar (Rincian Transaksi,

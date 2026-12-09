@@ -96,7 +96,10 @@ int parseRupiah(String text) => int.tryParse(text.replaceAll(RegExp(r'[^0-9]'), 
 /// Sumbu Y berlabel nilai ringkas (Rp 47 jt) supaya grafik bisa dibaca.
 class LineChartWidget extends StatelessWidget {
   final List<({String label, int income, int expense})> data;
-  const LineChartWidget({super.key, required this.data});
+  /// Tampilkan label sumbu X setiap [labelStep] titik (v1.2.0): grafik
+  /// harian punya sampai 31 titik — label tiap titik akan bertumpuk.
+  final int labelStep;
+  const LineChartWidget({super.key, required this.data, this.labelStep = 1});
   @override
   Widget build(BuildContext context) {
     return Column(children: [
@@ -109,7 +112,12 @@ class LineChartWidget extends StatelessWidget {
       SizedBox(height: 150, child: CustomPaint(painter: _LineChartPainter(data), size: Size.infinite)),
       Padding(
         padding: const EdgeInsets.only(left: 48, right: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))).toList()),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: data.asMap().entries.map((e) => e.key % labelStep == 0
+              ? Text(e.value.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))
+              : const SizedBox.shrink()).toList(),
+        ),
       ),
     ]);
   }
@@ -223,7 +231,9 @@ class MonthlyBarChartWidget extends StatelessWidget {
   final List<({String label, int income, int expense})> data;
   final String? emptyActionLabel;
   final VoidCallback? onEmptyAction;
-  const MonthlyBarChartWidget({super.key, required this.data, this.emptyActionLabel, this.onEmptyAction});
+  /// Lihat [LineChartWidget.labelStep].
+  final int labelStep;
+  const MonthlyBarChartWidget({super.key, required this.data, this.emptyActionLabel, this.onEmptyAction, this.labelStep = 1});
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty || data.every((d) => d.income == 0 && d.expense == 0)) {
@@ -245,7 +255,12 @@ class MonthlyBarChartWidget extends StatelessWidget {
       SizedBox(height: 180, child: CustomPaint(painter: _MonthlyBarChartPainter(data), size: Size.infinite)),
       Padding(
         padding: const EdgeInsets.only(left: 48, right: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))).toList()),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: data.asMap().entries.map((e) => e.key % labelStep == 0
+              ? Text(e.value.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))
+              : const SizedBox.shrink()).toList(),
+        ),
       ),
     ]);
   }
@@ -540,4 +555,159 @@ class ChoiceSegment extends StatelessWidget {
             ),
         ]),
       );
+}
+
+/// Loading skeleton (v1.2.0): kotak abu-abu berdenyut lembut sebagai
+/// pengganti konten saat data sedang dimuat — dipakai Dashboard, Transaksi,
+/// Laporan, Grafik, dan Analisis Kategori. Tanpa paket eksternal.
+class SkeletonBox extends StatefulWidget {
+  final double width;
+  final double height;
+  final double radius;
+  const SkeletonBox({super.key, required this.width, required this.height, this.radius = 10});
+  @override
+  State<SkeletonBox> createState() => _SkeletonBoxState();
+}
+
+class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  @override
+  void dispose() { _c.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: AppColors.border.withOpacity(0.35 + 0.35 * _c.value),
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
+        ),
+      );
+}
+
+/// Skeleton daftar transaksi: 5 baris tiruan (avatar + 2 garis + nominal).
+class SkeletonList extends StatelessWidget {
+  final int rows;
+  const SkeletonList({super.key, this.rows = 5});
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+        itemCount: rows,
+        itemBuilder: (_, __) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(children: [
+            const SkeletonBox(width: 44, height: 44, radius: 22),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SkeletonBox(width: 150, height: 14),
+                SizedBox(height: 8),
+                SkeletonBox(width: 100, height: 12),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            const SkeletonBox(width: 80, height: 14),
+          ]),
+        ),
+      );
+}
+
+/// Skeleton kartu KPI (2 kartu berdampingan) untuk Dashboard/Laporan.
+class SkeletonKpiRow extends StatelessWidget {
+  const SkeletonKpiRow({super.key});
+  @override
+  Widget build(BuildContext context) => Row(children: const [
+        Expanded(child: SkeletonBox(width: double.infinity, height: 96, radius: 16)),
+        SizedBox(width: 12),
+        Expanded(child: SkeletonBox(width: double.infinity, height: 96, radius: 16)),
+      ]);
+}
+
+/// Tombol Urutkan profesional (v1.2.0, koreksi desain urutkan 2026-12-09):
+/// SATU tombol ikon "⇅ Urutkan" + menu dropdown kecil berjudul
+/// "Urutkan berdasarkan"; pilihan aktif bertanda centang. Dipakai di
+/// Analisis Kategori & Rincian Transaksi — daftar tetap bersih, tanpa
+/// deretan chip "Terbesar dulu / Terkecil dulu".
+class SortMenuButton extends StatelessWidget {
+  final String value;
+  final List<({String value, String label})> options;
+  final ValueChanged<String> onSelected;
+  const SortMenuButton({super.key, required this.value, required this.options, required this.onSelected});
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        const PopupMenuItem<String>(
+          enabled: false,
+          child: Text('Urutkan berdasarkan', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
+        ),
+        ...options.map((o) => CheckedPopupMenuItem<String>(
+              value: o.value,
+              checked: value == o.value,
+              child: Text(o.label),
+            )),
+      ],
+      child: Container(
+        height: 48,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.primary),
+          borderRadius: BorderRadius.circular(12),
+          color: Colors.white,
+        ),
+        child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.swap_vert, size: 20, color: AppColors.primary),
+          SizedBox(width: 6),
+          Text('Urutkan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.primary)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Panel "Pencarian terakhir" (v1.2.0, desain pencarian & filter keadaan B):
+/// daftar riwayat pencarian dengan ikon jam; ketuk entri untuk memakai
+/// kembali kueri itu. Ditampilkan saat kolom pencarian fokus DAN kosong.
+class RecentSearchesView extends StatelessWidget {
+  final List<String> items;
+  final ValueChanged<String> onSelect;
+  final VoidCallback onClear;
+  const RecentSearchesView({super.key, required this.items, required this.onSelect, required this.onClear});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+            child: Text('Pencarian terakhir', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.muted)),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 8)),
+            onPressed: onClear,
+            child: const Text('Hapus', style: TextStyle(fontSize: 12)),
+          ),
+        ]),
+        ...items.map((q) => InkWell(
+              onTap: () => onSelect(q),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                child: Row(children: [
+                  const Icon(Icons.history_outlined, size: 18, color: AppColors.muted),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(q, style: const TextStyle(fontSize: 14))),
+                  const Icon(Icons.north_west_outlined, size: 16, color: AppColors.muted),
+                ]),
+              ),
+            )),
+      ]),
+    );
+  }
 }

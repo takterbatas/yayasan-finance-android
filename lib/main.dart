@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
+import 'models/models.dart';
 import 'providers/app_state.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/cash_bank_screen.dart';
+import 'screens/category_analysis_screen.dart';
+import 'screens/change_requests_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/master_data_screen.dart';
 import 'screens/org_profile_screen.dart';
+import 'screens/pin_unlock_screen.dart';
+import 'screens/print_report_screen.dart';
+import 'screens/report_chart_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/transaction_detail_screen.dart';
 import 'screens/transaction_form_screen.dart';
@@ -41,9 +47,13 @@ class YayasanFinanceApp extends StatelessWidget {
       routes: {
         '/': (_) => const SplashScreen(),
         '/login': (_) => const LoginScreen(),
+        '/pin-unlock': (_) => const PinUnlockScreen(),
         '/home': (_) => const HomeScreen(),
-        '/transactions': (_) => const TransactionsScreen(standalone: true),
         '/reports': (_) => const ReportsScreen(),
+        '/report-chart': (_) => const ReportChartScreen(),
+        '/category-analysis': (_) => const CategoryAnalysisScreen(),
+        '/print-report': (_) => const PrintReportScreen(),
+        '/change-requests': (_) => const ChangeRequestsScreen(),
         '/transaction-form': (_) => const TransactionFormScreen(),
         '/budgets': (_) => const BudgetScreen(),
         '/cash-bank': (_) => const CashBankScreen(),
@@ -52,10 +62,19 @@ class YayasanFinanceApp extends StatelessWidget {
         '/audit-log': (_) => const AuditLogScreen(),
         '/notifications': (_) => const NotificationsScreen(),
         '/users': (_) => const UsersScreen(),
+        '/profile': (_) => const ProfileScreen(),
+        '/change-password': (_) => const ChangePasswordScreen(),
+        '/security': (_) => const SecurityScreen(),
         '/master-data': (_) => const MasterDataScreen(),
         '/org-profile': (_) => const OrgProfileScreen(),
       },
       onGenerateRoute: (settings) {
+        if (settings.name == '/transactions') {
+          // v1.2.0: halaman Transaksi menerima filter awal (TxFilter) —
+          // dipakai saat ketuk kartu Dashboard dan ketuk kategori.
+          final filter = settings.arguments as TxFilter?;
+          return MaterialPageRoute(builder: (_) => TransactionsScreen(standalone: true, initialFilter: filter));
+        }
         if (settings.name == '/transaction-detail') {
           final id = settings.arguments as String;
           return MaterialPageRoute(builder: (_) => TransactionDetailScreen(txId: id));

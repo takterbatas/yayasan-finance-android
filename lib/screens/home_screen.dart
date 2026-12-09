@@ -98,12 +98,34 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.1.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.2.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
         _item(context, Icons.receipt_long_outlined, 'Transaksi', () => onNavigate(1)),
         _item(context, Icons.bar_chart_outlined, 'Laporan', () => onNavigate(2)),
+        _item(context, Icons.pie_chart_outline, 'Analisis Kategori', () => Navigator.pushNamed(context, '/category-analysis')),
+        ListTile(
+          leading: const Icon(Icons.rule_outlined),
+          title: const Text('Permintaan Perubahan'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            FutureBuilder<List<ChangeRequest>>(
+              future: context.read<AppState>().repo.listChangeRequests(),
+              builder: (context, snap) {
+                final pending = (snap.data ?? []).where((r) => r.isPending).length;
+                if (pending == 0) return const SizedBox.shrink();
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(12)),
+                  child: Text('$pending', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                );
+              },
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.muted),
+          ]),
+          onTap: () => Navigator.pushNamed(context, '/change-requests'),
+        ),
         _item(context, Icons.account_balance_wallet_outlined, 'Anggaran', () => Navigator.pushNamed(context, '/budgets')),
         _item(context, Icons.account_balance_outlined, 'Kas & Bank', () => Navigator.pushNamed(context, '/cash-bank')),
         _item(context, Icons.handshake_outlined, 'Piutang', () => Navigator.pushNamed(context, '/receivables')),
@@ -179,7 +201,17 @@ class _DashboardTabState extends State<DashboardTab> {
           future: Future.wait([_summary, _monthly, _latest, _org, _extra, _unitBalances]),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 112), children: const [
+                SkeletonBox(width: double.infinity, height: 84, radius: 14),
+                SizedBox(height: 12),
+                SkeletonKpiRow(),
+                SizedBox(height: 12),
+                SkeletonBox(width: double.infinity, height: 80, radius: 14),
+                SizedBox(height: 16),
+                SkeletonBox(width: double.infinity, height: 200, radius: 14),
+                SizedBox(height: 12),
+                SkeletonList(rows: 3),
+              ]);
             }
             if (snap.hasError) {
               return Center(
@@ -226,9 +258,11 @@ class _DashboardTabState extends State<DashboardTab> {
               ),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: _sumCard('Total Pemasukan', s.income, AppColors.teal, Icons.arrow_downward, true)),
+                // v1.2.0: kartu bisa diketuk → rincian transaksi jenis itu
+                // pada bulan berjalan (REQUIREMENTS_SPEC.md § Dashboard).
+                Expanded(child: _sumCard(context, 'Total Pemasukan', s.income, AppColors.teal, Icons.arrow_downward, true)),
                 const SizedBox(width: 12),
-                Expanded(child: _sumCard('Total Pengeluaran', s.expense, AppColors.error, Icons.arrow_upward, false)),
+                Expanded(child: _sumCard(context, 'Total Pengeluaran', s.expense, AppColors.error, Icons.arrow_upward, false)),
               ]),
               const SizedBox(height: 12),
               Container(
@@ -316,7 +350,7 @@ class _DashboardTabState extends State<DashboardTab> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                       const Text('Grafik Keuangan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pushNamed(context, '/reports'), child: const Text('Lihat Detail >')),
+                      TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pushNamed(context, '/report-chart'), child: const Text('Lihat Detail >')),
                     ]),
                     LineChartWidget(data: chartData),
                     const SizedBox(height: 4),
@@ -332,7 +366,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.1.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('YaFi v1.2.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),
@@ -340,27 +374,43 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  Widget _sumCard(String label, int value, Color color, IconData icon, bool income) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withOpacity(.09),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(.18)),
+  Widget _sumCard(BuildContext context, String label, int value, Color color, IconData icon, bool income) {
+    final now = DateTime.now();
+    return InkWell(
+      onTap: () => Navigator.pushNamed(
+        context,
+        '/transactions',
+        arguments: TxFilter(
+          type: income ? 'pemasukan' : 'pengeluaran',
+          dateMode: 'bulan',
+          month: now.month,
+          year: now.year,
+        ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 30, height: 30,
-            decoration: BoxDecoration(color: color.withOpacity(.14), shape: BoxShape.circle),
-            child: Icon(icon, size: 17, color: color),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted))),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: color.withOpacity(.09),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(.18)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 30, height: 30,
+              decoration: BoxDecoration(color: color.withOpacity(.14), shape: BoxShape.circle),
+              child: Icon(icon, size: 17, color: color),
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted))),
+            const Icon(Icons.chevron_right, size: 16, color: AppColors.muted),
+          ]),
+          const SizedBox(height: 10),
+          Text(formatRp(value), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+          const Text('Ketuk untuk rincian', style: TextStyle(fontSize: 11, color: AppColors.muted)),
         ]),
-        const SizedBox(height: 10),
-        Text(formatRp(value), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
-      ]),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../core/theme.dart';
@@ -35,10 +36,11 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 4, onCreate: (d, v) async {
+    return openDatabase(path, version: 5, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
       await _createV3Tables(d);
+      await _createV5Tables(d);
       await _seed(d);
       await _seedDebts(d);
       await _seedMasterData(d);
@@ -59,6 +61,10 @@ class AppDb {
         // v1.1.0: alur persetujuan dihapus — semua transaksi jadi Tercatat.
         await _migrateToV4(d);
       }
+      if (oldV < 5) {
+        // v1.2.0: login username + permintaan perubahan transaksi.
+        await _migrateToV5(d);
+      }
     });
   }
 
@@ -72,7 +78,7 @@ class AppDb {
         created_at TEXT NOT NULL)''');
       await d.execute('''CREATE TABLE users(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL,
+        username TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL,
         unit TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)''');
       await d.execute('''CREATE TABLE cash_bank_accounts(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
@@ -183,6 +189,64 @@ class AppDb {
       created_at TEXT NOT NULL)''');
   }
 
+  /// Tabel v1.2.0 (DB versi 5): permintaan perubahan transaksi.
+  /// Bendahara tidak bisa langsung edit/hapus transaksi tercatat — ia
+  /// mengajukan permintaan; Admin menyetujui/menolak. Pencatatan BARU tetap
+  /// langsung Tercatat tanpa persetujuan (keputusan user 2026-12-09).
+  /// new_values_json: nilai baru untuk aksi 'edit'
+  /// {type, category, unit, date, description, amount, party}; null untuk 'hapus'.
+  Future<void> _createV5Tables(DatabaseExecutor d) async {
+    await d.execute('''CREATE TABLE IF NOT EXISTS change_requests(
+      id TEXT PRIMARY KEY, tx_id TEXT NOT NULL, tx_number TEXT NOT NULL,
+      action TEXT NOT NULL, requested_by TEXT NOT NULL, requested_by_name TEXT NOT NULL,
+      reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'menunggu',
+      decided_by TEXT, decided_by_name TEXT, decided_at TEXT,
+      new_values_json TEXT, created_at TEXT NOT NULL)''');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_cr_status ON change_requests(status)');
+    await d.execute('CREATE INDEX IF NOT EXISTS idx_cr_tx ON change_requests(tx_id)');
+  }
+
+  /// Migrasi v1.2.0 (DB versi 5):
+  /// - Tambah kolom username (bila belum ada) dan isi dari email / nama demo.
+  ///   Akun demo: bendahara, ketua, auditor, admin. Pengguna lain: bagian
+  ///   sebelum '@' pada email, dibersihkan ke huruf/angka/titik/dash.
+  /// - Buat tabel change_requests.
+  Future<void> _migrateToV5(DatabaseExecutor d) async {
+    final cols = await d.rawQuery("PRAGMA table_info(users)");
+    final hasUsername = cols.any((c) => c['name'] == 'username');
+    if (!hasUsername) {
+      await d.execute("ALTER TABLE users ADD COLUMN username TEXT NOT NULL DEFAULT ''");
+    }
+    final rows = await d.query('users');
+    final taken = <String>{};
+    for (final r in rows) {
+      final cur = (r['username'] as String?) ?? '';
+      if (cur.isNotEmpty) {
+        taken.add(cur.toLowerCase());
+        continue;
+      }
+      final email = (r['email'] as String?) ?? '';
+      var base = email.split('@').first.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '');
+      if (base.isEmpty || base.length < 3) base = 'user';
+      var uname = switch (r['id']) {
+        'u-bendahara' => 'bendahara',
+        'u-ketua' => 'ketua',
+        'u-auditor' => 'auditor',
+        'u-admin' => 'admin',
+        _ => base,
+      };
+      var candidate = uname;
+      var i = 2;
+      while (taken.contains(candidate)) {
+        candidate = '$uname$i';
+        i++;
+      }
+      taken.add(candidate);
+      await d.update('users', {'username': candidate}, where: 'id = ?', whereArgs: [r['id']]);
+    }
+    await _createV5Tables(d);
+  }
+
   /// Seed Master Data (hanya bila tabel masih kosong — aman untuk onUpgrade).
   /// Kategori dari daftar hardcode lama; unit = 10 lembaga Darul Fiqhi Abadi.
   /// Juga menambah akun demo Super Admin (sebelumnya tidak ada yang bisa
@@ -218,6 +282,7 @@ class AppDb {
     // Akun demo Super Admin (baru di v1.0.7).
     await d.insert('users',
         {'id': 'u-admin', 'name': 'Administrator', 'email': 'admin@yayasan.or.id',
+         'username': 'admin',
          'password_hash': hashPassword('admin123', 'u-admin'), 'salt': 'u-admin',
          'role': 'super_admin', 'unit': null, 'active': 1, 'created_at': now},
         conflictAlgorithm: ConflictAlgorithm.ignore);
@@ -346,19 +411,136 @@ class AppDb {
   }
 
   // ================= AUTH =================
-  Future<AppUser?> login(String emailOrUsername, String password) async {
+  /// Login v1.2.0: memakai USERNAME (bukan email). Username dibuat/diatur
+  /// admin; email hanya data kontak. Akun nonaktif tidak bisa login.
+  Future<AppUser?> login(String username, String password) async {
     final d = await db;
-    final rows = await d.query('users', where: 'LOWER(email) = ? AND active = 1', whereArgs: [emailOrUsername.trim().toLowerCase()]);
+    final rows = await d.query('users', where: 'LOWER(username) = ? AND active = 1', whereArgs: [username.trim().toLowerCase()]);
     if (rows.isEmpty) return null;
     final r = rows.first;
     if (hashPassword(password, r['salt'] as String) != r['password_hash']) return null;
-    return AppUser(id: r['id'] as String, name: r['name'] as String, email: r['email'] as String, role: r['role'] as String, unit: r['unit'] as String?);
+    return _userFromRow(r);
   }
+
+  AppUser _userFromRow(Map<String, Object?> r) => AppUser(
+        id: r['id'] as String,
+        name: r['name'] as String,
+        email: r['email'] as String,
+        username: (r['username'] as String?) ?? '',
+        role: r['role'] as String,
+        unit: r['unit'] as String?,
+        active: (r['active'] as num?)?.toInt() == 1,
+      );
 
   Future<List<AppUser>> listUsers() async {
     final d = await db;
     final rows = await d.query('users', orderBy: 'name ASC');
-    return rows.map((r) => AppUser(id: r['id'] as String, name: r['name'] as String, email: r['email'] as String, role: r['role'] as String, unit: r['unit'] as String?)).toList();
+    return rows.map(_userFromRow).toList();
+  }
+
+  Future<AppUser?> getUserById(String id) async {
+    final d = await db;
+    final rows = await d.query('users', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : _userFromRow(rows.first);
+  }
+
+  /// Buat pengguna baru (hanya Super Admin). Username unik, password kuat.
+  Future<String> createUser({
+    required String name,
+    required String username,
+    required String email,
+    required String password,
+    required String role,
+    String? unit,
+    required AppUser by,
+  }) async {
+    final cleanName = name.trim();
+    final cleanUsername = username.trim().toLowerCase();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty) throw StateError('Nama tidak boleh kosong.');
+    if (!isValidUsername(cleanUsername)) throw StateError('Username harus 3–30 karakter: huruf kecil, angka, titik, underscore, atau dash.');
+    if (!isStrongPassword(password)) throw StateError('Password minimal 8 karakter dan mengandung huruf + angka.');
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) throw StateError('Email tidak valid.');
+    const roles = {'bendahara', 'ketua', 'auditor', 'unit_admin', 'super_admin'};
+    if (!roles.contains(role)) throw StateError('Peran tidak dikenal.');
+    final d = await db;
+    final dupUser = await d.query('users', where: 'LOWER(username) = ?', whereArgs: [cleanUsername]);
+    if (dupUser.isNotEmpty) throw StateError('Username "$cleanUsername" sudah dipakai.');
+    final dupEmail = await d.query('users', where: 'LOWER(email) = ?', whereArgs: [cleanEmail]);
+    if (dupEmail.isNotEmpty) throw StateError('Email "$cleanEmail" sudah dipakai.');
+    final id = _id('u');
+    await d.insert('users', {
+      'id': id, 'name': cleanName, 'email': cleanEmail, 'username': cleanUsername,
+      'password_hash': hashPassword(password, id), 'salt': id,
+      'role': role, 'unit': unit, 'active': 1, 'created_at': _now(),
+    });
+    await audit(by.id, by.name, 'Buat pengguna $cleanName (@$cleanUsername, $role)', 'Pengguna', recordId: id);
+    return id;
+  }
+
+  /// Ubah profil pengguna (hanya Super Admin): nama, username, email, peran,
+  /// unit, aktif/nonaktif. Username & email harus tetap unik.
+  Future<void> updateUser({
+    required String id,
+    required String name,
+    required String username,
+    required String email,
+    required String role,
+    String? unit,
+    required bool active,
+    required AppUser by,
+  }) async {
+    final cleanName = name.trim();
+    final cleanUsername = username.trim().toLowerCase();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty) throw StateError('Nama tidak boleh kosong.');
+    if (!isValidUsername(cleanUsername)) throw StateError('Username harus 3–30 karakter: huruf kecil, angka, titik, underscore, atau dash.');
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) throw StateError('Email tidak valid.');
+    final d = await db;
+    final cur = await d.query('users', where: 'id = ?', whereArgs: [id]);
+    if (cur.isEmpty) throw StateError('Pengguna tidak ditemukan.');
+    final dupUser = await d.query('users', where: 'LOWER(username) = ? AND id != ?', whereArgs: [cleanUsername, id]);
+    if (dupUser.isNotEmpty) throw StateError('Username "$cleanUsername" sudah dipakai.');
+    final dupEmail = await d.query('users', where: 'LOWER(email) = ? AND id != ?', whereArgs: [cleanEmail, id]);
+    if (dupEmail.isNotEmpty) throw StateError('Email "$cleanEmail" sudah dipakai.');
+    await d.update('users', {
+      'name': cleanName, 'username': cleanUsername, 'email': cleanEmail,
+      'role': role, 'unit': unit, 'active': active ? 1 : 0,
+    }, where: 'id = ?', whereArgs: [id]);
+    await audit(by.id, by.name, 'Ubah pengguna $cleanName (@$cleanUsername, $role)', 'Pengguna', recordId: id);
+  }
+
+  /// Ubah nama sendiri (profil). Username hanya bisa diubah admin.
+  Future<void> updateOwnName(String userId, String name, AppUser by) async {
+    final clean = name.trim();
+    if (clean.isEmpty) throw StateError('Nama tidak boleh kosong.');
+    final d = await db;
+    await d.update('users', {'name': clean}, where: 'id = ?', whereArgs: [userId]);
+    await audit(by.id, by.name, 'Ubah nama profil menjadi $clean', 'Profil');
+  }
+
+  /// Ubah password sendiri: password lama harus benar, password baru kuat.
+  Future<void> changePassword(String userId, String oldPassword, String newPassword) async {
+    if (!isStrongPassword(newPassword)) throw StateError('Password baru minimal 8 karakter dan mengandung huruf + angka.');
+    final d = await db;
+    final rows = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+    if (rows.isEmpty) throw StateError('Pengguna tidak ditemukan.');
+    final r = rows.first;
+    if (hashPassword(oldPassword, r['salt'] as String) != r['password_hash']) {
+      throw StateError('Password lama salah.');
+    }
+    await d.update('users', {'password_hash': hashPassword(newPassword, r['salt'] as String)}, where: 'id = ?', whereArgs: [userId]);
+    await audit(userId, r['name'] as String, 'Ubah password sendiri', 'Profil', recordId: userId);
+  }
+
+  /// Reset password pengguna (hanya Super Admin). Password baru kuat.
+  Future<void> resetPassword(String userId, String newPassword, AppUser by) async {
+    if (!isStrongPassword(newPassword)) throw StateError('Password baru minimal 8 karakter dan mengandung huruf + angka.');
+    final d = await db;
+    final rows = await d.query('users', where: 'id = ?', whereArgs: [userId]);
+    if (rows.isEmpty) throw StateError('Pengguna tidak ditemukan.');
+    await d.update('users', {'password_hash': hashPassword(newPassword, rows.first['salt'] as String)}, where: 'id = ?', whereArgs: [userId]);
+    await audit(by.id, by.name, 'Reset password pengguna ${rows.first['name']}', 'Pengguna', recordId: userId);
   }
 
   // ================= DASHBOARD (dihitung dari data nyata) =================
@@ -404,21 +586,46 @@ class AppDb {
   }
 
   // ================= TRANSAKSI =================
-  Future<List<Tx>> listTransactions({String filter = 'semua', String query = '', String unit = 'Semua'}) async {
+  /// Daftar transaksi dengan filter terpusat (v1.2.0). Semua layar
+  /// (Transaksi, Grafik, Analisis Kategori, Laporan) memakai filter yang
+  /// sama supaya hasilnya konsisten. Tanggal 'yyyy-MM-dd' dibanding string.
+  Future<List<Tx>> listTransactionsFiltered(TxFilter f) async {
     final d = await db;
     final where = <String>[];
     final args = <Object?>[];
-    if (filter != 'semua') { where.add('type = ?'); args.add(filter); }
-    if (unit != 'Semua') { where.add('unit = ?'); args.add(unit); }
-    if (query.trim().isNotEmpty) {
+    if (f.type != 'semua') { where.add('type = ?'); args.add(f.type); }
+    if (f.unit != 'Semua') { where.add('unit = ?'); args.add(f.unit); }
+    if (f.category != 'Semua') { where.add('category = ?'); args.add(f.category); }
+    final r = f.dateRange;
+    if (r != null) {
+      where.add('date >= ? AND date <= ?');
+      args.addAll([r.start, r.end]);
+    }
+    if (f.query.trim().isNotEmpty) {
       where.add('(number LIKE ? OR category LIKE ? OR party LIKE ? OR description LIKE ?)');
-      final q = '%${query.trim()}%';
+      final q = '%${f.query.trim()}%';
       args.addAll([q, q, q, q]);
     }
     final rows = await d.query('transactions',
         where: where.isEmpty ? null : where.join(' AND '), whereArgs: args.isEmpty ? null : args,
         orderBy: 'date DESC, created_at DESC');
     return rows.map(_txFromRow).toList();
+  }
+
+  /// Total hasil filter (pemasukan, pengeluaran, jumlah transaksi) —
+  /// ditampilkan di atas daftar supaya Bendahara langsung tahu totalnya.
+  Future<({int income, int expense, int count})> filteredTotals(TxFilter f) async {
+    final list = await listTransactionsFiltered(f);
+    var income = 0, expense = 0;
+    for (final t in list) {
+      if (isInternalTransfer(t.category)) continue;
+      if (t.isIncome) { income += t.amount; } else { expense += t.amount; }
+    }
+    return (income: income, expense: expense, count: list.length);
+  }
+
+  Future<List<Tx>> listTransactions({String filter = 'semua', String query = '', String unit = 'Semua'}) async {
+    return listTransactionsFiltered(TxFilter(type: filter, query: query, unit: unit));
   }
 
   Tx _txFromRow(Map<String, Object?> r) => Tx(
@@ -544,6 +751,7 @@ class AppDb {
       await _postJournalAndCash(txn, t);
     });
     await audit(by.id, by.name, 'Catat transaksi $number (${tx.type} ${formatRp(tx.amount)})', 'Transaksi', recordId: id);
+    await notify('Transaksi tercatat: $number', '${by.name} mencatat ${tx.type} ${tx.category} ${formatRp(tx.amount)} (${tx.unit}).', txId: id);
     return id;
   }
 
@@ -1041,10 +1249,22 @@ class AppDb {
 
   /// Reversal: transaksi yang sudah tercatat TIDAK dihapus/diedit diam-diam.
   /// Dibuat transaksi reversal berlawanan + jurnal pembalik, saldo dikembalikan.
+  /// v1.2.0: reversal adalah koreksi ADMIN — hanya Super Admin yang boleh
+  /// memanggilnya langsung; Bendahara mengajukan permintaan perubahan.
   Future<void> reverseTx(String txId, AppUser by, {String? note}) async {
     final d = await db;
-    final tx = await getTx(txId);
-    if (tx == null || tx.status != 'tercatat') throw StateError('Hanya transaksi Tercatat yang bisa direversal.');
+    await d.transaction((txn) async {
+      await _reverseInTxn(txn, txId, by, note: note);
+    });
+  }
+
+  /// Reversal di DALAM transaksi DB (dipakai reverseTx & persetujuan hapus
+  /// permintaan perubahan — supaya reversal + keputusan tercatat atomik).
+  Future<void> _reverseInTxn(Transaction txn, String txId, AppUser by, {String? note}) async {
+    final rows = await txn.query('transactions', where: 'id = ?', whereArgs: [txId]);
+    if (rows.isEmpty) throw StateError('Transaksi tidak ditemukan.');
+    final tx = _txFromRow(rows.first);
+    if (tx.status != 'tercatat') throw StateError('Hanya transaksi Tercatat yang bisa direversal.');
     if (tx.reversedBy != null) throw StateError('Transaksi ini sudah pernah direversal.');
     // Pasangan kaki transfer (bila ini kaki Pindah Saldo): reversal juga
     // berpasangan — membalik satu kaki saja akan menggelembungkan saldo
@@ -1052,19 +1272,17 @@ class AppDb {
     Tx? sibling;
     final pairCode = transferPairCodeOf(tx.description);
     if (tx.category == 'Pindah Saldo' && pairCode != null) {
-      final rows = await d.query('transactions',
+      final srows = await txn.query('transactions',
           where: "category = 'Pindah Saldo' AND description LIKE ? AND id != ?",
           whereArgs: ['%[$pairCode]%', txId]);
-      if (rows.isNotEmpty) sibling = _txFromRow(rows.first);
+      if (srows.isNotEmpty) sibling = _txFromRow(srows.first);
     }
     if (sibling != null) {
       if (sibling.status != 'tercatat') throw StateError('Pasangan pindah saldo berstatus ${sibling.status} — reversal harus dari pasangan yang sudah tercatat.');
       if (sibling.reversedBy != null) throw StateError('Pasangan pindah saldo sudah pernah direversal.');
     }
-    await d.transaction((txn) async {
-      await _reverseOne(txn, tx, by, note: note);
-      if (sibling != null) await _reverseOne(txn, sibling, by, note: note);
-    });
+    await _reverseOne(txn, tx, by, note: note);
+    if (sibling != null) await _reverseOne(txn, sibling, by, note: note);
   }
 
   /// Balik SATU transaksi yang sudah tercatat (dipanggil reverseTx; untuk
@@ -1106,6 +1324,165 @@ class AppDb {
         'action': 'Reversal ${tx.number} -> $revNumber (saldo dikembalikan ${formatRp(tx.amount)})',
         'module': 'Transaksi', 'record_id': tx.id, 'detail': note, 'created_at': _now(),
       });
+  }
+
+  // ================= PERMINTAAN PERUBAHAN (v1.2.0) =================
+  // Bendahara TIDAK bisa langsung edit/hapus transaksi tercatat — ia
+  // mengajukan permintaan (dengan alasan); Admin/Super Admin menyetujui
+  // atau menolak. Pencatatan BARU tetap langsung Tercatat tanpa
+  // persetujuan — yang butuh admin hanyalah PERUBAHAN/PENGHAPUSAN.
+  // Audit trail: siapa mengajukan, siapa menyetujui/menolak, kapan.
+
+  ChangeRequest _crFromRow(Map<String, Object?> r) => ChangeRequest(
+        id: r['id'] as String, txId: r['tx_id'] as String, txNumber: r['tx_number'] as String,
+        action: r['action'] as String, requestedBy: r['requested_by'] as String,
+        requestedByName: r['requested_by_name'] as String, reason: r['reason'] as String,
+        status: r['status'] as String, decidedBy: r['decided_by'] as String?,
+        decidedByName: r['decided_by_name'] as String?, decidedAt: r['decided_at'] as String?,
+        newValuesJson: r['new_values_json'] as String?, createdAt: r['created_at'] as String);
+
+  /// Ajukan permintaan ubah/hapus transaksi tercatat.
+  /// [newValues] untuk aksi 'edit': {type, category, unit, date, description,
+  /// amount, party} — nilai baru yang diminta. Untuk 'hapus' diisi null.
+  Future<String> submitChangeRequest({
+    required String txId,
+    required String action,
+    required String reason,
+    Map<String, Object?>? newValues,
+    required AppUser by,
+  }) async {
+    if (action != 'edit' && action != 'hapus') throw StateError('Aksi permintaan tidak dikenal.');
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) throw StateError('Alasan permintaan wajib diisi.');
+    final d = await db;
+    final tx = await getTx(txId);
+    if (tx == null) throw StateError('Transaksi tidak ditemukan.');
+    if (tx.status != 'tercatat') throw StateError('Hanya transaksi Tercatat yang bisa diajukan perubahannya.');
+    if (tx.category == 'Pindah Saldo') {
+      throw StateError('Pindah saldo tidak bisa diedit/dihapus lewat permintaan — minta Admin melakukan reversal.');
+    }
+    // Pembayaran piutang/utang terkait (ada tautan pembayaran) tidak bisa
+    // diedit — mengubahnya akan merusak sisa piutang/utang.
+    final rp = await d.query('receivable_payments', where: 'tx_id = ?', whereArgs: [txId], limit: 1);
+    final pp = await d.query('payable_payments', where: 'tx_id = ?', whereArgs: [txId], limit: 1);
+    if (rp.isNotEmpty || pp.isNotEmpty) {
+      throw StateError('Transaksi ini adalah pembayaran piutang/utang — tidak bisa diedit/dihapus lewat permintaan.');
+    }
+    final pending = await d.query('change_requests', where: 'tx_id = ? AND status = ?', whereArgs: [txId, 'menunggu']);
+    if (pending.isNotEmpty) throw StateError('Transaksi ini sudah punya permintaan perubahan yang masih menunggu keputusan Admin.');
+    if (action == 'edit') {
+      if (newValues == null) throw StateError('Nilai baru untuk pengubahan wajib diisi.');
+      final amount = newValues['amount'];
+      if (amount is! int || amount <= 0) throw StateError('Jumlah baru harus lebih dari Rp 0.');
+      final cat = (newValues['category'] as String?) ?? '';
+      final unit = (newValues['unit'] as String?) ?? '';
+      if (cat.isEmpty || unit.isEmpty) throw StateError('Kategori dan unit baru wajib diisi.');
+    }
+    final id = _id('crq');
+    await d.insert('change_requests', {
+      'id': id, 'tx_id': txId, 'tx_number': tx.number, 'action': action,
+      'requested_by': by.id, 'requested_by_name': by.name, 'reason': cleanReason,
+      'status': 'menunggu', 'new_values_json': newValues == null ? null : jsonEncode(newValues),
+      'created_at': _now(),
+    });
+    await audit(by.id, by.name,
+        'Ajukan ${action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${tx.number} (alasan: $cleanReason)',
+        'Permintaan Perubahan', recordId: id, detail: txId);
+    await notify('Permintaan ${action == 'edit' ? 'perubahan' : 'penghapusan'} ${tx.number}',
+        '${by.name} mengajukan ${action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${tx.number}. Alasan: $cleanReason', txId: txId);
+    return id;
+  }
+
+  Future<List<ChangeRequest>> listChangeRequests({String? status}) async {
+    final d = await db;
+    final rows = await d.query('change_requests',
+        where: status == null ? null : 'status = ?', whereArgs: status == null ? null : [status],
+        orderBy: 'created_at DESC');
+    return rows.map(_crFromRow).toList();
+  }
+
+  Future<int> pendingChangeRequestCount() async {
+    final d = await db;
+    final r = await d.rawQuery("SELECT COUNT(*) AS c FROM change_requests WHERE status = 'menunggu'");
+    return (r.first['c'] as num).toInt();
+  }
+
+  /// Admin memutuskan permintaan. Menyetujui 'hapus' = reversal transaksi
+  /// (transaksi TIDAK dihapus fisik — dibatalkan lewat reversal, seperti
+  /// koreksi lainnya). Menyetujui 'edit' = terapkan nilai baru ke transaksi
+  /// yang sama (jurnal lama dihapus, jurnal baru dibuat, saldo kas & unit
+  /// disesuaikan) — semua dalam satu transaksi DB supaya atomik.
+  Future<void> decideChangeRequest(String id, bool approve, AppUser by, {String? note}) async {
+    final d = await db;
+    final req = (await d.query('change_requests', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    if (req == null) throw StateError('Permintaan tidak ditemukan.');
+    if ((req['status'] as String) != 'menunggu') throw StateError('Permintaan ini sudah diputuskan sebelumnya.');
+    final cr = _crFromRow(req);
+    final now = _now();
+    await d.transaction((txn) async {
+      if (approve && cr.action == 'hapus') {
+        await _reverseInTxn(txn, cr.txId, by, note: 'Disetujui dari permintaan perubahan (${cr.reason})${note == null ? '' : ' — $note'}');
+      } else if (approve && cr.action == 'edit') {
+        await _applyEditInTxn(txn, cr, by);
+      }
+      await txn.update('change_requests', {
+        'status': approve ? 'disetujui' : 'ditolak',
+        'decided_by': by.id, 'decided_by_name': by.name, 'decided_at': now,
+      }, where: 'id = ?', whereArgs: [id]);
+      await txn.insert('audit_logs', {
+        'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
+        'action': '${approve ? 'Setujui' : 'Tolak'} permintaan ${cr.action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${cr.txNumber} (diajukan ${cr.requestedByName}: ${cr.reason})${note == null ? '' : ' — Catatan: $note'}',
+        'module': 'Permintaan Perubahan', 'record_id': id, 'detail': cr.txId, 'created_at': now,
+      });
+    });
+    await notify('Permintaan ${cr.action == 'edit' ? 'perubahan' : 'penghapusan'} ${cr.txNumber} ${approve ? 'disetujui' : 'ditolak'}',
+        'Admin ${by.name} ${approve ? 'menyetujui' : 'menolak'} permintaan ${cr.action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${cr.txNumber} dari ${cr.requestedByName}.',
+        txId: cr.txId);
+  }
+
+  /// Terapkan nilai baru dari permintaan edit yang disetujui (di DALAM
+  /// transaksi DB). Jurnal lama dihapus, baris transaksi diperbarui, jurnal
+  /// baru + saldo kas diposting. Validasi saldo unit: bila jenis baru
+  /// pengeluaran, jumlah baru tidak boleh melebihi saldo unit TANPA
+  /// transaksi ini (saldo setelah efek transaksi lama dicabut).
+  Future<void> _applyEditInTxn(Transaction txn, ChangeRequest cr, AppUser by) async {
+    final rows = await txn.query('transactions', where: 'id = ?', whereArgs: [cr.txId]);
+    if (rows.isEmpty) throw StateError('Transaksi tidak ditemukan.');
+    final old = _txFromRow(rows.first);
+    if (old.status != 'tercatat') throw StateError('Transaksi sudah tidak tercatat — tidak bisa diubah.');
+    final vals = jsonDecode(cr.newValuesJson ?? '{}') as Map<String, dynamic>;
+    final newType = (vals['type'] as String?) ?? old.type;
+    final newCategory = (vals['category'] as String?) ?? old.category;
+    final newUnit = (vals['unit'] as String?) ?? old.unit;
+    final newDate = (vals['date'] as String?) ?? old.date;
+    final newDesc = vals['description'] as String?;
+    final newAmount = (vals['amount'] as num?)?.toInt() ?? old.amount;
+    final newParty = vals['party'] as String?;
+    if (newType != 'pemasukan' && newType != 'pengeluaran') throw StateError('Jenis transaksi baru tidak valid.');
+    if (newAmount <= 0) throw StateError('Jumlah baru harus lebih dari Rp 0.');
+    if (newCategory.isEmpty || newUnit.isEmpty) throw StateError('Kategori dan unit baru wajib diisi.');
+    // Saldo unit tanpa transaksi ini (efek lama dicabut dulu).
+    final oldSigned = old.isIncome ? old.amount : -old.amount;
+    final unitBal = await _unitBalance(txn, newUnit);
+    final balanceWithout = newUnit == old.unit ? unitBal - oldSigned : unitBal;
+    if (newType == 'pengeluaran' && newAmount > balanceWithout) {
+      throw StateError('Saldo unit $newUnit tidak mencukupi untuk jumlah baru: tersedia ${formatRp(balanceWithout)}, diminta ${formatRp(newAmount)}.');
+    }
+    // Cabut efek lama: hapus jurnal lama + kembalikan kas.
+    await txn.delete('journal_lines', where: 'journal_id IN (SELECT id FROM journal_entries WHERE tx_id = ?)', whereArgs: [old.id]);
+    await txn.delete('journal_entries', where: 'tx_id = ?', whereArgs: [old.id]);
+    final oldDelta = old.isIncome ? old.amount : -old.amount;
+    await txn.rawUpdate('UPDATE cash_bank_accounts SET current_balance = current_balance - ? WHERE id = ?', [oldDelta, old.accountId]);
+    // Perbarui baris transaksi (nomor & id TETAP — ini edit, bukan transaksi baru).
+    await txn.update('transactions', {
+      'type': newType, 'category': newCategory, 'unit': newUnit, 'amount': newAmount,
+      'date': newDate, 'description': newDesc, 'party': newParty, 'updated_at': _now(),
+    }, where: 'id = ?', whereArgs: [old.id]);
+    final newTx = Tx(id: old.id, number: old.number, type: newType, category: newCategory,
+        party: newParty, unit: newUnit, amount: newAmount, paymentMethod: old.paymentMethod,
+        accountId: old.accountId, accountName: old.accountName, date: newDate,
+        description: newDesc, status: 'tercatat', createdBy: old.createdBy, createdByName: old.createdByName);
+    await _postJournalAndCash(txn, newTx);
   }
 
   // ================= KAS & BANK =================
@@ -1394,6 +1771,7 @@ class AppDb {
     'receivables', 'receivable_payments', 'payables', 'payable_payments',
     'reconciliations',
     'master_categories', 'master_units',
+    'change_requests',
   ];
 
   Future<Map<String, Object?>> exportBackup() async {
@@ -1404,7 +1782,7 @@ class AppDb {
     }
     return {
       'app': 'yayasan-finance',
-      'formatVersion': 3,
+      'formatVersion': 4,
       'exportedAt': _now(),
       'tables': tables,
     };
@@ -1423,10 +1801,10 @@ class AppDb {
     var txCount = 0;
     await d.transaction((txn) async {
       // Hapus data lama (anak dulu, baru induk) lalu isi dari backup.
-      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations', 'receivable_payments', 'receivables', 'payable_payments', 'payables', 'reconciliations', 'master_categories', 'master_units']) {
+      for (final t in ['journal_lines', 'journal_entries', 'approvals', 'attachments', 'transactions', 'budgets', 'cash_bank_accounts', 'notifications', 'audit_logs', 'organizational_units', 'organizations', 'receivable_payments', 'receivables', 'payable_payments', 'payables', 'reconciliations', 'master_categories', 'master_units', 'change_requests']) {
         await txn.delete(t);
       }
-      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs', 'receivables', 'receivable_payments', 'payables', 'payable_payments', 'reconciliations', 'master_categories', 'master_units'];
+      const order = ['organizations', 'organizational_units', 'cash_bank_accounts', 'budgets', 'transactions', 'journal_entries', 'journal_lines', 'approvals', 'attachments', 'notifications', 'audit_logs', 'receivables', 'receivable_payments', 'payables', 'payable_payments', 'reconciliations', 'master_categories', 'master_units', 'change_requests'];
       for (final t in order) {
         final rows = tables[t];
         if (rows is! List) continue;
@@ -1443,7 +1821,8 @@ class AppDb {
       // migrasikan nama yayasan ke Darul Fiqhi Abadi (alamat & telepon resmi).
       final mc = await txn.rawQuery('SELECT COUNT(*) AS c FROM master_categories');
       if ((mc.first['c'] as num).toInt() == 0) await _seedMasterData(txn);
-      if (data['formatVersion'] != 3) await _migrateOrgToDarulFiqhi(txn);
+      final fv = data['formatVersion'];
+      if (fv == null || (fv is num && fv < 3)) await _migrateOrgToDarulFiqhi(txn);
       // Backup lama (format v2/v3) masih berisi status lama (Draft/Diajukan/
       // Disetujui) — samakan ke Tercatat + posting jurnal/kas yang belum
       // bergerak, sama seperti migrasi v1.1.0, supaya data pulihan konsisten.
@@ -1472,13 +1851,14 @@ class AppDb {
       await d.insert('organizational_units', {'id': 'unit-${i + 1}', 'org_id': 'org-1', 'name': darulFiqhiUnits[i], 'created_at': now});
     }
     // Akun demo (password sementara — ganti setelah login pertama).
+    // v1.2.0: login memakai USERNAME (bukan email).
     final users = [
-      ('u-bendahara', 'Ahmad Fauzi', 'bendahara@yayasan.or.id', 'bendahara123', 'bendahara', null),
-      ('u-ketua', 'H. Mahmud Yunus', 'ketua@yayasan.or.id', 'ketua123', 'ketua', null),
-      ('u-auditor', 'Siti Rahma', 'auditor@yayasan.or.id', 'auditor123', 'auditor', null),
+      ('u-bendahara', 'Ahmad Fauzi', 'bendahara@yayasan.or.id', 'bendahara', 'bendahara123', 'bendahara', null),
+      ('u-ketua', 'H. Mahmud Yunus', 'ketua@yayasan.or.id', 'ketua', 'ketua123', 'ketua', null),
+      ('u-auditor', 'Siti Rahma', 'auditor@yayasan.or.id', 'auditor', 'auditor123', 'auditor', null),
     ];
     for (final u in users) {
-      await d.insert('users', {'id': u.$1, 'name': u.$2, 'email': u.$3, 'password_hash': hashPassword(u.$4, u.$1), 'salt': u.$1, 'role': u.$5, 'unit': u.$6, 'active': 1, 'created_at': now});
+      await d.insert('users', {'id': u.$1, 'name': u.$2, 'email': u.$3, 'username': u.$4, 'password_hash': hashPassword(u.$5, u.$1), 'salt': u.$1, 'role': u.$6, 'unit': u.$7, 'active': 1, 'created_at': now});
     }
     // Rekening kas & bank — saldo awal 0; saldo berjalan berasal dari transaksi tercatat.
     final accounts = [

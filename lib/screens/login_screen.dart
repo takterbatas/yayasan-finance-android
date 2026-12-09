@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
+import '../data/pin_store.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 
+/// Login v1.2.0: memakai USERNAME (bukan email). Username dibuat/diatur
+/// admin. Feedback sukses/gagal + indikator loading saat memeriksa kredensial.
+///
+/// Alur KUNCI LAYAR (koreksi user 2026-12-09): layar ini HANYA muncul saat
+/// login pertama kali (belum ada sesi/PIN) atau sebagai fallback dari layar
+/// kunci lewat tautan "Masuk dengan kata sandi". Bila PIN sudah diatur,
+/// buka aplikasi langsung menampilkan layar kunci — bukan layar ini.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -12,37 +20,44 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController();
+  final _username = TextEditingController();
   final _pass = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
   String? _error;
 
   static const demoAccounts = [
-    ('Super Admin', 'admin@yayasan.or.id', 'admin123'),
-    ('Bendahara', 'bendahara@yayasan.or.id', 'bendahara123'),
-    ('Ketua Yayasan', 'ketua@yayasan.or.id', 'ketua123'),
-    ('Auditor (read-only)', 'auditor@yayasan.or.id', 'auditor123'),
+    ('Super Admin', 'admin', 'admin123'),
+    ('Bendahara', 'bendahara', 'bendahara123'),
+    ('Ketua Yayasan', 'ketua', 'ketua123'),
+    ('Auditor (read-only)', 'auditor', 'auditor123'),
   ];
 
   Future<void> _submit() async {
-    if (_email.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Email dan password wajib diisi.');
+    if (_username.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _error = 'Username dan password wajib diisi.');
       return;
     }
     setState(() { _loading = true; _error = null; });
-    final ok = await context.read<AppState>().login(_email.text.trim(), _pass.text);
+    final ok = await context.read<AppState>().login(_username.text.trim(), _pass.text);
     if (!mounted) return;
     setState(() => _loading = false);
     if (ok) {
-      Navigator.pushReplacementNamed(context, '/home');
+      final user = context.read<AppState>().user!;
+      await PinStore().setLastUserId(user.id);
+      // Login kata sandi berhasil → hapus kunci sementara PIN (bila ada).
+      await PinStore().clearLockout(user.id);
+      if (mounted) {
+        showSnack(context, 'Selamat datang, ${user.name}.');
+        Navigator.pushReplacementNamed(context, '/home');
+      }
     } else {
-      setState(() => _error = 'Email atau password salah. Coba akun demo di bawah.');
+      setState(() => _error = 'Username atau password salah. Coba akun demo di bawah.');
     }
   }
 
-  void _fillDemo(String email, String pass) {
-    setState(() { _email.text = email; _pass.text = pass; _error = null; });
+  void _fillDemo(String username, String pass) {
+    setState(() { _username.text = username; _pass.text = pass; _error = null; });
   }
 
   @override
@@ -59,10 +74,9 @@ class _LoginScreenState extends State<LoginScreen> {
             const Text('Sistem Keuangan Yayasan', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 28),
             TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
+              controller: _username,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Email atau Username', prefixIcon: Icon(Icons.mail_outline)),
+              decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline)),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -105,16 +119,6 @@ class _LoginScreenState extends State<LoginScreen> {
               Expanded(child: Divider()),
             ]),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => showSnack(context, 'Masuk dengan Google belum terhubung. Gunakan akun demo di bawah untuk pengujian pertama.', error: true),
-                icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                label: const Text('Masuk dengan Google (belum terhubung)'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              ),
-            ),
-            const SizedBox(height: 20),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
@@ -137,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('v1.1.0 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.2.0 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

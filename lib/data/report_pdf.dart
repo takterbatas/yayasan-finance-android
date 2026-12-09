@@ -160,6 +160,92 @@ String formatCompact(int v) {
   return formatRp(v);
 }
 
+/// Agregasi seri grafik pemasukan vs pengeluaran (murni - bisa diuji).
+/// [granularity]: 'harian' | 'mingguan' | 'bulanan' | 'tahunan'.
+/// Rentang [start, end] tanggal 'yyyy-MM-dd' (inklusif). Pindah Saldo
+/// antar unit DIKECUALIKAN (bukan uang masuk/keluar yayasan).
+/// - harian: satu batang per hari dalam rentang (maks 366 hari).
+/// - mingguan: satu batang per minggu (Senin–Minggu), label 'dd MMM'.
+/// - bulanan: satu batang per bulan dalam rentang, label 'MMM yyyy'.
+/// - tahunan: satu batang per tahun dalam rentang, label 'yyyy'.
+List<MonthlyBar> aggregateSeries(List<Tx> txs, String granularity, String start, String end) {
+  final s = DateTime.parse(start);
+  final e = DateTime.parse(end);
+  // v1.2.0: granularity 'rentang' memilih bucket otomatis dari panjang
+  // rentang — ≤31 hari: harian; ≤370 hari: bulanan; selebihnya: tahunan.
+  // (Sebelumnya 'rentang' jatuh ke bucket tahunan — menyesatkan untuk
+  // rentang pendek seperti 7 hari.)
+  final g = granularity == 'rentang'
+      ? (e.difference(s).inDays <= 31
+          ? 'harian'
+          : e.difference(s).inDays <= 370
+              ? 'bulanan'
+              : 'tahunan')
+      : granularity;
+  final buckets = <String, ({String label, int income, int expense})>{};
+  final order = <String>[];
+  void ensure(String key, String label) {
+    if (!buckets.containsKey(key)) {
+      buckets[key] = (label: label, income: 0, expense: 0);
+      order.add(key);
+    }
+  }
+
+  const bulanSingkat = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  switch (g) {
+    case 'harian':
+      for (var d = s; !d.isAfter(e); d = d.add(const Duration(days: 1))) {
+        final k = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        ensure(k, '${d.day} ${bulanSingkat[d.month - 1]}');
+      }
+    case 'mingguan':
+      var d = s.subtract(Duration(days: s.weekday - 1)); // mundur ke Senin
+      while (!d.isAfter(e)) {
+        final k = 'w-${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        ensure(k, '${d.day} ${bulanSingkat[d.month - 1]}');
+        d = d.add(const Duration(days: 7));
+      }
+    case 'bulanan':
+      var d = DateTime(s.year, s.month);
+      while (!d.isAfter(DateTime(e.year, e.month))) {
+        final k = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+        ensure(k, '${bulanSingkat[d.month - 1]} ${d.year}');
+        d = DateTime(d.year, d.month + 1);
+      }
+    default: // tahunan
+      for (var y = s.year; y <= e.year; y++) {
+        ensure('$y', '$y');
+      }
+  }
+
+  String keyOf(Tx t) {
+    final d = DateTime.parse(t.date);
+    switch (g) {
+      case 'harian':
+        return t.date;
+      case 'mingguan':
+        final monday = d.subtract(Duration(days: d.weekday - 1));
+        return 'w-${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+      case 'bulanan':
+        return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+      default:
+        return '${d.year}';
+    }
+  }
+
+  for (final t in txs) {
+    if (t.status != 'tercatat' || isInternalTransfer(t.category)) continue;
+    if (t.date.compareTo(start) < 0 || t.date.compareTo(end) > 0) continue;
+    final k = keyOf(t);
+    final b = buckets[k];
+    if (b == null) continue;
+    buckets[k] = t.isIncome
+        ? (label: b.label, income: b.income + t.amount, expense: b.expense)
+        : (label: b.label, income: b.income, expense: b.expense + t.amount);
+  }
+  return order.map((k) => (label: buckets[k]!.label, income: buckets[k]!.income, expense: buckets[k]!.expense)).toList();
+}
+
 /// Data yang dibutuhkan laporan resmi (sudah dihitung dari DB oleh pemanggil).
 class PdfReportData {
   final String orgName;
@@ -168,7 +254,7 @@ class PdfReportData {
   final Uint8List? logoBytes;
   final String periodLabel;
   final String reportTitle; // mis. 'LAPORAN KEUANGAN BULANAN'
-  final PdfPageFormat pageFormat; // A4 (default) atau F4/Folio
+  /// v1.2.0: PDF SELALU A4 — pilihan F4 dihapus (koreksi user 2026-12-09).
   final String reportDate; // mis. '8 Desember 2026'
   final int income;
   final int expense;
@@ -184,6 +270,9 @@ class PdfReportData {
   // Tanda tangan.
   final String? bendaharaName;
   final String? ketuaName;
+  /// Label filter yang dipakai (v1.2.0): dicetak di bawah periode supaya
+  /// jelas data apa yang masuk laporan ini. Kosong = tanpa filter khusus.
+  final String filterLabel;
   const PdfReportData({
     required this.orgName,
     this.orgAddress = '',
@@ -191,7 +280,6 @@ class PdfReportData {
     this.logoBytes,
     required this.periodLabel,
     this.reportTitle = 'LAPORAN KEUANGAN BULANAN',
-    this.pageFormat = PdfPageFormat.a4,
     required this.reportDate,
     required this.income,
     required this.expense,
@@ -203,6 +291,7 @@ class PdfReportData {
     required this.expenseByCategory,
     this.bendaharaName,
     this.ketuaName,
+    this.filterLabel = '',
   });
 }
 
@@ -539,7 +628,7 @@ Future<Uint8List> buildReportPdf(PdfReportData d) async {
 
   doc.addPage(
     pw.MultiPage(
-      pageFormat: d.pageFormat,
+      pageFormat: PdfPageFormat.a4, // v1.2.0: PDF selalu A4 (F4 dihapus).
       margin: const pw.EdgeInsets.all(32),
       // Kop resmi di SETIAP halaman: logo + nama + alamat + telepon,
       // garis ganda, judul laporan + periode.
@@ -566,6 +655,8 @@ Future<Uint8List> buildReportPdf(PdfReportData d) async {
           pw.SizedBox(height: 6),
           pw.Center(child: pw.Text(d.reportTitle, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900))),
           pw.Center(child: pw.Text('Periode ${d.periodLabel}', style: const pw.TextStyle(fontSize: 11))),
+          if (d.filterLabel.isNotEmpty)
+            pw.Center(child: pw.Text('Filter: ${d.filterLabel}', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700))),
           pw.SizedBox(height: 8),
         ],
       ),
@@ -641,6 +732,116 @@ Future<Uint8List> buildReportPdf(PdfReportData d) async {
             ],
           ),
         ]),
+      ],
+    ),
+  );
+  return doc.save();
+}
+
+/// PDF Analisis Kategori (v1.2.0): daftar kategori dengan total + %,
+/// diurutkan sesuai pilihan pengguna. Selalu A4.
+Future<Uint8List> buildCategoryPdf({
+  required String orgName,
+  required String orgAddress,
+  required String orgPhone,
+  Uint8List? logoBytes,
+  required String periodLabel,
+  required String typeLabel, // 'Pemasukan' atau 'Pengeluaran'
+  required List<CategoryRow> rows,
+  required int total,
+  required String filterLabel,
+  required String reportDate,
+  String? bendaharaName,
+  String? ketuaName,
+}) async {
+  final doc = pw.Document();
+  final headerStyle = pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900);
+  final sectionStyle = pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900);
+  final cellStyle = pw.TextStyle(fontSize: 10);
+  final cellBold = pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold);
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(32),
+      header: (ctx) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            if (logoBytes != null) pw.Image(pw.MemoryImage(logoBytes), width: 52, height: 52),
+            if (logoBytes != null) pw.SizedBox(width: 10),
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text(orgName.toUpperCase(), style: headerStyle),
+                if (orgAddress.isNotEmpty)
+                  pw.Text(orgAddress, style: pw.TextStyle(fontSize: 9.5, color: PdfColors.grey700)),
+                if (orgPhone.isNotEmpty)
+                  pw.Text('Telp $orgPhone', style: pw.TextStyle(fontSize: 9.5, color: PdfColors.grey700)),
+              ]),
+            ),
+          ]),
+          pw.SizedBox(height: 4),
+          pw.Divider(color: PdfColors.blue900, thickness: 2),
+          pw.SizedBox(height: 1),
+          pw.Divider(color: PdfColors.blue900, thickness: 0.5),
+          pw.SizedBox(height: 6),
+          pw.Center(child: pw.Text('ANALISIS KATEGORI $typeLabel'.toUpperCase(), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.blue900))),
+          pw.Center(child: pw.Text('Periode $periodLabel', style: const pw.TextStyle(fontSize: 11))),
+          if (filterLabel.isNotEmpty)
+            pw.Center(child: pw.Text('Filter: $filterLabel', style: pw.TextStyle(fontSize: 9, color: PdfColors.grey700))),
+          pw.SizedBox(height: 8),
+        ],
+      ),
+      footer: (ctx) => pw.Column(children: [
+        pw.Divider(),
+        pw.Text('$orgName - Analisis Kategori | Halaman ${ctx.pageNumber} dari ${ctx.pagesCount}.',
+            style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+      ]),
+      build: (ctx) => [
+        pw.Text('Kategori $typeLabel', style: sectionStyle),
+        pw.SizedBox(height: 8),
+        if (rows.isEmpty)
+          pw.Text('Tidak ada data pada periode ini.', style: cellStyle)
+        else
+          pw.Table.fromTextArray(
+            headers: const ['Kategori', 'Jumlah', '%'],
+            data: [
+              ...rows.map((r) => [r.category, formatRp(r.amount), '${r.percent.toStringAsFixed(1)}%']),
+              ['TOTAL', formatRp(total), '100%'],
+            ],
+            headerStyle: cellBold,
+            cellStyle: cellStyle,
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+            cellAlignment: pw.Alignment.centerLeft,
+            cellAlignments: {1: pw.Alignment.centerRight, 2: pw.Alignment.centerRight},
+          ),
+        pw.SizedBox(height: 24),
+        pw.Text('Tanggal laporan: $reportDate', style: cellStyle),
+        pw.SizedBox(height: 12),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(child: pw.Column(children: [
+              pw.Text('Dibuat oleh,', style: const pw.TextStyle(fontSize: 11)),
+              pw.Text('Bendahara Umum', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 56),
+              pw.Container(
+                width: 150,
+                decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1))),
+                child: pw.Center(child: pw.Text(bendaharaName ?? '(............................)', style: const pw.TextStyle(fontSize: 11))),
+              ),
+            ])),
+            pw.Expanded(child: pw.Column(children: [
+              pw.Text('Mengetahui,', style: const pw.TextStyle(fontSize: 11)),
+              pw.Text('Ketua Yayasan', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 56),
+              pw.Container(
+                width: 150,
+                decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1))),
+                child: pw.Center(child: pw.Text(ketuaName ?? '(............................)', style: const pw.TextStyle(fontSize: 11))),
+              ),
+            ])),
+          ],
+        ),
       ],
     ),
   );

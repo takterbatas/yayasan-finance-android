@@ -17,6 +17,7 @@ List<int>? buildReportExcel({
   required List<CategoryRow> expenseByCategory,
   required int openingBalance,
   required List<DetailRow> detailRows,
+  String filterLabel = '',
 }) {
   final excel = Excel.createExcel();
 
@@ -35,6 +36,7 @@ List<int>? buildReportExcel({
   final kesimpulan = excel['Kesimpulan'];
   put(kesimpulan, 0, 0, orgName);
   put(kesimpulan, 0, 1, 'Laporan Keuangan — $periodLabel');
+  if (filterLabel.isNotEmpty) put(kesimpulan, 0, 2, 'Filter: $filterLabel');
   final summaryRows = [
     ['Total Pemasukan', income],
     ['Total Pengeluaran', expense],

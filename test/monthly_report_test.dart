@@ -169,7 +169,7 @@ void main() {
     });
   });
 
-  group('PDF laporan resmi: 40 transaksi, A4 & F4', () {
+  group('PDF laporan resmi: 40 transaksi, A4', () {
     const units = ['Kesslog', 'MTs Al-Ihsan', 'MA Al-Ihsan', 'MADIN', 'Pondok Pesantren Putra', 'Pondok Pesantren Putri', 'Litbang', 'Kesehatan', 'Pembangunan', 'Lazisda'];
     final txs = List.generate(40, (i) {
       final isIn = i % 3 != 2;
@@ -185,7 +185,7 @@ void main() {
       );
     });
 
-    Future<PdfReportData> data(PdfPageFormat fmt) async {
+    Future<PdfReportData> data() async {
       final sorted = [...txs]..sort((a, b) => a.date.compareTo(b.date));
       final summary = summarizeByCategory(sorted);
       final income = summary.totalIncome;
@@ -196,7 +196,6 @@ void main() {
         orgPhone: '(0322) 317328',
         periodLabel: 'Juni 2026',
         reportTitle: 'LAPORAN KEUANGAN BULANAN',
-        pageFormat: fmt,
         reportDate: '8 Desember 2026',
         income: income, expense: expense, balance: 1000000 + income - expense,
         monthlyBars: const [
@@ -216,13 +215,10 @@ void main() {
       );
     }
 
-    test('PDF A4 & F4 terbentuk (40 transaksi) dan disimpan ke /tmp untuk pemeriksaan halaman', () async {
-      final a4 = await buildReportPdf(await data(PdfPageFormat.a4));
-      final f4 = await buildReportPdf(await data(PdfPageFormat(210 * PdfPageFormat.mm, 330 * PdfPageFormat.mm)));
+    test('PDF A4 terbentuk (40 transaksi) dan disimpan ke /tmp untuk pemeriksaan halaman', () async {
+      final a4 = await buildReportPdf(await data());
       expect(a4.length, greaterThan(10000));
-      expect(f4.length, greaterThan(10000));
       await File('/tmp/report-40tx-a4.pdf').writeAsBytes(a4);
-      await File('/tmp/report-40tx-f4.pdf').writeAsBytes(f4);
     });
   });
 }

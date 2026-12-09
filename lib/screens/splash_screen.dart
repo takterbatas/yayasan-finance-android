@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
+import '../data/pin_store.dart';
 import '../providers/app_state.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -22,7 +23,16 @@ class _SplashScreenState extends State<SplashScreen> {
     await app.restoreSession();
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
-    Navigator.pushReplacementNamed(context, app.loggedIn ? '/home' : '/login');
+    if (!app.loggedIn) {
+      Navigator.pushReplacementNamed(context, '/login');
+      return;
+    }
+    // LAYAR KUNCI (v1.2.0, koreksi user 2026-12-09): bila PIN sudah diatur
+    // pengguna, setiap buka aplikasi HANYA tampil layar kunci — bukan
+    // langsung Dashboard. Tanpa PIN → langsung Dashboard.
+    final hasPin = await PinStore().hasPin(app.user!.id);
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, hasPin ? '/pin-unlock' : '/home');
   }
 
   @override

@@ -1,0 +1,280 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../core/theme.dart';
+import '../data/pin_store.dart';
+import '../providers/app_state.dart';
+import '../widgets/common.dart';
+
+/// LAYAR KUNCI (v1.2.0, koreksi user 2026-12-09 — konsep layar 1):
+/// bila PIN/biometrik sudah diatur, setiap kali aplikasi dibuka HANYA
+/// tampil layar ini: avatar (inisial) + nama pengguna + peran, titik-titik
+/// PIN, keypad angka, dan tombol sidik jari (sel kiri bawah keypad).
+/// TIDAK ada form username/password di layar ini. Login username + kata
+/// sandi hanya muncul saat login pertama kali atau lewat tautan kecil
+/// "Masuk dengan kata sandi" sebagai fallback dari layar kunci.
+/// Setelah PIN benar atau sidik jari cocok → langsung Dashboard.
+/// PIN salah 5x → kunci sementara 5 menit + wajib kata sandi.
+/// PIN/sidik jari hanya membuka kunci sesi yang sudah ada — bukan
+/// pengganti login/otorisasi.
+class PinUnlockScreen extends StatefulWidget {
+  const PinUnlockScreen({super.key});
+  @override
+  State<PinUnlockScreen> createState() => _PinUnlockScreenState();
+}
+
+class _PinUnlockScreenState extends State<PinUnlockScreen> {
+  String _pin = '';
+  bool _busy = false;
+  String? _error;
+  int _failCount = 0;
+  bool _bioAvailable = false;
+  bool _bioEnabled = false;
+  String _userName = '';
+  String _userRole = '';
+  String? _userId;
+  DateTime? _lockedUntil;
+  Timer? _lockTimer;
+
+  bool get _locked => _lockedUntil != null && _lockedUntil!.isAfter(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _lockTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _init() async {
+    final store = PinStore();
+    final lastId = await store.lastUserId();
+    if (lastId == null) {
+      if (mounted) Navigator.pushReplacementNamed(context, '/login');
+      return;
+    }
+    final user = await context.read<AppState>().repo.getUserById(lastId);
+    if (user == null) {
+      if (mounted) Navigator.pushReplacementNamed(context, '/login');
+      return;
+    }
+    final bioEnabled = await store.biometricEnabled(lastId);
+    final bioAvailable = await BiometricAuth().isAvailable;
+    final lockedUntil = await store.lockoutUntil(lastId);
+    if (!mounted) return;
+    setState(() {
+      _userId = lastId;
+      _userName = user.name;
+      _userRole = user.roleLabel;
+      _bioEnabled = bioEnabled;
+      _bioAvailable = bioAvailable;
+      _lockedUntil = lockedUntil;
+    });
+    if (lockedUntil != null) {
+      _startLockTimer();
+    } else if (bioEnabled && bioAvailable) {
+      // Bila sidik jari aktif & tersedia, langsung tawarkan biometrik.
+      _tryBiometric();
+    }
+  }
+
+  /// Periksa berkala apakah kunci sementara sudah berakhir.
+  void _startLockTimer() {
+    _lockTimer?.cancel();
+    _lockTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (_userId == null) return;
+      final until = await PinStore().lockoutUntil(_userId!);
+      if (!mounted) return;
+      setState(() => _lockedUntil = until);
+      if (until == null) {
+        _lockTimer?.cancel();
+        setState(() {
+          _failCount = 0;
+          _error = 'Kunci dibuka. Silakan masukkan PIN.';
+        });
+      }
+    });
+  }
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (parts.isEmpty) return 'Y';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  Future<void> _tryBiometric() async {
+    if (_busy || _userId == null || _locked) return;
+    setState(() => _busy = true);
+    final ok = await BiometricAuth().authenticate();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      await _unlock();
+    } else {
+      setState(() => _error = 'Sidik jari tidak cocok. Masukkan PIN atau login dengan kata sandi.');
+    }
+  }
+
+  Future<void> _unlock() async {
+    final user = await context.read<AppState>().repo.getUserById(_userId!);
+    if (user == null || !mounted) return;
+    await PinStore().clearLockout(_userId!);
+    await context.read<AppState>().loginAs(user);
+    if (mounted) {
+      showSnack(context, 'Selamat datang kembali, ${user.name}.');
+      Navigator.pushReplacementNamed(context, '/home');
+    }
+  }
+
+  Future<void> _onDigit(String d) async {
+    if (_busy || _locked || _pin.length >= 6) return;
+    setState(() { _pin += d; _error = null; });
+    if (_pin.length >= 4) {
+      setState(() => _busy = true);
+      final ok = await PinStore().verifyPin(_userId!, _pin);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (ok) {
+        await _unlock();
+      } else {
+        _failCount++;
+        if (_failCount >= 5) {
+          // Kunci sementara 5 menit + wajib kata sandi.
+          await PinStore().setLockout(_userId!);
+          final until = await PinStore().lockoutUntil(_userId!);
+          if (!mounted) return;
+          setState(() {
+            _pin = '';
+            _lockedUntil = until;
+            _error = 'PIN salah 5 kali. Layar kunci terkunci sementara — silakan masuk dengan kata sandi.';
+          });
+          _startLockTimer();
+        } else {
+          setState(() {
+            _pin = '';
+            _error = 'PIN salah. Sisa percobaan: ${5 - _failCount}.';
+          });
+        }
+      }
+    }
+  }
+
+  void _backspace() {
+    if (_pin.isEmpty || _locked) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lockedMinutes = _locked
+        ? (_lockedUntil!.difference(DateTime.now()).inMinutes + 1)
+        : 0;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Column(children: [
+            const SizedBox(height: 16),
+            const Text('YaFi', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const Text('Selamat datang kembali', style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 24),
+            // Avatar inisial + nama + peran (konsep layar 1).
+            CircleAvatar(
+              radius: 36,
+              backgroundColor: AppColors.navy,
+              child: Text(_initials(_userName), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 26, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 12),
+            Text(_userName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            Text(_userRole, style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 24),
+            // Titik-titik PIN (6).
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(6, (i) => Container(
+                    width: 16, height: 16,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < _pin.length ? AppColors.primary : AppColors.border,
+                    ),
+                  )),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.error, fontSize: 14)),
+            ],
+            if (_locked) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.warning.withOpacity(.12), borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  const Icon(Icons.lock_clock_outlined, color: AppColors.warning),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'PIN terkunci sementara. Coba lagi dalam $lockedMinutes menit, atau masuk dengan kata sandi.',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 24),
+            _keypad(),
+            const SizedBox(height: 20),
+            // Fallback kecil: login kata sandi (konsep layar 1).
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
+              child: const Text('Masuk dengan kata sandi'),
+            ),
+            const Text(
+              'Username + kata sandi hanya saat login pertama kali.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+            const SizedBox(height: 16),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _keypad() {
+    Widget key(String label, {VoidCallback? onTap, IconData? icon}) => SizedBox(
+          width: 76, height: 64,
+          child: InkWell(
+            onTap: (_locked || _busy) ? null : onTap,
+            borderRadius: BorderRadius.circular(32),
+            child: Center(
+              child: icon != null
+                  ? Icon(icon, size: 28, color: (_locked || _busy) ? AppColors.muted : AppColors.primary)
+                  : Text(label, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: (_locked || _busy) ? AppColors.muted : AppColors.navy)),
+            ),
+          ),
+        );
+    final showBio = _bioEnabled && _bioAvailable;
+    return Opacity(
+      opacity: _locked ? .45 : 1,
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [key('1', onTap: () => _onDigit('1')), key('2', onTap: () => _onDigit('2')), key('3', onTap: () => _onDigit('3'))]),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [key('4', onTap: () => _onDigit('4')), key('5', onTap: () => _onDigit('5')), key('6', onTap: () => _onDigit('6'))]),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [key('7', onTap: () => _onDigit('7')), key('8', onTap: () => _onDigit('8')), key('9', onTap: () => _onDigit('9'))]),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          // Sidik jari di sel kiri bawah keypad (konsep layar 1).
+          showBio ? key('', onTap: _tryBiometric, icon: Icons.fingerprint) : const SizedBox(width: 76, height: 64),
+          key('0', onTap: () => _onDigit('0')),
+          key('', onTap: _backspace, icon: Icons.backspace_outlined),
+        ]),
+      ]),
+    );
+  }
+}

@@ -17,22 +17,51 @@ class AppState extends ChangeNotifier {
   static const _kUserId = 'session_user_id';
   static const _kUserName = 'session_user_name';
   static const _kUserEmail = 'session_user_email';
+  static const _kUsername = 'session_username';
   static const _kUserRole = 'session_user_role';
   static const _kUserUnit = 'session_user_unit';
 
-  Future<bool> login(String email, String password) async {
-    final u = await repo.login(email, password);
+  /// Login username + password (v1.2.0: username, bukan email).
+  Future<bool> login(String username, String password) async {
+    final u = await repo.login(username, password);
     if (u == null) return false;
+    await _setSession(u);
+    await repo.loginAudit(u);
+    notifyListeners();
+    return true;
+  }
+
+  /// Masuk sebagai pengguna yang sudah terverifikasi lewat PIN/sidik jari
+  /// (layar buka kunci) — tanpa memeriksa password lagi.
+  Future<void> loginAs(AppUser u) async {
+    await _setSession(u);
+    await repo.loginAudit(u);
+    notifyListeners();
+  }
+
+  Future<void> _setSession(AppUser u) async {
     _user = u;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kUserId, u.id);
     await prefs.setString(_kUserName, u.name);
     await prefs.setString(_kUserEmail, u.email);
+    await prefs.setString(_kUsername, u.username);
     await prefs.setString(_kUserRole, u.role);
-    if (u.unit != null) await prefs.setString(_kUserUnit, u.unit!);
-    await repo.loginAudit(u);
+    if (u.unit != null) {
+      await prefs.setString(_kUserUnit, u.unit!);
+    } else {
+      await prefs.remove(_kUserUnit);
+    }
+  }
+
+  /// Perbarui nama pengguna di sesi (setelah ubah profil) tanpa login ulang.
+  Future<void> refreshUser(AppUser u) async {
+    _user = u;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kUserName, u.name);
+    await prefs.setString(_kUserEmail, u.email);
+    await prefs.setString(_kUsername, u.username);
     notifyListeners();
-    return true;
   }
 
   Future<void> restoreSession() async {
@@ -43,6 +72,7 @@ class AppState extends ChangeNotifier {
       id: id,
       name: prefs.getString(_kUserName) ?? '',
       email: prefs.getString(_kUserEmail) ?? '',
+      username: prefs.getString(_kUsername) ?? '',
       role: prefs.getString(_kUserRole) ?? 'auditor',
       unit: prefs.getString(_kUserUnit),
     );

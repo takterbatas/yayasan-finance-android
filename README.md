@@ -15,23 +15,20 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 > yang diberikan user.
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
-- Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor).
+- Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin.
+- **Layar kunci (v1.2.0):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari). Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi.
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
-  transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode.
-- Transaksi pemasukan/pengeluaran: tambah, cari/filter — langsung Tercatat saat disimpan, tanpa draft/pengajuan.
+  transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode. Kartu Pemasukan/Pengeluaran bisa diketuk → rincian transaksi berfilter.
+- Transaksi pemasukan/pengeluaran: tambah, cari/filter — langsung Tercatat saat disimpan, tanpa draft/pengajuan. Filter lengkap (tanggal/rentang/bulan/rentang bulan/tahun, unit, kategori, jenis, pencarian) tersembunyi di panel Filter; urutkan lewat satu tombol ⇅ + menu dropdown. Pencarian langsung menampilkan hasil + riwayat "Pencarian terakhir" + jumlah hasil.
 - Pencatatan langsung (v1.1.0): transaksi yang disimpan Bendahara langsung
   **Tercatat** — jurnal + saldo langsung bergerak, tanpa persetujuan. Ketua
   Yayasan hanya **Mengetahui** lewat tanda tangan di laporan.
 - Jurnal double-entry seimbang otomatis saat transaksi tercatat (Debit = Kredit).
-- Koreksi transaksi yang sudah tercatat hanya lewat **reversal** (tercatat
-  di audit log, transaksi asal tidak dihapus diam-diam).
+- Koreksi transaksi yang sudah tercatat hanya lewat **reversal oleh Admin** atau **permintaan perubahan/penghapusan ke Admin** (v1.2.0, dengan alasan + audit log) — transaksi asal tidak dihapus diam-diam.
 - Kas & Bank: Kas Tunai, BRI, BNI, BSI, Mandiri + transfer internal
   (bukan pemasukan/pengeluaran).
 - Anggaran tahunan + realisasi + peringatan bila ≥ 90%.
-- Laporan keuangan (v1.1.0: hanya **Grafik → Kesimpulan → Rincian**, tanpa
-  Neraca/Trial Balance/Arus Kas) dalam **3 halaman berganti** tanpa scroll
-  panjang + **Export CSV/PDF/Excel nyata** (file tersimpan/dibagikan dari HP).
-  Ukuran kertas PDF A4/F4 dipilih saat Export PDF.
+- Laporan keuangan (v1.2.0: hub Laporan → **Grafik** (batang/garis + filter harian/mingguan/bulanan/tahunan/rentang), **Analisis Kategori** (total + %, urutkan, klik → rincian), **Rincian Transaksi** (filter lengkap), **Cetak Laporan** (pratinjau PDF) — tanpa Neraca/Trial Balance/Arus Kas, TIDAK ADA laporan 3 halaman) + **Export CSV/PDF/Excel nyata** (file tersimpan/dibagikan dari HP) yang **mengikuti filter aktif**. Semua export PDF memakai kertas **A4** saja.
 - **Piutang, Utang, Rekonsiliasi Kas & Bank** (Phase 5) + **Export PDF &
   Excel nyata** (Phase 6) — lihat IMPLEMENTATION_STATUS.md untuk detail
   v1.0.3 dan v1.1.0.
@@ -43,11 +40,12 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
   untuk Tambah Transaksi, dari semua tab.
 
 ## Akun demo (ditampilkan juga di halaman login)
-| Peran | Email | Password |
+| Peran | Username | Password |
 |---|---|---|
-| Bendahara | bendahara@yayasan.or.id | bendahara123 |
-| Ketua Yayasan | ketua@yayasan.or.id | ketua123 |
-| Auditor (read-only) | auditor@yayasan.or.id | auditor123 |
+| Super Admin | admin | admin123 |
+| Bendahara | bendahara | bendahara123 |
+| Ketua Yayasan | ketua | ketua123 |
+| Auditor (read-only) | auditor | auditor123 |
 
 > Password di atas adalah password demo. Ganti setelah login pertama saat
 > pindah ke Supabase Auth.
@@ -139,9 +137,20 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.2.0 (build 12)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
+Flutter 3.35.7. Spesifikasi Kebutuhan (`REQUIREMENTS_SPEC.md`): login USERNAME,
+layar kunci PIN + sidik jari (PIN salah 5x → kunci 5 menit + wajib kata sandi),
+Profil & Ubah Password, Kelola Pengguna, filter lengkap + export mengikuti
+filter, Grafik batang/garis + filter harian/mingguan/bulanan/tahunan/rentang,
+Analisis Kategori, permintaan edit/hapus ke Admin, loading skeleton. TIDAK ADA
+laporan 3 halaman (dihapus). PDF A4 saja. Desain filter tersembunyi (tombol
+Filter + bottom sheet) dan urutkan satu tombol ⇅ + menu dropdown. DB versi 5
+(migrasi otomatis: username + tabel change_requests).
+
 **v1.1.0 (build 11)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7. Alur persetujuan dihapus (transaksi langsung Tercatat),
-Laporan hanya Grafik → Kesimpulan → Rincian dalam 3 halaman berganti,
+Laporan hanya Grafik → Kesimpulan → Rincian dalam 3 halaman berganti (struktur
+ini DIBATALKAN di v1.2.0),
 Dashboard/Pengaturan diringkas, nama YaFi di semua tempat. DB versi 4
 (migrasi otomatis: status lama → Tercatat).
 

@@ -7,14 +7,29 @@ import 'database.dart';
 /// proyek Supabase dari user) mengimplementasikan interface yang sama,
 /// sehingga UI/provider TIDAK berubah saat pindah ke Supabase.
 abstract class FinanceRepository {
-  Future<AppUser?> login(String emailOrUsername, String password);
+  Future<AppUser?> login(String username, String password);
   Future<List<AppUser>> listUsers();
+  Future<AppUser?> getUserById(String id);
+  // Manajemen pengguna (v1.2.0, hanya Super Admin).
+  Future<String> createUser({required String name, required String username, required String email, required String password, required String role, String? unit, required AppUser by});
+  Future<void> updateUser({required String id, required String name, required String username, required String email, required String role, String? unit, required bool active, required AppUser by});
+  Future<void> updateOwnName(String userId, String name, AppUser by);
+  Future<void> changePassword(String userId, String oldPassword, String newPassword);
+  Future<void> resetPassword(String userId, String newPassword, AppUser by);
   Future<({int income, int expense, int balance})> summary();
   Future<List<({String label, int income, int expense})>> monthly(int year);
   Future<List<Tx>> listTransactions({String filter, String query, String unit});
+  // Filter terpusat (v1.2.0): dipakai Transaksi, Grafik, Analisis, Laporan.
+  Future<List<Tx>> listTransactionsFiltered(TxFilter filter);
+  Future<({int income, int expense, int count})> filteredTotals(TxFilter filter);
   Future<Tx?> getTx(String id);
   Future<String> insertTx(Tx tx, AppUser by);
   Future<void> reverseTx(String txId, AppUser by, {String? note});
+  // Permintaan perubahan transaksi (v1.2.0): edit/hapus lewat Admin.
+  Future<String> submitChangeRequest({required String txId, required String action, required String reason, Map<String, Object?>? newValues, required AppUser by});
+  Future<List<ChangeRequest>> listChangeRequests({String? status});
+  Future<int> pendingChangeRequestCount();
+  Future<void> decideChangeRequest(String id, bool approve, AppUser by, {String? note});
   // Saldo per unit & rekening default (v1.0.9) — Bendahara tidak lagi
   // ditanya rekening; saldo dihitung & ditampilkan per unit.
   Future<({String id, String name})> defaultAccount();
@@ -87,14 +102,29 @@ abstract class FinanceRepository {
 
 class SqliteFinanceRepository implements FinanceRepository {
   final AppDb _db = AppDb.instance;
-  @override Future<AppUser?> login(String e, String p) => _db.login(e, p);
+  @override Future<AppUser?> login(String u, String p) => _db.login(u, p);
   @override Future<List<AppUser>> listUsers() => _db.listUsers();
+  @override Future<AppUser?> getUserById(String id) => _db.getUserById(id);
+  @override Future<String> createUser({required String name, required String username, required String email, required String password, required String role, String? unit, required AppUser by}) =>
+      _db.createUser(name: name, username: username, email: email, password: password, role: role, unit: unit, by: by);
+  @override Future<void> updateUser({required String id, required String name, required String username, required String email, required String role, String? unit, required bool active, required AppUser by}) =>
+      _db.updateUser(id: id, name: name, username: username, email: email, role: role, unit: unit, active: active, by: by);
+  @override Future<void> updateOwnName(String userId, String name, AppUser by) => _db.updateOwnName(userId, name, by);
+  @override Future<void> changePassword(String userId, String oldPassword, String newPassword) => _db.changePassword(userId, oldPassword, newPassword);
+  @override Future<void> resetPassword(String userId, String newPassword, AppUser by) => _db.resetPassword(userId, newPassword, by);
   @override Future<({int income, int expense, int balance})> summary() => _db.summary();
   @override Future<List<({String label, int income, int expense})>> monthly(int y) => _db.monthly(y);
   @override Future<List<Tx>> listTransactions({String filter = 'semua', String query = '', String unit = 'Semua'}) => _db.listTransactions(filter: filter, query: query, unit: unit);
+  @override Future<List<Tx>> listTransactionsFiltered(TxFilter filter) => _db.listTransactionsFiltered(filter);
+  @override Future<({int income, int expense, int count})> filteredTotals(TxFilter filter) => _db.filteredTotals(filter);
   @override Future<Tx?> getTx(String id) => _db.getTx(id);
   @override Future<String> insertTx(Tx tx, AppUser by) => _db.insertTx(tx, by);
   @override Future<void> reverseTx(String id, AppUser by, {String? note}) => _db.reverseTx(id, by, note: note);
+  @override Future<String> submitChangeRequest({required String txId, required String action, required String reason, Map<String, Object?>? newValues, required AppUser by}) =>
+      _db.submitChangeRequest(txId: txId, action: action, reason: reason, newValues: newValues, by: by);
+  @override Future<List<ChangeRequest>> listChangeRequests({String? status}) => _db.listChangeRequests(status: status);
+  @override Future<int> pendingChangeRequestCount() => _db.pendingChangeRequestCount();
+  @override Future<void> decideChangeRequest(String id, bool approve, AppUser by, {String? note}) => _db.decideChangeRequest(id, approve, by, note: note);
   @override Future<({String id, String name})> defaultAccount() => _db.defaultAccount();
   @override Future<int> unitBalance(String unit) => _db.unitBalance(unit);
   @override Future<({List<UnitBalance> units, int total, int opening, int global})> unitBalances() => _db.unitBalances();
