@@ -124,7 +124,12 @@ Seluruh Spesifikasi Kebutuhan (ditranskrip dari 3 foto catatan user,
   lint gaya lama yang sudah ada sebelumnya), `flutter test` 69/69 lolos
   (baru `test/yafi_v120_test.dart`: 24 test — TxFilter kombinasi,
   aggregateSeries, ChangeRequest, RecentSearches, validator username/password, PDF A4).
-- Build APK: (diisi setelah push — nomor run, durasi, ukuran artifact).
+- Build APK: run #88 SUCCESS (head 11ab5321, ~5 mnt, artifact
+  `yayasan-finance-apk` 28.066.140 byte / 26,8 MB, aktif) — terverifikasi
+  via GitHub API 2026-12-09 10:53 WIB. Sidik jari APK dari log run BELUM
+  dibacakan user (harus 42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:
+  D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7). Overwrite install
+  menimpa versi lama BELUM dicoba user.
 
 ## ✅ BARU di v1.1.0+11 — Alur persetujuan DIHAPUS + Laporan disederhanakan + 3 halaman
 > **DIBATALKAN di v1.2.0 (koreksi user 2026-12-09):** struktur Laporan 3
