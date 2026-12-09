@@ -16,7 +16,7 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
 - Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin.
-- **Layar kunci (v1.2.0, DIPERBAIKI v1.2.1, v1.2.2):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari) — termasuk setelah Keluar/tutup aplikasi. Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi. v1.2.2: PIN 4–6 digit konsisten (verifikasi hanya saat digit == panjang PIN), layar kunci diperbesar, sidik jari dicoba mode ketat lalu longgar (biometrik lemah + kunci perangkat) dengan pesan penyebab persis + kartu diagnostik di Keamanan.
+- **Layar kunci (v1.2.0, DIPERBAIKI v1.2.1, v1.2.2, v1.2.3):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari) — termasuk setelah Keluar/tutup aplikasi. Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi. v1.2.2: PIN 4–6 digit konsisten (verifikasi hanya saat digit == panjang PIN), layar kunci diperbesar, sidik jari dicoba mode ketat lalu longgar (biometrik lemah + kunci perangkat) dengan pesan penyebab persis + kartu diagnostik di Keamanan. v1.2.3: akar sidik jari ketemu — MainActivity dulu FlutterActivity (bukan FlutterFragmentActivity) sehingga BiometricPrompt tidak pernah bisa tampil (kode no_fragment_activity); kini MainActivity : FlutterFragmentActivity.
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
   transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode. Kartu Pemasukan/Pengeluaran bisa diketuk → rincian transaksi berfilter.
 - Transaksi pemasukan/pengeluaran: tambah, cari/filter — langsung Tercatat saat disimpan, tanpa draft/pengajuan. Filter lengkap (tanggal/rentang/bulan/rentang bulan/tahun, unit, kategori, jenis, pencarian) tersembunyi di panel Filter; urutkan lewat satu tombol ⇅ + menu dropdown. Pencarian langsung menampilkan hasil + riwayat "Pencarian terakhir" + jumlah hasil.
@@ -137,6 +137,16 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.2.3 (build 15)** — `id.takterbatas.yayasanfinance`. Akar sidik jari
+ketemu dan diperbaiki: MainActivity dulu `FlutterActivity`, kini
+`FlutterFragmentActivity` — sebelumnya BiometricPrompt tidak pernah bisa
+tampil (kode `no_fragment_activity`) sehingga sidik jari tidak pernah bisa
+diaktifkan sejak v1.0.0. Pesan "Aplikasi sedang tidak aktif..." yang
+menyesatkan diganti penjelasan bahwa layar aplikasi tidak bisa menampilkan
+dialog sidik jari. Terverifikasi: `flutter create` TIDAK menimpa
+MainActivity.kt (SHA256 identik). `flutter analyze` 0 error, test 101/101
+hijau (97 lama + 4 baru v1.2.3).
+
 **v1.2.1 (build 13)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7. Spesifikasi Kebutuhan (`REQUIREMENTS_SPEC.md`): login USERNAME,
 layar kunci PIN + sidik jari (PIN salah 5x → kunci 5 menit + wajib kata sandi),

@@ -1,9 +1,59 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.2+14 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.3+15 (dulu: Yayasan Finance)
 
 Status per 2026-12-10. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
 
-## ✅ BARU di v1.2.2+14 — Perbaikan PIN 5/6 digit, layar kunci besar, sidik jari
+## ✅ BARU di v1.2.3+15 — Sidik jari: MainActivity jadi FlutterFragmentActivity
+
+- **AKAR SEBENARNYA SIDIK JARI KETEMU (bukti HP user 2026-12-10, v1.2.2
+  terinstal).** Kartu "Diagnostik perangkat" di layar Keamanan menunjukkan:
+  Perangkat mendukung Ya, Bisa cek biometrik Ya, Biometrik terdeteksi
+  "weak, strong", Pemeriksaan terakhir "aplikasi tidak aktif (kode:
+  no_fragment_activity)". Jadi sensor sidik jari TERLIHAT aplikasi
+  (perbaikan deteksi v1.2.2 berhasil) — yang gagal adalah pemanggilan
+  dialog biometrik itu sendiri. Akar (diverifikasi dari repo):
+  `android/app/src/main/kotlin/id/takterbatas/yayasanfinance/MainActivity.kt`
+  isinya `class MainActivity : FlutterActivity()` — BUKAN
+  FlutterFragmentActivity. `local_auth_android` membutuhkan FragmentActivity
+  untuk menampilkan BiometricPrompt; tanpa itu `authenticate()` SELALU
+  melempar PlatformException `no_fragment_activity`. Inilah penyebab sidik
+  jari tidak pernah bisa diaktifkan sejak v1.0.0, di semua versi — bukan
+  soal izin (sudah ada sejak v1.2.1), bukan soal sensor, bukan soal
+  "belum terdaftar".
+- **PERBAIKAN.** `MainActivity.kt` diubah menjadi:
+  `class MainActivity : FlutterFragmentActivity()` (import
+  `io.flutter.embedding.android.FlutterFragmentActivity`), tanpa perubahan
+  lain di file itu. **Terverifikasi:** `flutter create --platforms=android .`
+  (langkah yang sama dengan workflow) TIDAK mengubah MainActivity.kt yang
+  sudah diperbaiki — SHA256 identik sebelum/sesudah
+  (`3fee0bbc…`); `AndroidManifest.xml` (`0ee367a7…`) dan
+  `android/app/build.gradle.kts` (`a7b612cd…`) juga identik — workflow TIDAK
+  menimpa perbaikan ini. Catatan: `flutter create` lokal sempat membuat
+  ulang `test/widget_test.dart` (template bawaan, merujuk `MyApp` yang tidak
+  ada — file itu TIDAK ada di repo remote, HTTP 404); file itu dihapus
+  lokal supaya `flutter analyze` bersih — bukan bagian dari proyek.
+- **PESAN MENYESATKAN DIPERBAIKI.** Pesan lama untuk kode
+  `no_fragment_activity` / `no_activity` — "Aplikasi sedang tidak aktif
+  saat verifikasi. Buka kembali aplikasi lalu coba lagi." — salah: aplikasi
+  aktif, yang tidak bisa adalah layar aplikasi menampilkan dialog sidik
+  jari. Pesan baru: "Layar aplikasi tidak bisa menampilkan dialog sidik
+  jari (pengaturan aplikasi). (Kode: …) Perbarui YaFi ke versi terbaru lalu
+  coba lagi." Label diagnostik "aplikasi tidak aktif" diganti "dialog sidik
+  jari tidak bisa ditampilkan". Kode mentah tetap ditampilkan di kartu
+  Diagnostik; setelah perbaikan ini kode `no_fragment_activity` seharusnya
+  tidak muncul lagi.
+- **TEST.** 4 test baru v1.2.3 (`test/yafi_v123_test.dart`):
+  `no_fragment_activity` → unavailable + kode mentah dibawa; TIDAK ada
+  percobaan ke-2 (sia-sia bila lingkungan tidak memungkinkan); `no_activity`
+  → unavailable + kode mentah; `authenticate()` (bool) false bila dialog
+  tidak bisa ditampilkan. Total suite: **101/101 hijau** (97 lama + 4 baru).
+  `flutter analyze`: **0 error**.
+- **BELUM TERBUKTI (menunggu user):** sidik jari di perangkat nyata; install
+  menimpa v1.2.1/v1.2.2 tanpa uninstall. User diminta: baca sidik jari APK
+  dari log run (harus `42:D9:F0:55:…:E7`), install v1.2.3 menimpa tanpa
+  uninstall, coba toggle sidik jari di Keamanan.
+
+## ✅ v1.2.2+14 — Perbaikan PIN 5/6 digit, layar kunci besar, sidik jari
 
 - **BUG PIN 5/6 DIGIT DIPERBAIKI (laporan user 2026-12-10).** Layar kunci
   v1.2.1 memverifikasi PIN begitu 4 digit diketik, padahal setup mengizinkan

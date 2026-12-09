@@ -484,7 +484,16 @@ class _SecurityScreenState extends State<SecurityScreen> {
         case BioAuthResult.busy:
           showSnack(context, 'Autentikasi lain sedang berjalan. Tunggu sebentar lalu coba lagi.', error: true);
         case BioAuthResult.unavailable:
-          showSnack(context, 'Aplikasi sedang tidak aktif saat verifikasi. Buka kembali aplikasi lalu coba lagi.', error: true);
+          // v1.2.3: pesan lama ("Aplikasi sedang tidak aktif...") MENYESATKAN
+          // — kode no_fragment_activity berarti layar aplikasi tidak bisa
+          // menampilkan dialog sidik jari karena MainActivity bukan
+          // FragmentActivity. Setelah perbaikan v1.2.3 kode ini seharusnya
+          // tidak muncul lagi; bila muncul, tampilkan kode mentahnya.
+          showSnack(
+            context,
+            'Layar aplikasi tidak bisa menampilkan dialog sidik jari (pengaturan aplikasi).${outcome.code != null ? ' (Kode: ${outcome.code})' : ''} Perbarui YaFi ke versi terbaru lalu coba lagi.',
+            error: true,
+          );
         case BioAuthResult.failed:
           // v1.2.2: tampilkan kode error mentah — JANGAN sembunyikan di
           // balik pesan generik; kode itu yang dibutuhkan untuk diagnosis.
@@ -512,7 +521,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
       BioAuthResult.canceled => 'dibatalkan pengguna',
       BioAuthResult.failed => 'gagal',
       BioAuthResult.busy => 'sibuk (autentikasi lain berjalan)',
-      BioAuthResult.unavailable => 'aplikasi tidak aktif',
+      // v1.2.3: BUKAN "aplikasi tidak aktif" — dialog sidik jari tidak
+      // bisa ditampilkan (dulu: MainActivity bukan FragmentActivity).
+      BioAuthResult.unavailable => 'dialog sidik jari tidak bisa ditampilkan',
     };
     final code = o.code != null ? ' (kode: ${o.code})' : '';
     final fallback = o.usedDeviceCredentialFallback ? ' • mode kompatibilitas' : '';

@@ -149,7 +149,13 @@ enum BioAuthResult {
   canceled, // pengguna membatalkan dialog biometrik
   failed, // verifikasi gagal (tidak cocok / error lain)
   busy, // autentikasi lain sedang berjalan (auth_in_progress)
-  unavailable, // lingkungan tidak memungkinkan (no_activity / no_fragment_activity)
+  // v1.2.3: lingkungan tidak memungkinkan (no_activity /
+  // no_fragment_activity). no_fragment_activity berarti MainActivity
+  // BUKAN FlutterFragmentActivity sehingga BiometricPrompt tidak bisa
+  // ditampilkan — BUKAN "aplikasi sedang tidak aktif". Setelah v1.2.3
+  // (MainActivity : FlutterFragmentActivity) kode ini seharusnya tidak
+  // muncul lagi; kartu Diagnostik tetap menampilkan kode mentahnya.
+  unavailable,
 }
 
 /// Hasil lengkap satu percobaan autentikasi biometrik (v1.2.2). Membawa
@@ -196,6 +202,15 @@ class BioDeviceStatus {
 /// daftar kosong sebagai gerbang; coba authenticate langsung, dan bila
 /// percobaan ketat gagal, coba sekali lagi dengan mode longgar
 /// (biometrik lemah + kredensial perangkat).
+/// v1.2.3 — AKAR KETIGA (bukti dari HP user: Diagnostik menunjukkan
+/// "weak, strong" terdeteksi tapi pemeriksaan terakhir
+/// no_fragment_activity): MainActivity dulu extends FlutterActivity,
+/// padahal local_auth_android butuh FragmentActivity untuk menampilkan
+/// BiometricPrompt. Akibatnya authenticate() SELALU gagal di langkah
+/// menampilkan dialog, di semua versi sejak v1.0.0 — bukan soal izin,
+/// bukan soal sensor. Perbaikan: MainActivity : FlutterFragmentActivity.
+/// (Catatan: useErrorDialogs: false di _attempt tetap dipertahankan —
+/// dialog error sistem tidak boleh menutupi kode aslinya.)
 class BiometricAuth {
   final LocalAuthentication _auth = LocalAuthentication();
 
