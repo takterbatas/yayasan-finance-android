@@ -217,6 +217,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                   fieldViewBuilder: (ctx, controller, focusNode, onSubmit) => TextFormField(
                     controller: controller,
                     focusNode: focusNode,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(hintText: 'Ketik untuk mencari unit / lembaga...'),
                     onChanged: (v) {
                       _unit = v;
@@ -257,6 +258,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     fieldViewBuilder: (ctx, controller, focusNode, onSubmit) => TextFormField(
                       controller: controller,
                       focusNode: focusNode,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(hintText: 'Ketik untuk mencari unit tujuan...'),
                       onChanged: (v) => _toUnit = v,
                     ),
@@ -282,6 +284,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     fieldViewBuilder: (ctx, controller, focusNode, onSubmit) => TextFormField(
                       controller: controller,
                       focusNode: focusNode,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(hintText: 'Ketik untuk mencari kategori...'),
                       onChanged: (v) => _category = v,
                     ),
@@ -290,13 +293,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 // 5) KETERANGAN (opsional)
                 const SizedBox(height: 12),
                 _label('Keterangan (Opsional)'),
-                TextField(controller: _desc, maxLines: 2, decoration: const InputDecoration(hintText: 'mis. beli Kertas F4')),
+                TextField(controller: _desc, maxLines: 2, textInputAction: TextInputAction.next, decoration: const InputDecoration(hintText: 'mis. beli Kertas F4')),
                 // 6) JUMLAH
                 const SizedBox(height: 12),
                 _label('Jumlah (Rp) *'),
                 TextField(
                   controller: _amount,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   inputFormatters: [RupiahInputFormatter()],
                   decoration: const InputDecoration(prefixText: 'Rp '),
                 ),
@@ -308,11 +313,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(12), color: Colors.white),
-                      child: Text(_attachName ?? 'Belum ada file dipilih', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                      child: Text(_attachName ?? 'Belum ada file dipilih', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14)),
                     ),
                   ),
                   const SizedBox(width: 10),
-                  OutlinedButton.icon(onPressed: _pickFile, icon: const Icon(Icons.upload_file_outlined), label: const Text('Pilih File')),
+                  OutlinedButton.icon(onPressed: _pickFile, icon: const Icon(Icons.upload_file_outlined), label: const Text('Pilih File'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48))),
                 ]),
                 const SizedBox(height: 8),
                 const Text('Bukti disimpan sebagai file lokal di HP (path tersimpan di transaksi).', style: TextStyle(fontSize: 12, color: AppColors.muted)),
@@ -322,7 +327,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: AppColors.warning.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
-                    child: Text('Peran ${user.roleLabel} bersifat read-only dan tidak dapat menambah transaksi.', style: const TextStyle(fontSize: 13)),
+                    child: Text('Peran ${user.roleLabel} bersifat read-only dan tidak dapat menambah transaksi.', style: const TextStyle(fontSize: 14)),
                   )
                 else ...[
                   SizedBox(
@@ -346,20 +351,20 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     return InkWell(
       onTap: () => _onTypeChanged(value),
       child: Container(
-        height: 46,
+        height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: selected ? AppColors.primary : AppColors.border),
         ),
-        child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.ink)),
+        child: Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.ink)),
       ),
     );
   }
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
       );
 }

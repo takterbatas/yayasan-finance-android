@@ -61,12 +61,14 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: 'Email atau Username', prefixIcon: Icon(Icons.mail_outline)),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _pass,
               obscureText: _obscure,
+              textInputAction: TextInputAction.done,
               decoration: InputDecoration(
                 labelText: 'Password',
                 prefixIcon: const Icon(Icons.lock_outline),
@@ -83,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: AppColors.error.withOpacity(.08), borderRadius: BorderRadius.circular(10)),
-                child: Text(_error!, style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                child: Text(_error!, style: const TextStyle(color: AppColors.error, fontSize: 14)),
               ),
             ],
             const SizedBox(height: 18),
@@ -96,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     : const Text('Masuk'),
               ),
             ),
-            TextButton(onPressed: () => showSnack(context, 'Hubungi admin yayasan untuk reset password.'), child: const Text('Lupa Password?')),
+            TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => showSnack(context, 'Hubungi admin yayasan untuk reset password.'), child: const Text('Lupa Password?')),
             Row(children: const [
               Expanded(child: Divider()),
               Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('atau', style: TextStyle(color: AppColors.muted))),
@@ -125,7 +127,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: InkWell(
                       onTap: () => _fillDemo(a.$2, a.$3),
-                      child: Text('${a.$1}: ${a.$2} / ${a.$3}', style: const TextStyle(fontSize: 13)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text('${a.$1}: ${a.$2} / ${a.$3}', style: const TextStyle(fontSize: 14)),
+                      ),
                     ),
                   ),
               ]),

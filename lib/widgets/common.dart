@@ -22,7 +22,7 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
     );
   }
 }
@@ -49,10 +49,10 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 14),
             Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const SizedBox(height: 6),
-            Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+            Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: AppColors.muted)),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
-              OutlinedButton.icon(onPressed: onAction, icon: const Icon(Icons.arrow_forward, size: 16), label: Text(actionLabel!)),
+              OutlinedButton.icon(onPressed: onAction, icon: const Icon(Icons.arrow_forward, size: 16), label: Text(actionLabel!), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48))),
             ],
           ]),
         ),
@@ -109,7 +109,7 @@ class LineChartWidget extends StatelessWidget {
       SizedBox(height: 150, child: CustomPaint(painter: _LineChartPainter(data), size: Size.infinite)),
       Padding(
         padding: const EdgeInsets.only(left: 48, right: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 11, color: AppColors.muted))).toList()),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))).toList()),
       ),
     ]);
   }
@@ -137,7 +137,7 @@ class _LineChartPainter extends CustomPainter {
     final w = size.width - padLeft - padX;
     final h = size.height - padTop - padBottom;
     final grid = Paint()..color = AppColors.border..strokeWidth = 1;
-    final labelStyle = const TextStyle(fontSize: 10, color: AppColors.muted);
+    final labelStyle = const TextStyle(fontSize: 12, color: AppColors.muted);
     for (var i = 0; i <= 3; i++) {
       final y = padTop + h * i / 3;
       canvas.drawLine(Offset(padLeft, y), Offset(size.width - padX, y), grid);
@@ -245,7 +245,7 @@ class MonthlyBarChartWidget extends StatelessWidget {
       SizedBox(height: 180, child: CustomPaint(painter: _MonthlyBarChartPainter(data), size: Size.infinite)),
       Padding(
         padding: const EdgeInsets.only(left: 48, right: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 11, color: AppColors.muted))).toList()),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: data.map((d) => Text(d.label, style: const TextStyle(fontSize: 12, color: AppColors.muted))).toList()),
       ),
     ]);
   }
@@ -260,7 +260,7 @@ class _MonthlyBarChartPainter extends CustomPainter {
     final padLeft = 48.0, padX = 8.0, padTop = 10.0, padBottom = 6.0;
     final h = size.height - padTop - padBottom;
     final grid = Paint()..color = AppColors.border..strokeWidth = 1;
-    final labelStyle = const TextStyle(fontSize: 10, color: AppColors.muted);
+    final labelStyle = const TextStyle(fontSize: 12, color: AppColors.muted);
     for (var i = 0; i <= 3; i++) {
       final y = padTop + h * i / 3;
       canvas.drawLine(Offset(padLeft, y), Offset(size.width - padX, y), grid);
@@ -329,8 +329,14 @@ class CategoryDonutWidget extends StatelessWidget {
           child: Stack(alignment: Alignment.center, children: [
             CustomPaint(painter: _CategoryDonutPainter(rows), size: Size(donutSize, donutSize)),
             Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(formatRp(total), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.navy)),
-              const Text('Total', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(formatRp(total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                ),
+              ),
+              const Text('Total', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ]),
         ),
@@ -346,9 +352,9 @@ class CategoryDonutWidget extends StatelessWidget {
             child: Row(children: [
               Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               const SizedBox(width: 6),
-              Expanded(child: Text(e.value.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(e.value.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
               const SizedBox(width: 4),
-              Text('${e.value.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              Text('${e.value.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ]),
           );
         }
@@ -360,13 +366,13 @@ class CategoryDonutWidget extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(e.value.category, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  if (n != null) Text('$n transaksi', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  Text(e.value.category, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  if (n != null) Text('$n transaksi', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                 ]),
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(formatRp(e.value.amount), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                Text('${e.value.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                Text(formatRp(e.value.amount), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text('${e.value.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
               ]),
             ]),
             const SizedBox(height: 5),
@@ -473,7 +479,7 @@ class KpiCard extends StatelessWidget {
         Text(formatRp(value), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: fg)),
         if (caption != null) ...[
           const SizedBox(height: 2),
-          Text(caption!, style: TextStyle(fontSize: 11, color: sub)),
+          Text(caption!, style: TextStyle(fontSize: 12, color: sub)),
         ],
       ]),
     );
@@ -521,16 +527,14 @@ class ChoiceSegment extends StatelessWidget {
                 onTap: () => onChanged(options[i]),
                 borderRadius: BorderRadius.circular(11),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
                   decoration: BoxDecoration(
                     color: selected == options[i] ? AppColors.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (selected == options[i]) const Icon(Icons.check, size: 16, color: Colors.white),
-                    if (selected == options[i]) const SizedBox(width: 5),
-                    Flexible(child: Text(labels[i], textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected == options[i] ? Colors.white : AppColors.ink))),
-                  ]),
+                  child: Center(
+                    child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: selected == options[i] ? Colors.white : AppColors.ink)),
+                  ),
                 ),
               ),
             ),

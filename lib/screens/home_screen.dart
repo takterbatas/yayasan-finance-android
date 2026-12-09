@@ -49,13 +49,18 @@ class _HomeScreenState extends State<HomeScreen> {
         shape: user.canInput ? const CircularNotchedRectangle() : null,
         notchMargin: 6,
         color: Colors.white,
-        child: Row(children: [
+        // Tinggi 80 dp sesuai standar (Material 3 NavigationBar); tiap item
+        // memenuhi seluruh tinggi bar supaya target sentuh jauh di atas 48 dp.
+        child: SizedBox(
+          height: 80,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _navItem(0, Icons.home_outlined, Icons.home, 'Beranda'),
           _navItem(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Transaksi'),
           if (user.canInput) const SizedBox(width: 64), // ruang untuk FAB tengah
           _navItem(2, Icons.bar_chart_outlined, Icons.bar_chart, 'Laporan'),
           _navItem(3, Icons.settings_outlined, Icons.settings, 'Pengaturan'),
-        ]),
+          ]),
+        ),
       ),
     );
   }
@@ -67,14 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _tab = index),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(active ? activeIcon : icon, color: color, size: 24),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
-          ]),
-        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+          Icon(active ? activeIcon : icon, color: color, size: 24),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: active ? FontWeight.w700 : FontWeight.w400)),
+        ]),
       ),
     );
   }
@@ -179,7 +181,20 @@ class _DashboardTabState extends State<DashboardTab> {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snap.hasError) return Center(child: Text('Gagal memuat data: ${snap.error}'));
+            if (snap.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                    const SizedBox(height: 12),
+                    Text('Gagal memuat data: ${snap.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Coba lagi')),
+                  ]),
+                ),
+              );
+            }
             final s = snap.data![0] as ({int income, int expense, int balance});
             final monthly = snap.data![1] as List<({String label, int income, int expense})>;
             final latest = (snap.data![2] as List<Tx>).take(5).toList();
@@ -203,7 +218,7 @@ class _DashboardTabState extends State<DashboardTab> {
                     const SizedBox(width: 12),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(org, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
-                      Text('Periode: ${now.year}', style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text('Periode: ${now.year}', style: const TextStyle(color: AppColors.muted, fontSize: 14)),
                       Text('Masuk sebagai ${user.name} • ${user.roleLabel}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                     ])),
                   ]),
@@ -251,15 +266,15 @@ class _DashboardTabState extends State<DashboardTab> {
                         ...ub.units.map((u) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(children: [
-                                Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 13))),
+                                Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 14))),
                                 Text(formatRp(u.balance),
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
                                         color: u.balance < 0 ? AppColors.error : AppColors.ink)),
                               ]),
                             )),
                         const Divider(height: 16),
                         Row(children: [
-                          const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                          const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
                           Text(formatRp(ub.global), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
                         ]),
                       ]),
@@ -280,13 +295,13 @@ class _DashboardTabState extends State<DashboardTab> {
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Piutang & Utang', style: TextStyle(fontWeight: FontWeight.w700)),
                         Text('Piutang ${formatRp(extra.receivable)} • Utang ${formatRp(extra.payable)}',
-                            style: const TextStyle(fontSize: 13, color: AppColors.navy)),
+                            style: const TextStyle(fontSize: 14, color: AppColors.navy)),
                       ])),
                       if (extra.dueSoon > 0)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(20)),
-                          child: Text('${extra.dueSoon} jatuh tempo ≤7 hari', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                          child: Text('${extra.dueSoon} jatuh tempo ≤7 hari', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                         ),
                       const SizedBox(width: 6),
                       const Icon(Icons.chevron_right, color: AppColors.muted),
@@ -301,23 +316,23 @@ class _DashboardTabState extends State<DashboardTab> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                       const Text('Grafik Keuangan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                      TextButton(onPressed: () => Navigator.pushNamed(context, '/reports'), child: const Text('Lihat Detail >')),
+                      TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pushNamed(context, '/reports'), child: const Text('Lihat Detail >')),
                     ]),
                     LineChartWidget(data: chartData),
                     const SizedBox(height: 4),
-                    Text(chartLabel, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                    Text(chartLabel, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                   ]),
                 ),
               ),
               const SizedBox(height: 16),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text('Transaksi Terbaru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                TextButton(onPressed: () => Navigator.pushNamed(context, '/transactions'), child: const Text('Lihat Semua >')),
+                TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pushNamed(context, '/transactions'), child: const Text('Lihat Semua >')),
               ]),
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.1.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 11, color: AppColors.muted))),
+              const Center(child: Text('YaFi v1.1.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

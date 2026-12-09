@@ -245,7 +245,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(color: _statusColor(r.status).withOpacity(.12), borderRadius: BorderRadius.circular(20)),
-                            child: Text(r.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _statusColor(r.status))),
+                            child: Text(r.status, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _statusColor(r.status))),
                           ),
                         ]),
                         const SizedBox(height: 2),

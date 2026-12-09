@@ -245,7 +245,7 @@ class _PayablesScreenState extends State<PayablesScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(color: _statusColor(p.status).withOpacity(.12), borderRadius: BorderRadius.circular(20)),
-                            child: Text(p.status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _statusColor(p.status))),
+                            child: Text(p.status, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _statusColor(p.status))),
                           ),
                         ]),
                         const SizedBox(height: 2),

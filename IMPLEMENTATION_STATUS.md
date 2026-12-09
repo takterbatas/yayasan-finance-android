@@ -73,6 +73,28 @@ dan SUDAH KELUAR + LAPORAN. Tidak ada persetujuan sama sekali.
   (overwrite belum pernah terbukti berhasil) atau cache launcher. TIDAK ada
   tempelan workflow yang diperlukan. Solusi: install APK v1.1.0 ini
   (backup dulu bila install menolak menimpa), nama akan menjadi YaFi.
+- **Audit Standar Desain (DESIGN_STANDARDS.md, Material Design 3) — v1.1.0:**
+  layar Laporan, Dashboard, Pengaturan, Form Transaksi, Login, dan widget
+  umum diaudit terhadap checklist §10 dan diperbaiki: (a) tipografi — tidak
+  ada teks UI di bawah 12 sp (label sumbu grafik 10 sp dan keterangan 11 sp
+  dinaikkan), teks isi 13 sp → 14 sp (Body Medium) di layar v1.1.0;
+  (b) target sentuh ≥48 dp — indikator titik halaman Laporan (dulu 8×8)
+  kini 48×48, tombol Sebelumnya/Berikutnya & "Lihat" 48 dp, segmen tab
+  48 dp (ikon cek dihapus supaya label "2. Kesimpulan" muat), tab jenis
+  form 46→48 dp, baris akun demo di login 48 dp, tombol aksi empty state
+  & "Pilih File" & "Pulihkan/Hapus Data Contoh" 48 dp; (c) bottom
+  navigation 80 dp (Material 3 NavigationBar) dengan item memenuhi tinggi
+  bar; (d) keyboard — field form & login memakai textInputAction Next/Done
+  (jumlah: Done + tutup keyboard), text field ~56 dp (padding vertikal
+  tema 13→16), judul AppBar 22 sp (Title Large); (e) error state Laporan
+  & Dashboard kini punya tombol "Coba lagi". Pengecualian yang dicatat:
+  tombol dialog sekunder (Batal/Tutup) tetap mengikuti M3 (visual 40 dp,
+  target sentuh 48 dp via tap-target padding); PDF dikecualikan dari lantai
+  12 sp (dokumen cetak, bukan layar); dark mode belum didukung (tema terang
+  tetap). Rotasi: state form dipertahankan otomatis oleh Flutter (tidak ada
+  penanganan khusus yang diperlukan). Ditemukan & diperbaiki juga saat
+  audit: teks Anggaran masih "pengeluaran DISETUJUI" (query-nya sudah
+  benar memakai `tercatat`) → diubah ke "TERCATAT".
 - Verifikasi lokal (Flutter 3.35.7): `flutter analyze` 0 error (0 warning,
   71 info lint gaya lama yang sudah ada sebelumnya), `flutter test` 45/45
   lolos (grup test `canTransition` diganti test status Tercatat; test PDF

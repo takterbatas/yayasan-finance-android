@@ -100,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                   decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
-                  child: Text(user.roleLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                  child: Text(user.roleLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                 ),
               ])),
             ]),
@@ -132,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Backup & Pulihkan Data', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('PENTING sebelum update/uninstall: APK ini masih signing debug, jadi update belum tentu bisa menimpa versi lama — data di HP bisa hilang saat uninstall. Backup dulu, simpan file JSON-nya, lalu Pulihkan setelah install versi baru.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const Text('PENTING sebelum update/uninstall: APK ini masih signing debug, jadi update belum tentu bisa menimpa versi lama — data di HP bisa hilang saat uninstall. Backup dulu, simpan file JSON-nya, lalu Pulihkan setelah install versi baru.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
@@ -149,6 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: _busy ? null : _restore,
                   icon: const Icon(Icons.restore_outlined),
                   label: const Text('Pulihkan Data'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 ),
               ),
               const SizedBox(height: 6),
@@ -163,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('Aplikasi ini dimuat dengan data contoh (42 transaksi tercatat) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const Text('Aplikasi ini dimuat dengan data contoh (42 transaksi tercatat) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
@@ -181,7 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                   icon: const Icon(Icons.delete_forever_outlined),
                   label: const Text('Hapus Data Contoh'),
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.error, minimumSize: const Size.fromHeight(48)),
                 ),
               ),
             ]),
@@ -195,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _sectionHeader(String title) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-        child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.muted, letterSpacing: 1.2)),
+        child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.muted, letterSpacing: 1.2)),
       );
 
   Widget _menu(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool danger = false}) => Card(
@@ -255,7 +256,7 @@ class UsersScreen extends StatelessWidget {
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
-                    child: Text(u.roleLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    child: Text(u.roleLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                   ),
                 ),
               );

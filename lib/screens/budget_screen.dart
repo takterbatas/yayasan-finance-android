@@ -78,7 +78,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(color: (b.over90 ? AppColors.error : AppColors.success).withOpacity(.12), borderRadius: BorderRadius.circular(20)),
-                        child: Text('${b.percent.toStringAsFixed(0)}%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: b.over90 ? AppColors.error : AppColors.success)),
+                        child: Text('${b.percent.toStringAsFixed(0)}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: b.over90 ? AppColors.error : AppColors.success)),
                       ),
                     ]),
                     const SizedBox(height: 4),
@@ -100,7 +100,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         child: const Text('Peringatan: realisasi sudah ≥ 90% dari anggaran.', style: TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                     const SizedBox(height: 4),
-                    const Text('Realisasi = total pengeluaran DISETUJUI pada cakupan anggaran.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                    const Text('Realisasi = total pengeluaran TERCATAT pada cakupan anggaran.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   ]),
                 ),
               );

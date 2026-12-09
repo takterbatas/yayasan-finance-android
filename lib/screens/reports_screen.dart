@@ -351,7 +351,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          if (snap.hasError) return Center(child: Text('Gagal memuat laporan: ${snap.error}'));
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                  const SizedBox(height: 12),
+                  Text('Gagal memuat laporan: ${snap.error}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Coba lagi')),
+                ]),
+              ),
+            );
+          }
           final s = snap.data![0] as ({int income, int expense, int balance});
           final txs = snap.data![1] as List<Tx>;
           final cf = snap.data![2] as ({
@@ -481,8 +494,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   child: Row(children: [
                     const Icon(Icons.info_outline, color: AppColors.warning),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('Belum ada transaksi yang tercatat di $periodLabel. Data terakhir: ${_bulan[latest.month - 1]} ${latest.year}.', style: const TextStyle(fontSize: 13))),
+                    Expanded(child: Text('Belum ada transaksi yang tercatat di $periodLabel. Data terakhir: ${_bulan[latest.month - 1]} ${latest.year}.', style: const TextStyle(fontSize: 14))),
                     TextButton(
+                      style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                       onPressed: () {
                         setState(() {
                           _period = 'Bulanan';
@@ -523,6 +537,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
               child: Row(children: [
                 TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: _page > 0 ? () => _goToPage(_page - 1) : null,
                   icon: const Icon(Icons.chevron_left),
                   label: const Text('Sebelumnya'),
@@ -532,16 +547,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                        SizedBox(
+                          width: 48, height: 48,
                           child: InkWell(
                             onTap: () => _goToPage(i),
-                            child: Container(
-                              width: _page == i ? 22 : 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: _page == i ? AppColors.primary : AppColors.border,
-                                borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(24),
+                            child: Center(
+                              child: Container(
+                                width: _page == i ? 22 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _page == i ? AppColors.primary : AppColors.border,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                               ),
                             ),
                           ),
@@ -550,6 +568,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                 ),
                 TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: _page < 2 ? () => _goToPage(_page + 1) : null,
                   label: const Text('Berikutnya'),
                   icon: const Icon(Icons.chevron_right),
@@ -666,7 +685,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   const SizedBox(height: 12),
                   ..._categoryRows('Pengeluaran', summary.expense, exMonth, counts.expense),
                   const SizedBox(height: 12),
-                  Text(_conclusionText(summary, inMonth, exMonth, balance), style: const TextStyle(fontSize: 13)),
+                  Text(_conclusionText(summary, inMonth, exMonth, balance), style: const TextStyle(fontSize: 14)),
                 ]),
               ),
             ),
@@ -685,15 +704,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ...ub.units.map((u) => Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(children: [
-                          Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 13))),
+                          Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 14))),
                           Text(formatRp(u.balance),
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
                                   color: u.balance < 0 ? AppColors.error : AppColors.ink)),
                         ]),
                       )),
                   const Divider(height: 16),
                   Row(children: [
-                    const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                    const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
                     Text(formatRp(ub.global), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
                   ]),
                 ]),
@@ -772,13 +791,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.category, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  if (n != null) Text('$n transaksi', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  Text(r.category, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  if (n != null) Text('$n transaksi', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                 ]),
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(formatRp(r.amount), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                Text('${r.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                Text(formatRp(r.amount), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                Text('${r.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
               ]),
             ]),
             const SizedBox(height: 5),
@@ -797,8 +816,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('TOTAL $title', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          Text(formatRp(total), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          Text('TOTAL $title', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          Text(formatRp(total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
         ]),
       ),
     ];
@@ -818,16 +837,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.description, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            Text(r.description, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text('${formatTanggal(DateTime.parse(r.date))}${r.unit.isNotEmpty ? ' • ${r.unit}' : ''}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(isIn ? 'D ${formatRp(r.debit)}' : 'K ${formatRp(r.credit)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isIn ? AppColors.teal : AppColors.error)),
+          Text(isIn ? 'D ${formatRp(r.debit)}' : 'K ${formatRp(r.credit)}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: isIn ? AppColors.teal : AppColors.error)),
           const SizedBox(height: 2),
-          Text('Saldo ${formatRp(r.balance)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+          Text('Saldo ${formatRp(r.balance)}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       ]),
     );
