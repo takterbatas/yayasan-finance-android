@@ -23,10 +23,11 @@ const expenseCategories = ['Gaji Guru', 'Honorarium', 'Operasional', 'Pembelian 
 /// penting adalah saldo per Unit dan saldo Global Yayasan.
 /// Nama donatur/penerima & metode pembayaran juga tidak ditanyakan lagi —
 /// yang dicatat hanya keterangan bebas (mis. 'beli Kertas F4').
+/// v1.1.0: transaksi yang disimpan LANGSUNG TERCATAT (tidak ada Draft /
+/// pengajuan persetujuan). Transaksi yang sudah tercatat tidak bisa diedit —
+/// bila salah input, perbaiki lewat Reversal di Detail Transaksi.
 class TransactionFormScreen extends StatefulWidget {
-  /// Jika [existingId] diisi -> mode edit draft.
-  final String? existingId;
-  const TransactionFormScreen({super.key, this.existingId});
+  const TransactionFormScreen({super.key});
   @override
   State<TransactionFormScreen> createState() => _TransactionFormScreenState();
 }
@@ -36,7 +37,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   String _category = incomeCategories.first;
   String _unit = '';
   String _toUnit = '';
-  String? _pairCode; // terisi bila mengedit draft Pindah Saldo
   DateTime _date = DateTime.now();
   final _amount = TextEditingController();
   final _desc = TextEditingController();
@@ -47,8 +47,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   List<String> _expenseCats = expenseCategories;
   bool _loading = true;
   bool _saving = false;
-  Tx? _existing;
-  // Sisa saldo unit (dari transaksi yang sudah disetujui) — ditampilkan
+  // Sisa saldo unit (dari transaksi yang sudah tercatat) — ditampilkan
   // saat input supaya Bendahara tahu batasnya sebelum menyimpan.
   int? _unitBalance;
   bool _loadingBalance = false;
@@ -70,59 +69,18 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       repo.listActiveCategoryNames('pemasukan'),
       repo.listActiveCategoryNames('pengeluaran'),
     ]);
-    _units = results[0] as List<String>;
-    final inc = results[1] as List<String>;
-    final exp = results[2] as List<String>;
+    _units = results[0];
+    final inc = results[1];
+    final exp = results[2];
     if (inc.isNotEmpty) _incomeCats = inc;
     if (exp.isNotEmpty) _expenseCats = exp;
-    if (widget.existingId != null) {
-      _existing = await repo.getTx(widget.existingId!);
-      final t = _existing!;
-      _date = DateTime.parse(t.date);
-      _amount.text = formatRp(t.amount).replaceFirst('Rp ', '');
-      _desc.text = _noteFromDescription(t);
-      _attachPath = t.attachmentPath;
-      _attachName = t.attachmentName;
-      if (t.category == 'Pindah Saldo') {
-        // Edit draft Pindah Saldo: buka sebagai form transfer (kedua kaki
-        // diubah bersamaan lewat updateTransfer).
-        final units = transferPairUnitsOf(t.description);
-        _type = 'transfer';
-        _pairCode = transferPairCodeOf(t.description);
-        _unit = units?.from ?? t.unit;
-        _toUnit = units?.to ?? '';
-        if (!_units.contains(_toUnit)) _units = [..._units, _toUnit];
-      } else {
-        _type = t.type;
-        _category = t.category;
-        _unit = t.unit;
-        // Draft lama boleh memakai kategori/unit yang sudah dinonaktifkan —
-        // tetap tampilkan supaya bisa disimpan kembali.
-        if (!_cats.contains(_category)) _cats.add(_category);
-        if (!_units.contains(_unit)) _units = [..._units, _unit];
-      }
-    } else {
-      _unit = _units.isNotEmpty ? _units.first : '';
-      _toUnit = _units.length > 1 ? _units[1] : _unit;
-    }
+    _unit = _units.isNotEmpty ? _units.first : '';
+    _toUnit = _units.length > 1 ? _units[1] : _unit;
     if (!_isTransfer && !_cats.contains(_category)) _category = _cats.first;
     if (mounted) {
       setState(() => _loading = false);
       _refreshUnitBalance();
     }
-  }
-
-  /// Keterangan bebas dari deskripsi transaksi. Untuk kaki transfer,
-  /// deskripsi diawali '[PS-...] Pindah saldo: A → B' — ambil sisanya
-  /// setelah ' — ' sebagai keterangan.
-  String _noteFromDescription(Tx t) {
-    final d = t.description;
-    if (d == null || d.isEmpty) return '';
-    if (t.category == 'Pindah Saldo') {
-      final idx = d.indexOf(' — ');
-      return idx >= 0 ? d.substring(idx + 3) : '';
-    }
-    return d;
   }
 
   List<String> get _cats => _type == 'pemasukan' ? _incomeCats : _expenseCats;
@@ -166,7 +124,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     _refreshUnitBalance();
   }
 
-  Future<void> _save({required bool submit}) async {
+  /// Simpan — transaksi langsung TERCATAT (v1.1.0). Satu tombol saja.
+  Future<void> _save() async {
     final amount = parseRupiah(_amount.text);
     if (amount <= 0) { showSnack(context, 'Jumlah harus lebih dari Rp 0.', error: true); return; }
     if (_unit.isEmpty) { showSnack(context, 'Pilih unit dari daftar (ketik untuk mencari).', error: true); return; }
@@ -181,20 +140,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         // ---- Pindah Saldo antar UNIT (bukan antar rekening) ----
         if (_toUnit.isEmpty || !_units.contains(_toUnit)) { showSnack(context, 'Pilih unit tujuan dari daftar (ketik untuk mencari).', error: true); return; }
         if (_unit == _toUnit) { showSnack(context, 'Unit asal dan unit tujuan tidak boleh sama.', error: true); return; }
-        if (_pairCode != null) {
-          await repo.updateTransfer(_pairCode!, amount: amount, date: dateStr, note: note, by: user);
-          if (mounted) showSnack(context, 'Draft pindah saldo diperbarui.');
-        } else {
-          await repo.transferBetweenUnits(
-            fromUnit: _unit, toUnit: _toUnit, amount: amount, date: dateStr,
-            note: note, attachmentPath: _attachPath, attachmentName: _attachName,
-            by: user, submit: submit);
-          if (mounted) {
-            showSnack(context, submit
-                ? 'Pindah saldo diajukan untuk persetujuan Ketua.'
-                : 'Draft pindah saldo tersimpan.');
-          }
-        }
+        await repo.transferBetweenUnits(
+          fromUnit: _unit, toUnit: _toUnit, amount: amount, date: dateStr,
+          note: note, attachmentPath: _attachPath, attachmentName: _attachName,
+          by: user);
+        if (mounted) showSnack(context, 'Pindah saldo tercatat.');
         if (mounted) Navigator.pop(context, true);
         return;
       }
@@ -202,33 +152,16 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       // Kategori HARUS dari Master Data (pilih dari daftar/saran) —
       // ketikan bebas yang tidak ada di daftar ditolak supaya data konsisten.
       if (!_cats.contains(_category)) { showSnack(context, 'Pilih kategori dari daftar (ketik untuk mencari).', error: true); return; }
-      String id;
-      if (_existing != null) {
-        final t = Tx(id: _existing!.id, number: _existing!.number, type: _type, category: _category,
-            party: null, unit: _unit, amount: amount,
-            paymentMethod: 'Tunai', accountId: _existing!.accountId, accountName: _existing!.accountName, date: dateStr,
-            description: note,
-            attachmentPath: _attachPath, attachmentName: _attachName,
-            status: 'draft', createdBy: _existing!.createdBy, createdByName: _existing!.createdByName);
-        await repo.updateTxDraft(t, user);
-        id = t.id;
-      } else {
-        final t = Tx(id: '', number: '', type: _type, category: _category,
-            party: null, unit: _unit, amount: amount,
-            // Rekening TIDAK ditanyakan di form (v1.0.9) — insertTx memakai
-            // rekening default di belakang layar.
-            paymentMethod: 'Tunai', accountId: '', accountName: '', date: dateStr,
-            description: note,
-            attachmentPath: _attachPath, attachmentName: _attachName,
-            status: 'draft', createdBy: user.id, createdByName: user.name);
-        id = await repo.insertTx(t, user);
-      }
-      if (submit) {
-        await repo.changeStatus(id, 'diajukan', user);
-        if (mounted) showSnack(context, 'Transaksi diajukan untuk persetujuan.');
-      } else {
-        if (mounted) showSnack(context, 'Draft tersimpan.');
-      }
+      final t = Tx(id: '', number: '', type: _type, category: _category,
+          party: null, unit: _unit, amount: amount,
+          // Rekening TIDAK ditanyakan di form (v1.0.9) — insertTx memakai
+          // rekening default di belakang layar.
+          paymentMethod: 'Tunai', accountId: '', accountName: '', date: dateStr,
+          description: note,
+          attachmentPath: _attachPath, attachmentName: _attachName,
+          status: 'tercatat', createdBy: user.id, createdByName: user.name);
+      await repo.insertTx(t, user);
+      if (mounted) showSnack(context, 'Transaksi tercatat.');
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       // Pesan validasi dari database (mis. saldo unit tidak mencukupi)
@@ -243,9 +176,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user!;
     return Scaffold(
-      appBar: AppBar(title: Text(_existing == null
-          ? 'Tambah Transaksi'
-          : (_isTransfer ? 'Ubah Draft Pindah Saldo' : 'Ubah Draft Transaksi'))),
+      appBar: AppBar(title: const Text('Tambah Transaksi')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -397,19 +328,12 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _saving ? null : () => _save(submit: false),
-                      child: const Text('Simpan sebagai Draft'),
+                      onPressed: _saving ? null : _save,
+                      child: const Text('Simpan'),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _saving ? null : () => _save(submit: true),
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      child: const Text('Simpan & Ajukan Persetujuan'),
-                    ),
-                  ),
+                  const SizedBox(height: 8),
+                  const Text('Transaksi langsung tercatat dan masuk ke laporan — tidak ada persetujuan.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 ],
                 const SizedBox(height: 16),
               ]),

@@ -28,17 +28,6 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     if (mounted) setState(() { _tx = tx; _loading = false; });
   }
 
-  Future<void> _do(String to, {String? note}) async {
-    final user = context.read<AppState>().user!;
-    try {
-      await context.read<AppState>().repo.changeStatus(_tx!.id, to, user, note: note);
-      if (mounted) showSnack(context, 'Status diubah menjadi $to.');
-      await _load();
-    } catch (e) {
-      if (mounted) showSnack(context, '$e', error: true);
-    }
-  }
-
   /// Mengembalikan (dibatalkan, catatan). Catatan boleh kosong.
   Future<({bool cancelled, String? note})> _askNote(String title) async {
     final c = TextEditingController();
@@ -99,9 +88,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Jurnal Double-Entry (dibuat saat disetujui)', style: TextStyle(fontWeight: FontWeight.w700)),
+                const Text('Jurnal Double-Entry (dibuat saat transaksi tercatat)', style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                if (t.status == 'disetujui' || t.status == 'dibatalkan') ...[
+                if (t.status == 'tercatat' || t.status == 'dibatalkan') ...[
                   for (final l in journalFor(t))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
@@ -113,7 +102,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   const Divider(),
                   const Text('Total Debit = Total Kredit (tervalidasi sebelum posting).', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 ] else
-                  const Text('Jurnal dibuat otomatis saat transaksi disetujui. Status saat ini belum disetujui.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                  const Text('Transaksi ini tidak tercatat (data lama yang ditolak) — tidak ada jurnal.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
               ]),
             ),
           ),
@@ -134,52 +123,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          if (t.status == 'draft' && user.canInput) ...[
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.pushNamed(context, '/transaction-form-edit', arguments: t.id).then((_) => _load()), icon: const Icon(Icons.edit_outlined), label: const Text('Ubah'))),
-              const SizedBox(width: 10),
-              Expanded(child: OutlinedButton.icon(
-                onPressed: () async {
-                  final ok = await confirmDialog(context, 'Hapus draft?', 'Draft ${t.number} akan dihapus permanen.');
-                  if (ok == true) {
-                    try {
-                      await context.read<AppState>().repo.deleteTxDraft(t.id, user);
-                      if (mounted) { showSnack(context, 'Draft dihapus.'); Navigator.pop(context, true); }
-                    } catch (e) { if (mounted) showSnack(context, '$e', error: true); }
-                  }
-                },
-                icon: const Icon(Icons.delete_outline), label: const Text('Hapus'), style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-              )),
-            ]),
-            const SizedBox(height: 10),
-            SizedBox(width: double.infinity, child: ElevatedButton(onPressed: () => _do('diajukan'), child: const Text('Ajukan Persetujuan'))),
-          ],
-          if (t.status == 'diajukan') ...[
-            if (user.canApprove)
-              Row(children: [
-                Expanded(child: ElevatedButton(
-                  onPressed: () async {
-                    final r = await _askNote('Setujui transaksi');
-                    if (r.cancelled) return;
-                    await _do('disetujui', note: r.note);
-                  },
-                  child: const Text('Setujui'),
-                )),
-                const SizedBox(width: 10),
-                Expanded(child: OutlinedButton(
-                  onPressed: () async {
-                    final r = await _askNote('Tolak transaksi');
-                    if (r.cancelled) return;
-                    await _do('ditolak', note: r.note);
-                  },
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
-                  child: const Text('Tolak'),
-                )),
-              ])
-            else
-              const Text('Menunggu persetujuan Ketua Yayasan. Anda tidak memiliki hak menyetujui.', style: TextStyle(color: AppColors.muted)),
-          ],
-          if (t.status == 'disetujui' && user.canInput) ...[
+          if (t.status == 'tercatat' && user.canInput) ...[
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
@@ -202,7 +146,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text('Transaksi yang sudah disetujui tidak bisa diedit/dihapus diam-diam.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('Transaksi yang sudah tercatat tidak bisa diedit/dihapus diam-diam. Bila salah input, gunakan Reversal di atas.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
           const SizedBox(height: 16),
         ]),

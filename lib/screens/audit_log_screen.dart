@@ -16,7 +16,7 @@ class AuditLogScreen extends StatelessWidget {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final logs = snap.data!;
-          if (logs.isEmpty) return const EmptyState(icon: Icons.history_outlined, title: 'Belum ada aktivitas', subtitle: 'Aktivitas login, transaksi, dan persetujuan tercatat di sini.');
+          if (logs.isEmpty) return const EmptyState(icon: Icons.history_outlined, title: 'Belum ada aktivitas', subtitle: 'Aktivitas login, transaksi, dan pencatatan tercatat di sini.');
           return ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: logs.length,
@@ -61,7 +61,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final list = snap.data!;
           if (list.isEmpty) {
-            return const EmptyState(icon: Icons.notifications_outlined, title: 'Belum ada notifikasi', subtitle: 'Pengajuan, persetujuan, dan penolakan transaksi akan muncul di sini.');
+            return const EmptyState(icon: Icons.notifications_outlined, title: 'Belum ada notifikasi', subtitle: 'Pencatatan, reversal, dan aktivitas lainnya akan muncul di sini.');
           }
           return ListView.builder(
             padding: const EdgeInsets.all(12),

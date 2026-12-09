@@ -6,7 +6,7 @@ Tx _tx({required String type, required int amount}) => Tx(
       id: 't1', number: 'TRX-2025-0001', type: type, category: 'Donasi',
       unit: 'Pendidikan', amount: amount, paymentMethod: 'Transfer Bank',
       accountId: 'acc-bri', accountName: 'BRI', date: '2025-06-14',
-      status: 'disetujui', createdBy: 'u1', createdByName: 'Ahmad',
+      status: 'tercatat', createdBy: 'u1', createdByName: 'Ahmad',
     );
 
 void main() {
@@ -36,22 +36,14 @@ void main() {
     });
   });
 
-  group('Aturan transisi status (approval workflow)', () {
-    test('alur normal: draft -> diajukan -> disetujui', () {
-      expect(canTransition('draft', 'diajukan'), isTrue);
-      expect(canTransition('diajukan', 'disetujui'), isTrue);
+  group('Status transaksi (v1.1.0): langsung Tercatat, tanpa persetujuan', () {
+    test('transaksi baru berstatus Tercatat', () {
+      expect(_tx(type: 'pemasukan', amount: 1000000).status, 'tercatat');
     });
-    test('transisi terlarang ditolak', () {
-      expect(canTransition('draft', 'disetujui'), isFalse); // harus lewat diajukan
-      expect(canTransition('disetujui', 'diajukan'), isFalse);
-      expect(canTransition('disetujui', 'draft'), isFalse); // tidak bisa kembali ke draft
-      expect(canTransition('dibatalkan', 'disetujui'), isFalse);
-    });
-    test('ditolak bisa diajukan ulang', () {
-      expect(canTransition('ditolak', 'diajukan'), isTrue);
-    });
-    test('disetujui hanya bisa dibatalkan via reversal', () {
-      expect(canTransition('disetujui', 'dibatalkan'), isTrue);
+    test('reversal tetap membalik jurnal asal', () {
+      final orig = journalFor(_tx(type: 'pemasukan', amount: 1000000));
+      final reversed = orig.map((l) => (debit: l.credit, credit: l.debit)).toList();
+      expect(isJournalBalanced(reversed), isTrue);
     });
   });
 

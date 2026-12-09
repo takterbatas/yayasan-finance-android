@@ -9,8 +9,8 @@ const receivableCategories = ['SPP', 'Donasi dijanjikan', 'Infaq', 'Lainnya'];
 
 /// Piutang (Phase 5): daftar, tambah, bayar sebagian, riwayat pembayaran.
 /// Piutang yang belum dibayar TIDAK dihitung sebagai kas/saldo.
-/// Pembayaran dicatat sebagai transaksi pemasukan Diajukan — kas baru
-/// bergerak saat Ketua menyetujui; bila ditolak, sisa dikembalikan.
+/// Pembayaran langsung TERCATAT sebagai transaksi pemasukan — kas masuk
+/// saat itu juga; bila pembayaran dibatalkan lewat reversal, sisa dikembalikan.
 class ReceivablesScreen extends StatefulWidget {
   const ReceivablesScreen({super.key});
   @override
@@ -137,7 +137,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                 onChanged: (v) => setD(() => method = v ?? method),
               ),
               const SizedBox(height: 8),
-              const Text('Pembayaran dibuat sebagai transaksi pemasukan Diajukan — kas baru masuk saat Ketua menyetujui. Bila ditolak, sisa piutang dikembalikan.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const Text('Pembayaran langsung tercatat sebagai transaksi pemasukan — kas masuk saat itu juga. Bila pembayaran dibatalkan lewat reversal, sisa piutang dikembalikan.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
           actions: [
@@ -152,7 +152,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
     try {
       final number = await context.read<AppState>().repo.recordReceivablePayment(
           r.id, amount, date.toIso8601String().substring(0, 10), method, '', user);
-      if (mounted) { showSnack(context, 'Pembayaran dicatat: $number (menunggu persetujuan Ketua).'); setState(() {}); }
+      if (mounted) { showSnack(context, 'Pembayaran tercatat: $number.'); setState(() {}); }
     } catch (e) {
       if (mounted) showSnack(context, 'Gagal mencatat pembayaran: $e', error: true);
     }
@@ -184,7 +184,7 @@ class _ReceivablesScreenState extends State<ReceivablesScreen> {
                     Expanded(child: Text('${formatTanggal(DateTime.parse(p.date))} • ${p.paymentMethod} • ${p.accountName}')),
                     Text(formatRp(p.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(width: 6),
-                    StatusChip(p.status == 'disetujui' ? 'disetujui' : (p.status == 'ditolak' ? 'ditolak' : 'diajukan')),
+                    StatusChip(p.status == 'dibatalkan' ? 'dibatalkan' : (p.status == 'ditolak' ? 'ditolak' : 'tercatat')),
                   ]),
                 )),
           ]),

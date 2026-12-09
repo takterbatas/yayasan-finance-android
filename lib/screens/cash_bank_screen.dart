@@ -84,7 +84,7 @@ class _CashBankScreenState extends State<CashBankScreen> {
               const SizedBox(height: 8),
               TextField(controller: noteC, decoration: const InputDecoration(labelText: 'Catatan (Opsional)')),
               const SizedBox(height: 8),
-              const Text('Rekonsiliasi HANYA mencatat selisih — saldo aplikasi TIDAK diubah. Perbaikan saldo hanya lewat transaksi koreksi yang disetujui.',
+              const Text('Rekonsiliasi HANYA mencatat selisih — saldo aplikasi TIDAK diubah. Perbaikan saldo hanya lewat transaksi koreksi yang tercatat (reversal).',
                   style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
@@ -129,7 +129,7 @@ class _CashBankScreenState extends State<CashBankScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Total Kas & Bank', style: TextStyle(color: Colors.white70)),
                 Text(formatRp(total), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-                const Text('Saldo berjalan dihitung dari transaksi yang disetujui.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                const Text('Saldo berjalan dihitung dari transaksi yang tercatat.', style: TextStyle(color: Colors.white70, fontSize: 12)),
               ]),
             ),
             const SizedBox(height: 12),

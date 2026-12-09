@@ -4,16 +4,17 @@ import '../core/theme.dart';
 import '../data/report_pdf.dart';
 import '../models/models.dart';
 
-/// Chip status transaksi.
+/// Chip status transaksi (v1.1.0): hanya 'Tercatat' untuk transaksi baru.
+/// 'Ditolak'/'Dibatalkan' hanya untuk data lama / reversal. Nilai lama
+/// 'disetujui' (dari backup/migrasi) dipetakan ke Tercatat.
 class StatusChip extends StatelessWidget {
   final String status;
   const StatusChip(this.status, {super.key});
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      'draft' => ('Draft', AppColors.muted),
-      'diajukan' => ('Diajukan', AppColors.warning),
-      'disetujui' => ('Disetujui', AppColors.success),
+      'tercatat' => ('Tercatat', AppColors.success),
+      'disetujui' => ('Tercatat', AppColors.success), // nilai lama
       'ditolak' => ('Ditolak', AppColors.error),
       'dibatalkan' => ('Dibatalkan', AppColors.error),
       _ => (status, AppColors.muted),
@@ -229,7 +230,7 @@ class MonthlyBarChartWidget extends StatelessWidget {
       return EmptyState(
         icon: Icons.bar_chart_outlined,
         title: 'Belum ada grafik',
-        subtitle: 'Tidak ada transaksi yang disetujui pada periode ini, jadi belum ada yang bisa digambarkan.',
+        subtitle: 'Tidak ada transaksi yang tercatat pada periode ini, jadi belum ada yang bisa digambarkan.',
         actionLabel: emptyActionLabel,
         onAction: onEmptyAction,
       );
@@ -301,7 +302,10 @@ class CategoryDonutWidget extends StatelessWidget {
   final List<({String category, int amount, double percent})> rows;
   final int total;
   final Map<String, int>? counts;
-  const CategoryDonutWidget({super.key, required this.title, required this.rows, required this.total, this.counts});
+  /// Mode ringkas (v1.1.0): donat lebih kecil + legenda hanya nama & %,
+  /// supaya dua donat bisa berdampingan di halaman Grafik tanpa scroll.
+  final bool compact;
+  const CategoryDonutWidget({super.key, required this.title, required this.rows, required this.total, this.counts, this.compact = false});
   @override
   Widget build(BuildContext context) {
     if (rows.isEmpty || total <= 0) {
@@ -315,14 +319,15 @@ class CategoryDonutWidget extends StatelessWidget {
         ),
       ]);
     }
+    final donutSize = compact ? 110.0 : 150.0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Center(
         child: SizedBox(
-          width: 150, height: 150,
+          width: donutSize, height: donutSize,
           child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(painter: _CategoryDonutPainter(rows), size: const Size(150, 150)),
+            CustomPaint(painter: _CategoryDonutPainter(rows), size: Size(donutSize, donutSize)),
             Column(mainAxisSize: MainAxisSize.min, children: [
               Text(formatRp(total), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.navy)),
               const Text('Total', style: TextStyle(fontSize: 11, color: AppColors.muted)),
@@ -334,6 +339,19 @@ class CategoryDonutWidget extends StatelessWidget {
       ...rows.asMap().entries.map((e) {
         final color = categoryPalette[e.key % categoryPalette.length];
         final n = counts?[e.value.category];
+        if (compact) {
+          // Legenda ringkas: nama + % saja (1 baris per kategori).
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(children: [
+              Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Expanded(child: Text(e.value.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+              const SizedBox(width: 4),
+              Text('${e.value.percent.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          );
+        }
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Column(children: [

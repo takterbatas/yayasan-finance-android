@@ -107,11 +107,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        _sectionHeader('Akun & Peran'),
         _menu(context, Icons.person_outline, 'Profil Saya', () => _info(context, 'Profil Saya', 'Nama: ${user.name}\nEmail: ${user.email}\nPeran: ${user.roleLabel}\n\nPengubahan profil dan password menyusul di fase berikutnya (saat ini akun demo lokal).')),
         _menu(context, Icons.group_outlined, 'Kelola Pengguna', () => Navigator.pushNamed(context, '/users')),
+        _sectionHeader('Kelola Yayasan'),
         _menu(context, Icons.category_outlined, 'Master Data', () => Navigator.pushNamed(context, '/master-data')),
         _menu(context, Icons.business_outlined, 'Profil Yayasan', () => Navigator.pushNamed(context, '/org-profile')),
         _menu(context, Icons.account_balance_outlined, 'Rekening Bank', () => Navigator.pushNamed(context, '/cash-bank')),
+        _sectionHeader('Aplikasi'),
         _menu(context, Icons.notifications_outlined, 'Notifikasi', () => Navigator.pushNamed(context, '/notifications')),
         _menu(context, Icons.security_outlined, 'Keamanan', () => _info(context, 'Keamanan', '• Login memakai akun lokal (SQLite) di Phase 1.\n• Password demo WAJIB diganti saat pindah ke Supabase Auth.\n• Audit log tidak bisa dihapus dari aplikasi.\n• Jangan bagikan password akun demo.')),
         _menu(context, Icons.info_outline, 'Tentang Aplikasi', () => _about(context)),
@@ -149,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text('Backup berisi semua transaksi, jurnal, kas/bank, anggaran, persetujuan, dan audit log. Akun pengguna tidak ikut (akun demo sudah ada di instalasi baru). Pulihkan MENGGANTI semua data saat ini dengan isi backup.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const Text('Backup berisi semua transaksi, jurnal, kas/bank, anggaran, dan audit log. Akun pengguna tidak ikut (akun demo sudah ada di instalasi baru). Pulihkan MENGGANTI semua data saat ini dengan isi backup.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
             ]),
           ),
         ),
@@ -160,7 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('Aplikasi ini dimuat dengan data contoh (40 transaksi disetujui + 2 diajukan) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+              const Text('Aplikasi ini dimuat dengan data contoh (42 transaksi tercatat) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 13, color: AppColors.muted)),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
@@ -185,10 +188,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.0.9 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.1.0 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
+
+  Widget _sectionHeader(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+        child: Text(title.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.muted, letterSpacing: 1.2)),
+      );
 
   Widget _menu(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool danger = false}) => Card(
         child: ListTile(
@@ -212,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const YayasanLogo(size: 64),
           SizedBox(height: 10),
           Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text('v1.0.9 (build 10)', style: TextStyle(color: AppColors.muted)),
+          Text('v1.1.0 (build 11)', style: TextStyle(color: AppColors.muted)),
           SizedBox(height: 8),
           Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
         ]),

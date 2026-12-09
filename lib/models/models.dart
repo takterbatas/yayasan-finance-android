@@ -13,7 +13,6 @@ class AppUser {
 
   bool get isAuditor => role == 'auditor';
   bool get canInput => role == 'bendahara' || role == 'unit_admin' || role == 'super_admin';
-  bool get canApprove => role == 'ketua' || role == 'super_admin';
   bool get canManageUsers => role == 'super_admin';
   /// Kelola Master Data (kategori, unit, rekening):
   /// Super Admin dan Ketua. Bendahara/Auditor hanya lihat.
@@ -54,7 +53,7 @@ class Tx {
   final String? description;
   final String? attachmentPath;
   final String? attachmentName;
-  final String status; // draft | diajukan | disetujui | ditolak | dibatalkan
+  final String status; // tercatat | ditolak (data lama) | dibatalkan (reversal)
   final String createdBy;
   final String createdByName;
   final int isSeed; // 1 = data contoh (bisa dihapus dari Pengaturan)
@@ -103,25 +102,11 @@ class Budget {
   final String category;
   final int year;
   final int amount;
-  final int realized; // dihitung: total pengeluaran DISETUJUI pada cakupan anggaran
+  final int realized; // dihitung: total pengeluaran TERCATAT pada cakupan anggaran
   const Budget({required this.id, required this.unit, required this.category, required this.year, required this.amount, this.realized = 0});
   int get remaining => amount - realized;
   double get percent => amount <= 0 ? 0 : realized / amount * 100;
   bool get over90 => percent >= 90;
-}
-
-class Approval {
-  final String id;
-  final String txId;
-  final String txNumber;
-  final String approverId;
-  final String approverName;
-  final String decision; // disetujui | ditolak
-  final String? note;
-  final String prevStatus;
-  final String newStatus;
-  final String createdAt;
-  const Approval({required this.id, required this.txId, required this.txNumber, required this.approverId, required this.approverName, required this.decision, this.note, required this.prevStatus, required this.newStatus, required this.createdAt});
 }
 
 class AuditLog {
@@ -148,7 +133,7 @@ class AppNotification {
 }
 
 /// Status piutang/utang — dihitung murni dari angka + tanggal, dipakai
-/// UI dan test (single source of truth, seperti canTransition).
+/// UI dan test (single source of truth).
 /// Lunas bila sisa 0; Jatuh Tempo bila lewat tanggal dan masih ada sisa;
 /// Sebagian bila sudah ada pembayaran tapi belum lunas; selain itu Belum Lunas.
 String debtStatus(int total, int paid, String dueDate, {DateTime? today}) {
@@ -195,8 +180,8 @@ class ReceivablePayment {
   final String paymentMethod;
   final String accountId;
   final String accountName;
-  final String? txId; // transaksi pemasukan terkait (status Diajukan s.d. Disetujui)
-  final String status; // diajukan | disetujui | ditolak | dibatalkan
+  final String? txId; // transaksi pemasukan terkait (langsung Tercatat)
+  final String status; // tercatat | ditolak (data lama) | dibatalkan
   final String createdByName;
   const ReceivablePayment({required this.id, required this.receivableId, required this.amount, required this.date, required this.paymentMethod, required this.accountId, required this.accountName, this.txId, required this.status, required this.createdByName});
 }
@@ -226,8 +211,8 @@ class PayablePayment {
   final String paymentMethod;
   final String accountId;
   final String accountName;
-  final String? txId; // transaksi pengeluaran terkait
-  final String status;
+  final String? txId; // transaksi pengeluaran terkait (langsung Tercatat)
+  final String status; // tercatat | ditolak (data lama) | dibatalkan
   final String createdByName;
   const PayablePayment({required this.id, required this.payableId, required this.amount, required this.date, required this.paymentMethod, required this.accountId, required this.accountName, this.txId, required this.status, required this.createdByName});
 }
@@ -256,9 +241,9 @@ bool isInternalTransfer(String category) =>
 
 /// Kode pasangan pindah saldo antar unit (v1.0.9). Ditulis di deskripsi
 /// kedua kaki transfer, mis. '[PS-2026-0001] Pindah saldo: MTs Al-Ihsan
-/// → MA Al-Ihsan'. Kedua kaki memakai kode yang sama supaya persetujuan,
-/// penolakan, ubah, hapus, dan reversal selalu berlaku untuk PASANGAN
-/// (atomik) — tanpa menambah kolom skema database.
+/// → MA Al-Ihsan'. Kedua kaki memakai kode yang sama supaya pencatatan dan
+/// reversal selalu berlaku untuk PASANGAN (atomik) — tanpa menambah kolom
+/// skema database.
 String transferPairCode(String txNumber) => 'PS-${txNumber.substring(4)}';
 
 /// Ambil kode pasangan dari deskripsi transaksi (null bila bukan kaki transfer).
@@ -280,7 +265,7 @@ String? transferPairCodeOf(String? description) {
 /// Satu baris saldo per unit (murni - bisa diuji).
 typedef UnitBalance = ({String unit, int income, int expense, int balance});
 
-/// Hitung saldo per unit dari transaksi DISETUJUI (murni - bisa diuji).
+/// Hitung saldo per unit dari transaksi TERCATAT (murni - bisa diuji).
 /// - [units] = unit aktif dari Master Data: SELALU tampil, walau saldonya 0.
 /// - Unit lain yang muncul di transaksi tapi tidak ada di Master Data
 ///   (mis. nama unit lama pada data contoh: 'Pendidikan', 'Sosial',
@@ -289,7 +274,7 @@ typedef UnitBalance = ({String unit, int income, int expense, int balance});
 /// - Pindah Saldo antar unit TETAP dihitung (kaki keluar mengurangi unit
 ///   asal, kaki masuk menambah unit tujuan; bersih global nol), begitu pula
 ///   reversal-nya. Jadi total semua baris = pemasukan − pengeluaran yang
-///   disetujui = saldo global (bila saldo awal rekening 0; bila ada saldo
+///   tercatat = saldo global (bila saldo awal rekening 0; bila ada saldo
 ///   awal, selisihnya = total saldo awal — lihat `unitBalances` di database).
 List<UnitBalance> unitBalancesFromRows(
     List<({String unit, String type, int amount})> rows, List<String> units) {
@@ -322,20 +307,6 @@ List<UnitBalance> unitBalancesFromRows(
   return out;
 }
 
-/// Aturan transisi status transaksi (single source of truth, dipakai UI + test).
-/// Draft -> diajukan -> disetujui/ditolak. Disetujui -> dibatalkan HANYA via reversal.
-bool canTransition(String from, String to) {
-  return switch ((from, to)) {
-    ('draft', 'diajukan') => true,
-    ('draft', 'dibatalkan') => true,
-    ('diajukan', 'disetujui') => true,
-    ('diajukan', 'ditolak') => true,
-    ('ditolak', 'diajukan') => true,
-    ('disetujui', 'dibatalkan') => true, // hanya lewat reversal (dicatat di audit log)
-    _ => false,
-  };
-}
-
 /// Validasi jurnal double-entry: total debit HARUS sama dengan total kredit.
 bool isJournalBalanced(List<({int debit, int credit})> lines) {
   var d = 0, c = 0;
@@ -347,7 +318,7 @@ bool isJournalBalanced(List<({int debit, int credit})> lines) {
   return d > 0 && d == c;
 }
 
-/// Jurnal untuk satu transaksi yang disetujui.
+/// Jurnal untuk satu transaksi yang tercatat.
 /// Pemasukan: Debit Kas/Bank, Kredit Pendapatan.
 /// Pengeluaran: Debit Beban, Kredit Kas/Bank.
 List<({String account, int debit, int credit})> journalFor(Tx tx) {

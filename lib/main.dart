@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'providers/app_state.dart';
 import 'screens/audit_log_screen.dart';
-import 'screens/approvals_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/cash_bank_screen.dart';
 import 'screens/home_screen.dart';
@@ -46,7 +45,6 @@ class YayasanFinanceApp extends StatelessWidget {
         '/transactions': (_) => const TransactionsScreen(standalone: true),
         '/reports': (_) => const ReportsScreen(),
         '/transaction-form': (_) => const TransactionFormScreen(),
-        '/approvals': (_) => const ApprovalsScreen(),
         '/budgets': (_) => const BudgetScreen(),
         '/cash-bank': (_) => const CashBankScreen(),
         '/receivables': (_) => const ReceivablesScreen(),
@@ -61,10 +59,6 @@ class YayasanFinanceApp extends StatelessWidget {
         if (settings.name == '/transaction-detail') {
           final id = settings.arguments as String;
           return MaterialPageRoute(builder: (_) => TransactionDetailScreen(txId: id));
-        }
-        if (settings.name == '/transaction-form-edit') {
-          final id = settings.arguments as String;
-          return MaterialPageRoute(builder: (_) => TransactionFormScreen(existingId: id));
         }
         return null;
       },

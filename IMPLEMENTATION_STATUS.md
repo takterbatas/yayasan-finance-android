@@ -1,7 +1,82 @@
-# IMPLEMENTATION_STATUS — YaFi v1.0.9+10 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.1.0+11 (dulu: Yayasan Finance)
 
-Status per 2026-12-08. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
+Status per 2026-12-09. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.1.0+11 — Alur persetujuan DIHAPUS + Laporan disederhanakan + 3 halaman
+Koreksi besar user (2026-12-09): aplikasi ini PENCATATAN dana yang SUDAH MASUK
+dan SUDAH KELUAR + LAPORAN. Tidak ada persetujuan sama sekali.
+- **Transaksi langsung TERCATAT.** Status Draft/Diajukan/Disetujui/Ditolak
+  tidak lagi dipakai. Transaksi yang disimpan Bendahara langsung final:
+  jurnal double-entry + pergerakan kas diposting SEKALIGUS dalam satu
+  transaksi DB (atomik) di `insertTx` / `transferBetweenUnits` /
+  `recordReceivablePayment` / `recordPayablePayment` (helper baru
+  `_postJournalAndCash`). Layar/menu Persetujuan, badge "menunggu
+  persetujuan", tombol Setujui/Tolak, dan semua teks Diajukan/Disetujui
+  dihapus dari UI, laporan, PDF, Excel, dan CSV. File
+  `lib/screens/approvals_screen.dart` DIHAPUS; route `/approvals` dan
+  `/transaction-form-edit` dihapus. `changeStatus`, `_applyStatus`,
+  `_syncPaymentLink`, `updateTxDraft`, `deleteTxDraft`, `updateTransfer`,
+  `canTransition`, `canApprove`, dan model `Approval` dihapus.
+  `summary()` tidak lagi mengembalikan `pending`.
+- **Migrasi DB versi 3 → 4 (`_migrateToV4`):** `disetujui` → `tercatat`;
+  `draft`/`diajukan` → `tercatat` + jurnal & pergerakan kas DITERAPKAN
+  (tanpa validasi saldo unit di migrasi); `ditolak` DIBIARKAN (historis,
+  kas tidak pernah bergerak, tidak dihitung di mana pun). Pembayaran
+  piutang/utang `diajukan`/`disetujui` → `tercatat`. Skema tabel TIDAK
+  berubah (kolom status tetap ada). `importBackup` juga menjalankan
+  normalisasi yang sama supaya backup lama (status lama) tetap konsisten.
+- **Pembayaran Piutang/Utang langsung Tercatat** saat dibayar (kas bergerak
+  saat itu juga). Status piutang/utang (Belum Lunas/Sebagian/Lunas) tetap.
+- **Reversal TETAP ADA** untuk koreksi kesalahan input (dengan alasan +
+  audit log). Kini hanya berlaku untuk transaksi `tercatat`; bila transaksi
+  asal adalah pembayaran piutang/utang, sisa dikembalikan lewat
+  `_restorePaymentLink`.
+- **Peran disederhanakan:** Bendahara = input + laporan; Ketua = Mengetahui
+  (hanya tanda tangan "Mengetahui" di laporan — TIDAK ada tombol/fitur
+  persetujuan baru dalam bentuk apa pun); Admin/Super Admin = Master Data +
+  pengguna; Auditor tetap read-only. Akun demo tetap 4.
+- **Validasi saldo unit TETAP:** pengeluaran ≤ saldo unit, dicek atomik di
+  dalam transaksi DB saat pencatatan.
+- **Data contoh berubah:** 42 transaksi kini semuanya `tercatat` (2 transaksi
+  Juni yang dulu menunggu persetujuan ikut tercatat + jurnal + saldo).
+  Total baru: pemasukan Rp 247.250.000, pengeluaran Rp 191.720.000, saldo
+  Rp 55.530.000 (BRI 31.200.000, BNI 20.000.000, Kas 4.330.000).
+- **LAPORAN DISEDERHANAKAN — hanya 3 hal, urutan Grafik → Kesimpulan →
+  Rincian.** Neraca, Trial Balance, Arus Kas, Buku Besar, dan donat
+  Realisasi Anggaran DIHAPUS dari layar Laporan, PDF, Excel, dan CSV.
+  Metode `balanceSheet`, `ledgerLines`, `trialBalance` dihapus dari
+  database + repository; `cashFlow` dipertahankan HANYA untuk saldo awal
+  periode di Rincian. Kop, TTD (Ketua "Mengetahui", Bendahara), periode
+  Bulanan/Semester/Tahunan, dan pilihan kertas A4/F4 TETAP. Excel kini 2
+  sheet: Kesimpulan + Rincian (debet/kredit/saldo berjalan).
+- **LAPORAN JADI 3 HALAMAN BERGANTI (tanpa scroll panjang).** Layar Laporan
+  bukan lagi satu `SingleChildScrollView` panjang, melainkan tab di atas
+  (1. Grafik, 2. Kesimpulan, 3. Rincian) + `PageView` (bisa swipe) + tombol
+  Sebelumnya/Berikutnya + indikator titik di bawah. Tiap halaman hanya satu
+  bagian; yang boleh scroll internal hanyalah daftar (Rincian Transaksi,
+  dan daftar kategori/unit bila sangat panjang). Donat kategori di halaman
+  Grafik berdampingan dalam mode ringkas (`CategoryDonutWidget compact`).
+  Pilihan kertas A4/F4 pindah ke dialog saat Export PDF (tidak lagi
+  memakan tempat di header). Export PDF/Excel/CSV pindah ke menu di AppBar.
+  Data dimuat sekali dan di-cache (pindah halaman tidak memuat ulang).
+- **Dashboard & Pengaturan diringkas juga:** kartu "Saldo per Unit" di
+  Dashboard menjadi `ExpansionTile` (dilipat, total global tetap terlihat);
+  menu Pengaturan dikelompokkan (Akun & Peran / Kelola Yayasan / Aplikasi).
+- **Nama aplikasi YaFi — hasil penyelidikan:** label repo SUDAH "YaFi" sejak
+  v1.0.7 — `AndroidManifest.xml` di repo (`android:label="YaFi"`), judul
+  `MaterialApp`, splash, login, drawer, dan PDF semuanya sudah YaFi, dan
+  string "Yayasan Finansial" TIDAK ADA di repo. Workflow menjalankan
+  `flutter create --platforms=android .` TANPA `--overwrite`, dan Flutter
+  tanpa flag itu TIDAK menimpa file yang sudah ada — jadi workflow BUKAN
+  penyebabnya. Penyebab paling mungkin: HP user masih menjalankan APK lama
+  (overwrite belum pernah terbukti berhasil) atau cache launcher. TIDAK ada
+  tempelan workflow yang diperlukan. Solusi: install APK v1.1.0 ini
+  (backup dulu bila install menolak menimpa), nama akan menjadi YaFi.
+- Verifikasi lokal (Flutter 3.35.7): `flutter analyze` 0 error (0 warning,
+  71 info lint gaya lama yang sudah ada sebelumnya), `flutter test` 45/45
+  lolos (grup test `canTransition` diganti test status Tercatat; test PDF
+  40 transaksi A4 & F4 tetap hijau dengan format baru).
 
 ## ✅ BARU di v1.0.9+10 — Form transaksi disederhanakan + saldo per Unit
 Alur input Bendahara (persis permintaan user): Tambah Transaksi → pilih jenis
@@ -23,10 +98,12 @@ Pemasukan / Pengeluaran / Pindah Saldo → tanggal → Unit → Kategori → Ket
   `summary()`/Neraca (identitas: saldo rekening = saldo awal + arus transaksi
   disetujui) — Dashboard, Laporan, dan Neraca konsisten dari data yang sama.
   Unit Master Data bersaldo 0 tetap tampil; unit lama dari data contoh ikut
-  tampil supaya totalnya = saldo global.
+  tampil supaya totalnya = saldo global. (v1.1.0: hitungan memakai transaksi
+  Tercatat, bukan lagi Disetujui.)
 - **Pindah Saldo = pindah antar UNIT** (bukan antar rekening): pilih Unit Asal →
   Unit Tujuan → jumlah → simpan. Saldo global tidak berubah; unit asal
-  berkurang, unit tujuan bertambah. Tetap butuh persetujuan Ketua.
+  berkurang, unit tujuan bertambah. (v1.1.0: langsung Tercatat, tidak butuh
+  persetujuan Ketua lagi.)
   **Dipilih 2 transaksi berpasangan** (bukan 1 transaksi dengan kolom unit
   asal/tujuan) karena: (1) TANPA mengubah skema database — `Tx` hanya punya
   satu kolom `unit`; (2) jurnal yang sudah ada langsung konsisten — tiap kaki
@@ -43,13 +120,13 @@ Pemasukan / Pengeluaran / Pindah Saldo → tanggal → Unit → Kategori → Ket
   uang masuk/keluar yayasan), tapi TETAP dihitung di saldo per unit dan tetap
   muncul di rincian debet/kredit.
 - **Validasi saldo unit (tanpa pengecualian, semua peran):** pengeluaran tidak
-  boleh melebihi saldo unit. Dicek di `insertTx`, `updateTxDraft`, saat
-  persetujuan di `_applyStatus` (cek ulang atomik di dalam transaksi DB, karena
-  saldo bisa berubah sejak draft dibuat), `transferBetweenUnits`,
-  `updateTransfer`, dan `recordPayablePayment`. Pesan error menyebut saldo
-  tersedia vs dibutuhkan. Sisa saldo unit ditampilkan live di form saat unit
-  dipilih. Reversal DIKECUALIKAN (koreksi harus tetap bisa dilakukan walau
-  saldo sementara tidak cukup).
+  boleh melebihi saldo unit. Dicek atomik di dalam transaksi DB di `insertTx`,
+  `transferBetweenUnits`, dan `recordPayablePayment` (v1.1.0:
+  `updateTxDraft`, `_applyStatus`, dan `updateTransfer` sudah dihapus bersama
+  alur persetujuan/draft). Pesan error menyebut saldo tersedia vs dibutuhkan.
+  Sisa saldo unit ditampilkan live di form saat unit dipilih. Reversal
+  DIKECUALIKAN (koreksi harus tetap bisa dilakukan walau saldo sementara
+  tidak cukup).
 - **Dialog bayar Piutang/Utang** juga tidak lagi menanyakan rekening (pakai
   rekening default; `recordReceivablePayment`/`recordPayablePayment` menerima
   accountId kosong).

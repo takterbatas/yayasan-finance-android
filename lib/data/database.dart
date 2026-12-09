@@ -35,7 +35,7 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 3, onCreate: (d, v) async {
+    return openDatabase(path, version: 4, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
       await _createV3Tables(d);
@@ -54,6 +54,10 @@ class AppDb {
         await _createV3Tables(d);
         await _seedMasterData(d);
         await _migrateOrgToDarulFiqhi(d);
+      }
+      if (oldV < 4) {
+        // v1.1.0: alur persetujuan dihapus — semua transaksi jadi Tercatat.
+        await _migrateToV4(d);
       }
     });
   }
@@ -238,6 +242,40 @@ class AppDb {
     }
   }
 
+  /// Migrasi v1.1.0 (DB versi 4): alur persetujuan DIHAPUS — semua transaksi
+  /// yang sudah masuk menjadi TERCATAT.
+  /// - 'disetujui' -> 'tercatat' (kas sudah bergerak, jurnal sudah ada).
+  /// - 'draft'/'diajukan' -> 'tercatat' + jurnal & pergerakan kas DITERAPKAN
+  ///   (dulu kas baru bergerak saat disetujui; sekarang transaksi langsung
+  ///   tercatat saat disimpan). Tanpa validasi saldo unit di migrasi —
+  ///   dana itu sudah benar-benar masuk/keluar.
+  /// - 'ditolak' DIBIARKAN (historis: kas tidak pernah bergerak; tidak
+  ///   dihitung di mana pun karena semua hitungan memakai status='tercatat').
+  /// - Pembayaran piutang/utang 'diajukan'/'disetujui' -> 'tercatat'.
+  Future<void> _migrateToV4(DatabaseExecutor d) async {
+    final pending = await d.query('transactions', where: "status IN ('draft', 'diajukan')");
+    for (final r in pending) {
+      final tx = _txFromRow(r);
+      final hasJournal = await d.query('journal_entries', where: 'tx_id = ?', whereArgs: [tx.id], limit: 1);
+      if (hasJournal.isEmpty) {
+        final lines = journalFor(tx);
+        final jid = _id('jrn');
+        await d.insert('journal_entries', {
+          'id': jid, 'tx_id': tx.id, 'number': 'JRN-${tx.number.substring(4)}',
+          'date': tx.date, 'description': '${tx.category} — ${tx.party ?? ''}', 'created_at': _now(),
+        });
+        for (final l in lines) {
+          await d.insert('journal_lines', {'id': _id('jln'), 'journal_id': jid, 'account': l.account, 'debit': l.debit, 'credit': l.credit});
+        }
+        final delta = tx.isIncome ? tx.amount : -tx.amount;
+        await d.rawUpdate('UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
+      }
+    }
+    await d.rawUpdate("UPDATE transactions SET status = 'tercatat' WHERE status IN ('draft', 'diajukan', 'disetujui')");
+    await d.rawUpdate("UPDATE receivable_payments SET status = 'tercatat' WHERE status IN ('diajukan', 'disetujui')");
+    await d.rawUpdate("UPDATE payable_payments SET status = 'tercatat' WHERE status IN ('diajukan', 'disetujui')");
+  }
+
   /// Seed piutang/utang contoh (hanya bila tabel masih kosong — aman untuk
   /// onUpgrade: pengguna lama tidak mendapat duplikat).
   /// PENTING: piutang/utang BUKAN kas — total Dashboard tidak berubah.
@@ -253,13 +291,13 @@ class AppDb {
       await d.insert('receivables', {'id': id, 'party': party, 'category': cat, 'unit': unit, 'total_amount': total, 'paid_amount': paid, 'due_date': due, 'date': date, 'description': desc, 'is_seed': 1, 'created_by': by, 'created_by_name': byName, 'created_at': now});
     }
     Future<void> rcvPay(String id, String rcvId, int amount, String date, String method, String accId, String accName) async {
-      await d.insert('receivable_payments', {'id': id, 'receivable_id': rcvId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'disetujui', 'created_by': by, 'created_by_name': byName, 'created_at': now});
+      await d.insert('receivable_payments', {'id': id, 'receivable_id': rcvId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'tercatat', 'created_by': by, 'created_by_name': byName, 'created_at': now});
     }
     Future<void> pay(String id, String party, String cat, String unit, int total, int paid, String due, String date, String desc) async {
       await d.insert('payables', {'id': id, 'party': party, 'category': cat, 'unit': unit, 'total_amount': total, 'paid_amount': paid, 'due_date': due, 'date': date, 'description': desc, 'is_seed': 1, 'created_by': by, 'created_by_name': byName, 'created_at': now});
     }
     Future<void> payPay(String id, String payId, int amount, String date, String method, String accId, String accName) async {
-      await d.insert('payable_payments', {'id': id, 'payable_id': payId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'disetujui', 'created_by': by, 'created_by_name': byName, 'created_at': now});
+      await d.insert('payable_payments', {'id': id, 'payable_id': payId, 'amount': amount, 'date': date, 'payment_method': method, 'account_id': accId, 'account_name': accName, 'tx_id': null, 'status': 'tercatat', 'created_by': by, 'created_by_name': byName, 'created_at': now});
     }
     await rcv('seed-rcv-1', 'Santri Kelas 7A', 'SPP', 'Pendidikan', 2000000, 500000, '2026-12-12', '2026-12-01', 'SPP Desember 2026 (sisa setelah angsuran pertama)');
     await rcvPay('seed-rcv-pay-1', 'seed-rcv-1', 500000, '2026-12-05', 'Transfer Bank', 'acc-bri', 'BRI');
@@ -330,26 +368,25 @@ class AppDb {
   // global tidak berubah. Saldo per unit TETAP menghitungnya (lihat
   // unitBalances): kaki keluar mengurangi unit asal, kaki masuk menambah
   // unit tujuan.
-  Future<({int income, int expense, int balance, int pending})> summary() async {
+  Future<({int income, int expense, int balance})> summary() async {
     final d = await db;
     Future<int> sum(String type) async {
       final r = await d.rawQuery(
-          "SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type=? AND status='disetujui' "
+          "SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type=? AND status='tercatat' "
           "AND category NOT IN ('Pindah Saldo', 'Reversal Pindah Saldo')", [type]);
       return (r.first['t'] as num).toInt();
     }
     final income = await sum('pemasukan');
     final expense = await sum('pengeluaran');
     final bal = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
-    final pend = await d.rawQuery("SELECT COUNT(*) AS c FROM transactions WHERE status='diajukan'");
-    return (income: income, expense: expense, balance: (bal.first['t'] as num).toInt(), pending: (pend.first['c'] as num).toInt());
+    return (income: income, expense: expense, balance: (bal.first['t'] as num).toInt());
   }
 
   Future<List<({String label, int income, int expense})>> monthly(int year) async {
     final d = await db;
     final rows = await d.rawQuery(
       "SELECT strftime('%m', date) AS m, type, COALESCE(SUM(amount),0) AS t "
-      "FROM transactions WHERE status='disetujui' AND strftime('%Y', date)=? "
+      "FROM transactions WHERE status='tercatat' AND strftime('%Y', date)=? "
       "AND category NOT IN ('Pindah Saldo', 'Reversal Pindah Saldo') GROUP BY m, type",
       [year.toString()]);
     const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -409,21 +446,21 @@ class AppDb {
     return 'TRX-$y-${n.toString().padLeft(4, '0')}';
   }
 
-  /// Saldo unit = pemasukan − pengeluaran DISETUJUI untuk unit itu (v1.0.9).
+  /// Saldo unit = pemasukan − pengeluaran TERCATAT untuk unit itu (v1.0.9).
   /// Dipakai validasi (pengeluaran tidak boleh melebihi saldo unit) dan
   /// tampilan sisa saldo di form. Bila [exec] diisi, query berjalan di DALAM
-  /// transaksi DB itu (dipakai saat persetujuan, supaya cek & posting atomik).
+  /// transaksi DB itu (dipakai saat pencatatan, supaya cek & posting atomik).
   /// Kaki Pindah Saldo ikut dihitung (keluar mengurangi asal, masuk menambah
   /// tujuan), begitu pula reversal — jadi saldo unit selalu konsisten dengan
-  /// transaksi yang sudah disetujui.
+  /// transaksi yang sudah tercatat.
   Future<int> _unitBalance(DatabaseExecutor exec, String unit) async {
     final r = await exec.rawQuery(
       "SELECT COALESCE(SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END),0) AS t "
-      "FROM transactions WHERE status='disetujui' AND unit=?", [unit]);
+      "FROM transactions WHERE status='tercatat' AND unit=?", [unit]);
     return (r.first['t'] as num).toInt();
   }
 
-  /// Saldo unit saat ini (dari transaksi yang sudah disetujui).
+  /// Saldo unit saat ini (dari transaksi yang sudah tercatat).
   Future<int> unitBalance(String unit) async => _unitBalance(await db, unit);
 
   /// Rekening default untuk transaksi baru (v1.0.9): Bendahara TIDAK lagi
@@ -446,10 +483,10 @@ class AppDb {
   /// - [units]: saldo semua unit aktif dari Master Data (termasuk yang 0),
   ///   plus unit lain yang muncul di transaksi (nama unit lama pada data
   ///   contoh) supaya totalnya = saldo global.
-  /// - [total]: jumlah saldo semua unit (= pemasukan − pengeluaran disetujui).
+  /// - [total]: jumlah saldo semua unit (= pemasukan − pengeluaran tercatat).
   /// - [opening]: total saldo awal rekening aktif.
   /// - [global]: total + opening — SAMA dengan saldo kas/bank di `summary()`
-  ///   (identitas: saldo rekening = saldo awal + arus transaksi disetujui).
+  ///   (identitas: saldo rekening = saldo awal + arus transaksi tercatat).
   Future<({
     List<UnitBalance> units, int total, int opening, int global,
   })> unitBalances() async {
@@ -457,7 +494,7 @@ class AppDb {
     final units = await listUnits();
     final rows = await d.rawQuery(
       "SELECT unit, type, COALESCE(SUM(amount),0) AS t FROM transactions "
-      "WHERE status='disetujui' GROUP BY unit, type");
+      "WHERE status='tercatat' GROUP BY unit, type");
     final balances = unitBalancesFromRows(
       rows.map((r) => (unit: r['unit'] as String, type: r['type'] as String, amount: (r['t'] as num).toInt())).toList(),
       units);
@@ -467,82 +504,69 @@ class AppDb {
     return (units: balances, total: total, opening: opening, global: total + opening);
   }
 
+  /// Simpan transaksi BARU — langsung TERCATAT (v1.1.0): tidak ada lagi
+  /// Draft/Diajukan/Disetujui. Jurnal double-entry + pergerakan kas
+  /// diposting SEKALIGUS dalam satu transaksi DB (atomik) supaya saldo
+  /// selalu konsisten dengan transaksi yang tercatat.
   Future<String> insertTx(Tx tx, AppUser by) async {
     final d = await db;
-    // Disiplin anggaran (v1.0.9): pengeluaran TIDAK BOLEH melebihi saldo unit
-    // — berlaku untuk SEMUA peran, tanpa pengecualian. Cek memakai saldo
-    // unit dari transaksi yang sudah disetujui.
-    if (tx.type == 'pengeluaran') {
-      final bal = await _unitBalance(d, tx.unit);
-      if (tx.amount > bal) {
-        throw StateError('Saldo unit ${tx.unit} tidak mencukupi: tersedia ${formatRp(bal)}, dibutuhkan ${formatRp(tx.amount)}. Catat pemasukan untuk unit ini dulu, atau kurangi jumlahnya.');
-      }
-    }
     // Rekening default bila pemanggil tidak mengisi (form v1.0.9 tidak lagi
     // menanyakan rekening) — jurnal & saldo tetap berjalan seperti biasa.
     final acc = tx.accountId.isEmpty ? await defaultAccount() : (id: tx.accountId, name: tx.accountName);
     final id = _id('trx');
     final number = await nextTxNumber();
-    await d.insert('transactions', {
-      'id': id, 'number': number, 'type': tx.type, 'category': tx.category,
-      'party': tx.party, 'unit': tx.unit, 'amount': tx.amount,
-      'payment_method': tx.paymentMethod, 'account_id': acc.id,
-      'account_name': acc.name, 'date': tx.date, 'description': tx.description,
-      'attachment_path': tx.attachmentPath, 'attachment_name': tx.attachmentName,
-      'status': 'draft', 'created_by': by.id, 'created_by_name': by.name,
-      'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
+    final now = _now();
+    await d.transaction((txn) async {
+      // Disiplin anggaran (v1.0.9): pengeluaran TIDAK BOLEH melebihi saldo unit
+      // — berlaku untuk SEMUA peran, tanpa pengecualian. Cek di DALAM
+      // transaksi DB supaya cek & posting atomik.
+      if (tx.type == 'pengeluaran') {
+        final bal = await _unitBalance(txn, tx.unit);
+        if (tx.amount > bal) {
+          throw StateError('Saldo unit ${tx.unit} tidak mencukupi: tersedia ${formatRp(bal)}, dibutuhkan ${formatRp(tx.amount)}. Catat pemasukan untuk unit ini dulu, atau kurangi jumlahnya.');
+        }
+      }
+      final t = Tx(id: id, number: number, type: tx.type, category: tx.category,
+          party: tx.party, unit: tx.unit, amount: tx.amount,
+          paymentMethod: tx.paymentMethod, accountId: acc.id, accountName: acc.name,
+          date: tx.date, description: tx.description,
+          attachmentPath: tx.attachmentPath, attachmentName: tx.attachmentName,
+          status: 'tercatat', createdBy: by.id, createdByName: by.name, isSeed: 0);
+      await txn.insert('transactions', {
+        'id': id, 'number': number, 'type': tx.type, 'category': tx.category,
+        'party': tx.party, 'unit': tx.unit, 'amount': tx.amount,
+        'payment_method': tx.paymentMethod, 'account_id': acc.id,
+        'account_name': acc.name, 'date': tx.date, 'description': tx.description,
+        'attachment_path': tx.attachmentPath, 'attachment_name': tx.attachmentName,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
+        'is_seed': 0, 'created_at': now, 'updated_at': now,
+      });
+      await _postJournalAndCash(txn, t);
     });
-    await audit(by.id, by.name, 'Buat transaksi $number (${tx.type} ${formatRp(tx.amount)})', 'Transaksi', recordId: id);
+    await audit(by.id, by.name, 'Catat transaksi $number (${tx.type} ${formatRp(tx.amount)})', 'Transaksi', recordId: id);
     return id;
   }
 
-  Future<void> updateTxDraft(Tx tx, AppUser by) async {
-    final d = await db;
-    final cur = await getTx(tx.id);
-    if (cur == null || cur.status != 'draft') throw StateError('Hanya transaksi Draft yang bisa diubah.');
-    // Kaki Pindah Saldo TIDAK boleh diubah sendirian (akan merusak pasangan)
-    // — ubah lewat updateTransfer (kedua kaki sekaligus).
-    if (cur.category == 'Pindah Saldo') {
-      throw StateError('Pindah saldo harus diubah lewat form Pindah Saldo (kedua kaki sekaligus).');
+  /// Posting jurnal double-entry + update saldo kas/bank untuk satu
+  /// transaksi TERCATAT. Dipanggil di DALAM transaksi DB (insertTx,
+  /// transferBetweenUnits, pembayaran piutang/utang).
+  Future<void> _postJournalAndCash(Transaction txn, Tx tx) async {
+    final lines = journalFor(tx);
+    if (!isJournalBalanced(lines.map((l) => (debit: l.debit, credit: l.credit)).toList())) {
+      throw StateError('Jurnal tidak seimbang — pencatatan dibatalkan.');
     }
-    if (tx.type == 'pengeluaran') {
-      final bal = await _unitBalance(d, tx.unit);
-      if (tx.amount > bal) {
-        throw StateError('Saldo unit ${tx.unit} tidak mencukupi: tersedia ${formatRp(bal)}, dibutuhkan ${formatRp(tx.amount)}. Catat pemasukan untuk unit ini dulu, atau kurangi jumlahnya.');
-      }
+    final jid = _id('jrn');
+    await txn.insert('journal_entries', {
+      'id': jid, 'tx_id': tx.id, 'number': 'JRN-${tx.number.substring(4)}',
+      'date': tx.date, 'description': '${tx.category} — ${tx.party ?? ''}', 'created_at': _now(),
+    });
+    for (final l in lines) {
+      await txn.insert('journal_lines', {'id': _id('jln'), 'journal_id': jid, 'account': l.account, 'debit': l.debit, 'credit': l.credit});
     }
-    await d.update('transactions', {
-      'category': tx.category, 'party': tx.party, 'unit': tx.unit, 'amount': tx.amount,
-      'payment_method': tx.paymentMethod, 'account_id': tx.accountId,
-      'account_name': tx.accountName, 'date': tx.date, 'description': tx.description,
-      'attachment_path': tx.attachmentPath, 'attachment_name': tx.attachmentName,
-      'updated_at': _now(),
-    }, where: 'id = ?', whereArgs: [tx.id]);
-    await audit(by.id, by.name, 'Ubah draft ${cur.number}', 'Transaksi', recordId: tx.id);
-  }
-
-  Future<void> deleteTxDraft(String id, AppUser by) async {
-    final d = await db;
-    final cur = await getTx(id);
-    if (cur == null || cur.status != 'draft') throw StateError('Hanya transaksi Draft yang bisa dihapus.');
-    // Kaki Pindah Saldo dihapus BERPASANGAN (v1.0.9): menghapus satu kaki
-    // tanpa pasangannya akan merusak transfer — hapus keduanya sekaligus.
-    final code = transferPairCodeOf(cur.description);
-    if (cur.category == 'Pindah Saldo' && code != null) {
-      final sib = await d.query('transactions',
-          where: "category = 'Pindah Saldo' AND description LIKE ? AND id != ?",
-          whereArgs: ['%[$code]%', id]);
-      for (final s in sib) {
-        final st = s['status'] as String;
-        if (st != 'draft') throw StateError('Pasangan pindah saldo sudah tidak berstatus Draft — tidak bisa dihapus.');
-      }
-      for (final s in sib) {
-        await d.delete('transactions', where: 'id = ?', whereArgs: [s['id']]);
-      }
-      await audit(by.id, by.name, 'Hapus draft pindah saldo $code (${cur.number} + pasangan)', 'Transaksi', recordId: id);
-    }
-    await d.delete('transactions', where: 'id = ?', whereArgs: [id]);
-    await audit(by.id, by.name, 'Hapus draft ${cur.number}', 'Transaksi', recordId: id);
+    final delta = tx.isIncome ? tx.amount : -tx.amount;
+    final n = await txn.rawUpdate(
+      'UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
+    if (n != 1) throw StateError('Rekening kas/bank tidak ditemukan.');
   }
 
   /// Deskripsi kaki transfer: kode pasangan di depan (untuk penautan),
@@ -562,8 +586,8 @@ class AppDb {
   /// punya satu kolom `unit`; (2) jurnal yang sudah ada langsung konsisten
   /// — tiap kaki memposting jurnalnya sendiri lewat `journalFor` (keluar:
   /// Beban Pindah Saldo / Kas; masuk: Kas / Pendapatan Pindah Saldo),
-  /// keduanya seimbang; (3) alur persetujuan yang sama berlaku untuk kedua
-  /// kaki secara atomik (lihat changeStatus). Konsekuensi yang disadari:
+  /// keduanya seimbang; (3) kedua kaki langsung TERCATAT bersamaan (v1.1.0).
+  /// Konsekuensi yang disadari:
   /// kedua kaki DIKECUALIKAN dari total pemasukan/pengeluaran, grafik,
   /// kesimpulan per kategori, dan arus kas (bukan uang masuk/keluar
   /// yayasan), tapi TETAP dihitung di saldo per unit dan rincian.
@@ -579,7 +603,6 @@ class AppDb {
     String? attachmentPath,
     String? attachmentName,
     required AppUser by,
-    required bool submit,
   }) async {
     final from = fromUnit.trim();
     final to = toUnit.trim();
@@ -606,7 +629,7 @@ class AppDb {
         'payment_method': 'Tunai', 'account_id': acc.id, 'account_name': acc.name,
         'date': date, 'description': desc,
         'attachment_path': attachmentPath, 'attachment_name': attachmentName,
-        'status': 'draft', 'created_by': by.id, 'created_by_name': by.name,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
         'is_seed': 0, 'created_at': now, 'updated_at': now,
       });
       final inNumber = await _nextTxNumberTxn(txn);
@@ -616,160 +639,35 @@ class AppDb {
         'payment_method': 'Tunai', 'account_id': acc.id, 'account_name': acc.name,
         'date': date, 'description': desc,
         'attachment_path': attachmentPath, 'attachment_name': attachmentName,
-        'status': 'draft', 'created_by': by.id, 'created_by_name': by.name,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
         'is_seed': 0, 'created_at': now, 'updated_at': now,
       });
+      // Kedua kaki langsung TERCATAT: jurnal + kas diposting di sini juga
+      // (rekening default yang sama — saldo rekening bersih nol).
+      final outTx = Tx(id: outId, number: outNumber, type: 'pengeluaran', category: 'Pindah Saldo',
+          party: null, unit: from, amount: amount, paymentMethod: 'Tunai',
+          accountId: acc.id, accountName: acc.name, date: date, description: desc,
+          status: 'tercatat', createdBy: by.id, createdByName: by.name);
+      final inTx = Tx(id: inId, number: inNumber, type: 'pemasukan', category: 'Pindah Saldo',
+          party: null, unit: to, amount: amount, paymentMethod: 'Tunai',
+          accountId: acc.id, accountName: acc.name, date: date, description: desc,
+          status: 'tercatat', createdBy: by.id, createdByName: by.name);
+      await _postJournalAndCash(txn, outTx);
+      await _postJournalAndCash(txn, inTx);
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Buat pindah saldo $pairCode: $from → $to ${formatRp(amount)}',
         'module': 'Transaksi', 'record_id': outId, 'detail': note, 'created_at': now,
       });
     });
-    // Ajukan langsung bila diminta — changeStatus menerapkan ke PASANGAN
-    // secara atomik (kedua kaki jadi 'diajukan' bersamaan).
-    if (submit) await changeStatus(outId, 'diajukan', by);
     return (pairCode: pairCode, outId: outId, inId: inId);
-  }
-
-  /// Ubah draft pindah saldo (kedua kaki sekaligus, atomik). Hanya bila
-  /// kedua kaki masih berstatus Draft.
-  Future<void> updateTransfer(String pairCode, {required int amount, required String date, String? note, required AppUser by}) async {
-    final d = await db;
-    final rows = await d.query('transactions',
-        where: "category = 'Pindah Saldo' AND description LIKE ?", whereArgs: ['%[$pairCode]%']);
-    if (rows.length != 2) throw StateError('Pasangan pindah saldo $pairCode tidak lengkap (ditemukan ${rows.length} kaki).');
-    for (final r in rows) {
-      if ((r['status'] as String) != 'draft') throw StateError('Hanya pindah saldo berstatus Draft yang bisa diubah.');
-    }
-    final out = rows.firstWhere((r) => (r['type'] as String) == 'pengeluaran');
-    final units = transferPairUnitsOf(out['description'] as String?);
-    if (units == null) throw StateError('Deskripsi pindah saldo tidak dikenali.');
-    if (amount <= 0) throw StateError('Jumlah pindah saldo harus lebih dari Rp 0.');
-    final bal = await _unitBalance(d, units.from);
-    if (amount > bal) {
-      throw StateError('Saldo unit ${units.from} tidak mencukupi: tersedia ${formatRp(bal)}, dibutuhkan ${formatRp(amount)}. Catat pemasukan untuk unit ini dulu, atau kurangi jumlahnya.');
-    }
-    final desc = _transferDescription(pairCode, units.from, units.to, note);
-    await d.transaction((txn) async {
-      for (final r in rows) {
-        await txn.update('transactions',
-            {'amount': amount, 'date': date, 'description': desc, 'updated_at': _now()},
-            where: 'id = ?', whereArgs: [r['id']]);
-      }
-      await txn.insert('audit_logs', {
-        'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
-        'action': 'Ubah draft pindah saldo $pairCode: ${units.from} → ${units.to} ${formatRp(amount)}',
-        'module': 'Transaksi', 'record_id': out['id'] as String, 'detail': note, 'created_at': _now(),
-      });
-    });
-  }
-
-  /// Ubah status dengan aturan transisi + pemisahan tugas + posting jurnal.
-  /// Semua perubahan saldo & jurnal berjalan dalam SATU transaksi DB (atomik).
-  /// Pindah Saldo antar unit (v1.0.9): kedua kaki transfer SELALU berubah
-  /// status BERSAMA-SAMA (atomik) — menyetujui/menolak satu kaki tanpa
-  /// pasangannya akan membuat uang "hilang" di tengah jalan (keluar sudah
-  /// disetujui tapi masuk belum). Karena itu perubahan status diterapkan ke
-  /// pasangan lewat `_applyStatus` yang sama, di transaksi DB yang sama.
-  Future<void> changeStatus(String txId, String to, AppUser by, {String? note}) async {
-    final d = await db;
-    final tx = await getTx(txId);
-    if (tx == null) throw StateError('Transaksi tidak ditemukan.');
-    if (!canTransition(tx.status, to)) throw StateError('Transisi ${tx.status} -> $to tidak diizinkan.');
-    if (to == 'disetujui') {
-      if (!by.canApprove) throw StateError('Peran ${by.roleLabel} tidak boleh menyetujui transaksi.');
-      if (tx.createdBy == by.id) throw StateError('Tidak boleh menyetujui transaksi sendiri (pemisahan tugas).');
-    }
-    if (to == 'diajukan' && tx.createdBy != by.id && by.role != 'super_admin') {
-      throw StateError('Hanya pembuat transaksi yang boleh mengajukannya.');
-    }
-    // Pasangan kaki transfer (bila ini kaki Pindah Saldo).
-    Tx? sibling;
-    final pairCode = transferPairCodeOf(tx.description);
-    if (tx.category == 'Pindah Saldo' && pairCode != null) {
-      final rows = await d.query('transactions',
-          where: "category = 'Pindah Saldo' AND description LIKE ? AND id != ?",
-          whereArgs: ['%[$pairCode]%', txId]);
-      if (rows.isNotEmpty) sibling = _txFromRow(rows.first);
-    }
-    if (sibling != null && !canTransition(sibling.status, to)) {
-      throw StateError('Pasangan pindah saldo berstatus ${sibling.status} — tidak bisa diubah ke $to bersamaan.');
-    }
-    await d.transaction((txn) async {
-      await _applyStatus(txn, tx, to, by, note: note);
-      if (sibling != null) await _applyStatus(txn, sibling, to, by, note: note);
-    });
-    if (sibling != null) {
-      final units = transferPairUnitsOf(tx.description);
-      final label = units != null ? '${units.from} → ${units.to}' : pairCode!;
-      if (to == 'diajukan') await notify('Pengajuan pindah saldo: $label', '${tx.createdByName} mengajukan pindah saldo ${formatRp(tx.amount)} ($label).', txId: txId);
-      if (to == 'disetujui') await notify('Pindah saldo disetujui: $label', '${by.name} menyetujui pindah saldo ${formatRp(tx.amount)} ($label).');
-      if (to == 'ditolak') await notify('Pindah saldo ditolak: $label', '${by.name} menolak pindah saldo ${formatRp(tx.amount)} ($label).${note != null ? ' Alasan: $note' : ''}');
-      return;
-    }
-    if (to == 'diajukan') await notify('Pengajuan baru: ${tx.number}', '${tx.createdByName} mengajukan ${tx.type} ${formatRp(tx.amount)} (${tx.category}).', txId: txId);
-    if (to == 'disetujui') await notify('Disetujui: ${tx.number}', '${by.name} menyetujui ${tx.type} ${formatRp(tx.amount)}.', txId: txId);
-    if (to == 'ditolak') await notify('Ditolak: ${tx.number}', '${by.name} menolak ${tx.type} ${formatRp(tx.amount)}.${note != null ? ' Alasan: $note' : ''}', txId: txId);
-  }
-
-  /// Terapkan SATU perubahan status di DALAM transaksi DB [txn] (dipanggil
-  /// changeStatus; untuk kaki transfer dipanggil dua kali: transaksi + pasangan).
-  Future<void> _applyStatus(Transaction txn, Tx tx, String to, AppUser by, {String? note}) async {
-    await txn.update('transactions', {'status': to, 'updated_at': _now()}, where: 'id = ?', whereArgs: [tx.id]);
-    await txn.insert('approvals', {
-      'id': _id('apr'), 'tx_id': tx.id, 'tx_number': tx.number,
-      'approver_id': by.id, 'approver_name': by.name,
-      'decision': to == 'disetujui' ? 'disetujui' : (to == 'ditolak' ? 'ditolak' : to),
-      'note': note, 'prev_status': tx.status, 'new_status': to, 'created_at': _now(),
-    });
-    if (to == 'disetujui') {
-      // Disiplin anggaran (v1.0.9): saat MENYETUJUI pengeluaran, cek ULANG
-      // saldo unit — saldo bisa berubah sejak draft dibuat (transaksi lain
-      // disetujui duluan). Cek di dalam transaksi DB yang sama supaya
-      // cek & posting tidak terpisah. Berlaku untuk SEMUA peran.
-      if (tx.type == 'pengeluaran') {
-        final bal = await _unitBalance(txn, tx.unit);
-        if (tx.amount > bal) {
-          throw StateError('Saldo unit ${tx.unit} tidak mencukupi: tersedia ${formatRp(bal)}, dibutuhkan ${formatRp(tx.amount)}. Persetujuan dibatalkan.');
-        }
-      }
-      // Jurnal double-entry seimbang + update saldo kas/bank — atomik.
-      final lines = journalFor(tx);
-      if (!isJournalBalanced(lines.map((l) => (debit: l.debit, credit: l.credit)).toList())) {
-        throw StateError('Jurnal tidak seimbang — posting dibatalkan.');
-      }
-      final jid = _id('jrn');
-      await txn.insert('journal_entries', {
-        'id': jid, 'tx_id': tx.id, 'number': 'JRN-${tx.number.substring(4)}',
-        'date': tx.date, 'description': '${tx.category} — ${tx.party ?? ''}', 'created_at': _now(),
-      });
-      for (final l in lines) {
-        await txn.insert('journal_lines', {'id': _id('jln'), 'journal_id': jid, 'account': l.account, 'debit': l.debit, 'credit': l.credit});
-      }
-      final delta = tx.isIncome ? tx.amount : -tx.amount;
-      final n = await txn.rawUpdate(
-        'UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
-      if (n != 1) throw StateError('Rekening kas/bank tidak ditemukan.');
-    }
-    // v1.0.3 — transaksi ini mungkin pembayaran piutang/utang (tertaut lewat
-    // tx_id di tabel pembayaran). Sisa piutang/utang berkurang saat pembayaran
-    // DICATAT (bukan saat disetujui), supaya bendahara langsung melihat sisa
-    // terbaru — tapi kas baru bergerak saat disetujui (blok di atas).
-    // Karena itu: bila Ketua MENOLAK, sisa harus dikembalikan; bila
-    // transaksi ditolak lalu diajukan ulang, sisa diterapkan kembali.
-    await _syncPaymentLink(txn, tx.id, tx.amount, to);
-    await txn.insert('audit_logs', {
-      'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
-      'action': 'Status ${tx.number}: ${tx.status} -> $to${note != null ? ' ($note)' : ''}',
-      'module': 'Persetujuan', 'record_id': tx.id, 'detail': null, 'created_at': _now(),
-    });
   }
 
   // ================= PIUTANG & UTANG (v1.0.3, Phase 5) =================
   // Aturan: piutang/utang yang BELUM dibayar TIDAK dihitung sebagai kas.
-  // Pembayaran dicatat sebagai transaksi Diajukan (menunggu Ketua); kas baru
-  // bergerak saat disetujui. Sisa berkurang saat pembayaran DICATAT, dan
-  // dikembalikan bila Ketua menolak (lihat _syncPaymentLink).
+  // Pembayaran langsung TERCATAT (v1.1.0): kas bergerak saat dibayar.
+  // Sisa berkurang saat pembayaran DICATAT, dan dikembalikan bila transaksi
+  // pembayaran dibatalkan lewat reversal (lihat _restorePaymentLink).
 
   Future<String> _nextTxNumberTxn(Transaction txn) async {
     final y = DateTime.now().year;
@@ -778,42 +676,25 @@ class AppDb {
     return 'TRX-$y-${n.toString().padLeft(4, '0')}';
   }
 
-  /// Sinkronkan pembayaran tertaut saat status transaksi berubah.
-  /// Dipanggil di DALAM transaksi DB (changeStatus / reverseTx).
-  Future<void> _syncPaymentLink(Transaction txn, String txId, int amount, String to) async {
+  /// Kembalikan sisa piutang/utang bila transaksi pembayaran dibatalkan
+  /// lewat reversal. Dipanggil di DALAM transaksi DB (reverseTx).
+  /// Hanya berlaku bila pembayaran masih berstatus 'tercatat'.
+  Future<void> _restorePaymentLink(Transaction txn, String txId, int amount) async {
     final rp = await txn.query('receivable_payments', where: 'tx_id = ?', whereArgs: [txId]);
     if (rp.isNotEmpty) {
       final p = rp.first;
-      final rid = p['receivable_id'] as String;
-      final cur = p['status'] as String;
-      if (to == 'disetujui') {
-        await txn.update('receivable_payments', {'status': 'disetujui'}, where: 'id = ?', whereArgs: [p['id']]);
-      } else if (to == 'ditolak' || to == 'dibatalkan') {
-        if (cur != 'ditolak' && cur != 'dibatalkan') {
-          await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, rid]);
-        }
-        await txn.update('receivable_payments', {'status': to}, where: 'id = ?', whereArgs: [p['id']]);
-      } else if (to == 'diajukan' && cur == 'ditolak') {
-        await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, rid]);
-        await txn.update('receivable_payments', {'status': 'diajukan'}, where: 'id = ?', whereArgs: [p['id']]);
+      if ((p['status'] as String) == 'tercatat') {
+        await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, p['receivable_id']]);
+        await txn.update('receivable_payments', {'status': 'dibatalkan'}, where: 'id = ?', whereArgs: [p['id']]);
       }
       return;
     }
     final pp = await txn.query('payable_payments', where: 'tx_id = ?', whereArgs: [txId]);
     if (pp.isNotEmpty) {
       final p = pp.first;
-      final pid = p['payable_id'] as String;
-      final cur = p['status'] as String;
-      if (to == 'disetujui') {
-        await txn.update('payable_payments', {'status': 'disetujui'}, where: 'id = ?', whereArgs: [p['id']]);
-      } else if (to == 'ditolak' || to == 'dibatalkan') {
-        if (cur != 'ditolak' && cur != 'dibatalkan') {
-          await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, pid]);
-        }
-        await txn.update('payable_payments', {'status': to}, where: 'id = ?', whereArgs: [p['id']]);
-      } else if (to == 'diajukan' && cur == 'ditolak') {
-        await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, pid]);
-        await txn.update('payable_payments', {'status': 'diajukan'}, where: 'id = ?', whereArgs: [p['id']]);
+      if ((p['status'] as String) == 'tercatat') {
+        await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount - ? WHERE id = ?', [amount, p['payable_id']]);
+        await txn.update('payable_payments', {'status': 'dibatalkan'}, where: 'id = ?', whereArgs: [p['id']]);
       }
     }
   }
@@ -867,7 +748,7 @@ class AppDb {
   }
 
   /// Catat pembayaran piutang. Mengembalikan nomor transaksi pemasukan yang
-  /// dibuat (status Diajukan — menunggu persetujuan Ketua).
+  /// dibuat — langsung TERCATAT (v1.1.0): kas masuk saat itu juga.
   Future<String> recordReceivablePayment(String receivableId, int amount, String date, String method, String accountId, AppUser by) async {
     final d = await db;
     final rcv = await getReceivable(receivableId);
@@ -890,7 +771,7 @@ class AppDb {
       await txn.insert('receivable_payments', {
         'id': payId, 'receivable_id': receivableId, 'amount': amount, 'date': date,
         'payment_method': method, 'account_id': accountIdResolved, 'account_name': accName,
-        'tx_id': txId, 'status': 'diajukan',
+        'tx_id': txId, 'status': 'tercatat',
         'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
       });
       await txn.rawUpdate('UPDATE receivables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, receivableId]);
@@ -900,21 +781,23 @@ class AppDb {
         'payment_method': method, 'account_id': accountIdResolved, 'account_name': accName,
         'date': date,
         'description': 'Pembayaran piutang ${rcv.category} — ${rcv.party} (sisa setelah ini: ${formatRp(rcv.remaining - amount)})',
-        'status': 'diajukan', 'created_by': by.id, 'created_by_name': by.name,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
         'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
       });
-      await txn.insert('approvals', {
-        'id': _id('apr'), 'tx_id': txId, 'tx_number': number,
-        'approver_id': by.id, 'approver_name': by.name,
-        'decision': 'diajukan', 'note': null, 'prev_status': 'draft', 'new_status': 'diajukan', 'created_at': _now(),
-      });
+      // Kas langsung bergerak: jurnal + saldo rekening diposting di sini.
+      final payTx = Tx(id: txId, number: number, type: 'pemasukan', category: 'Pembayaran Piutang',
+          party: rcv.party, unit: rcv.unit, amount: amount, paymentMethod: method,
+          accountId: accountIdResolved, accountName: accName, date: date,
+          description: 'Pembayaran piutang ${rcv.category} — ${rcv.party} (sisa setelah ini: ${formatRp(rcv.remaining - amount)})',
+          status: 'tercatat', createdBy: by.id, createdByName: by.name);
+      await _postJournalAndCash(txn, payTx);
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
-        'action': 'Bayar piutang ${rcv.party} ${formatRp(amount)} -> $number (menunggu persetujuan Ketua)',
+        'action': 'Bayar piutang ${rcv.party} ${formatRp(amount)} -> $number (Tercatat)',
         'module': 'Piutang', 'record_id': receivableId, 'detail': null, 'created_at': _now(),
       });
     });
-    await notify('Pembayaran piutang diajukan: $number', '${by.name} mencatat pembayaran piutang ${rcv.party} ${formatRp(amount)}.', txId: null);
+    await notify('Pembayaran piutang tercatat: $number', '${by.name} mencatat pembayaran piutang ${rcv.party} ${formatRp(amount)}.', txId: null);
     return number;
   }
 
@@ -953,7 +836,7 @@ class AppDb {
   }
 
   /// Catat pembayaran utang. Mengembalikan nomor transaksi pengeluaran yang
-  /// dibuat (status Diajukan — menunggu persetujuan Ketua).
+  /// dibuat — langsung TERCATAT (v1.1.0): kas keluar saat itu juga.
   Future<String> recordPayablePayment(String payableId, int amount, String date, String method, String accountId, AppUser by) async {
     final d = await db;
     final pbl = await getPayable(payableId);
@@ -993,7 +876,7 @@ class AppDb {
       await txn.insert('payable_payments', {
         'id': payId, 'payable_id': payableId, 'amount': amount, 'date': date,
         'payment_method': method, 'account_id': accountIdResolved, 'account_name': accName,
-        'tx_id': txId, 'status': 'diajukan',
+        'tx_id': txId, 'status': 'tercatat',
         'created_by': by.id, 'created_by_name': by.name, 'created_at': _now(),
       });
       await txn.rawUpdate('UPDATE payables SET paid_amount = paid_amount + ? WHERE id = ?', [amount, payableId]);
@@ -1003,27 +886,29 @@ class AppDb {
         'payment_method': method, 'account_id': accountIdResolved, 'account_name': accName,
         'date': date,
         'description': 'Pembayaran utang ${pbl.category} — ${pbl.party} (sisa setelah ini: ${formatRp(pbl.remaining - amount)})',
-        'status': 'diajukan', 'created_by': by.id, 'created_by_name': by.name,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
         'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
       });
-      await txn.insert('approvals', {
-        'id': _id('apr'), 'tx_id': txId, 'tx_number': number,
-        'approver_id': by.id, 'approver_name': by.name,
-        'decision': 'diajukan', 'note': null, 'prev_status': 'draft', 'new_status': 'diajukan', 'created_at': _now(),
-      });
+      // Kas langsung bergerak: jurnal + saldo rekening diposting di sini.
+      final payTx = Tx(id: txId, number: number, type: 'pengeluaran', category: 'Pembayaran Utang',
+          party: pbl.party, unit: pbl.unit, amount: amount, paymentMethod: method,
+          accountId: accountIdResolved, accountName: accName, date: date,
+          description: 'Pembayaran utang ${pbl.category} — ${pbl.party} (sisa setelah ini: ${formatRp(pbl.remaining - amount)})',
+          status: 'tercatat', createdBy: by.id, createdByName: by.name);
+      await _postJournalAndCash(txn, payTx);
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
-        'action': 'Bayar utang ${pbl.party} ${formatRp(amount)} -> $number (menunggu persetujuan Ketua)',
+        'action': 'Bayar utang ${pbl.party} ${formatRp(amount)} -> $number (Tercatat)',
         'module': 'Utang', 'record_id': payableId, 'detail': null, 'created_at': _now(),
       });
     });
-    await notify('Pembayaran utang diajukan: $number', '${by.name} mencatat pembayaran utang ${pbl.party} ${formatRp(amount)}.', txId: null);
+    await notify('Pembayaran utang tercatat: $number', '${by.name} mencatat pembayaran utang ${pbl.party} ${formatRp(amount)}.', txId: null);
     return number;
   }
 
   // ================= REKONSILIASI (v1.0.3, Phase 5) =================
   // Rekonsiliasi HANYA mencatat selisih — TIDAK PERNAH mengubah saldo.
-  // Perbaikan saldo hanya lewat transaksi koreksi yang disetujui.
+  // Perbaikan saldo hanya lewat transaksi koreksi yang tercatat.
   Future<List<Reconciliation>> listReconciliations({String? accountId, int limit = 50}) async {
     final d = await db;
     final rows = await d.query('reconciliations',
@@ -1074,47 +959,11 @@ class AppDb {
     );
   }
 
-  /// Buku Besar: semua baris jurnal dari transaksi yang disetujui,
-  /// diurutkan tanggal (saldo berjalan dihitung di UI per akun).
-  Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines() async {
-    final d = await db;
-    final rows = await d.rawQuery(
-      'SELECT je.date AS date, je.number AS number, je.description AS description, '
-      'jl.account AS account, jl.debit AS debit, jl.credit AS credit '
-      'FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_id '
-      'ORDER BY je.date ASC, je.number ASC, jl.debit DESC');
-    return rows.map((r) => (
-      date: r['date'] as String, number: r['number'] as String,
-      description: (r['description'] as String?) ?? '',
-      account: r['account'] as String,
-      debit: (r['debit'] as num).toInt(), credit: (r['credit'] as num).toInt())).toList();
-  }
-
-  /// Trial Balance: total debit & kredit per akun dari jurnal.
-  Future<List<({String account, int debit, int credit})>> trialBalance() async {
-    final d = await db;
-    final rows = await d.rawQuery(
-      'SELECT account, COALESCE(SUM(debit),0) AS debit, COALESCE(SUM(credit),0) AS credit '
-      'FROM journal_lines GROUP BY account ORDER BY account ASC');
-    return rows.map((r) => (
-      account: r['account'] as String,
-      debit: (r['debit'] as num).toInt(), credit: (r['credit'] as num).toInt())).toList();
-  }
-
-  /// Neraca: Aset (Kas & Bank + sisa Piutang) = Kewajiban (sisa Utang) + Aset Neto.
-  Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet() async {
-    final d = await db;
-    final c = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
-    final r = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM receivables');
-    final p = await d.rawQuery('SELECT COALESCE(SUM(total_amount - paid_amount),0) AS t FROM payables');
-    final cash = (c.first['t'] as num).toInt();
-    final receivable = (r.first['t'] as num).toInt();
-    final payable = (p.first['t'] as num).toInt();
-    return (cash: cash, receivable: receivable, payable: payable, netAssets: cash + receivable - payable);
-  }
-
-  /// Laporan Arus Kas formal (v1.0.6): dihitung dari transaksi DISETUJUI
+  /// Laporan Arus Kas formal (v1.0.6): dihitung dari transaksi TERCATAT
   /// pada rentang [start, end) (tanggal YYYY-MM-DD).
+  /// v1.1.0: Laporan TIDAK lagi menampilkan Arus Kas — metode ini dipertahankan
+  /// karena `opening` (saldo awal periode) dipakai Rincian Transaksi.
+  /// Perhitungan lengkapnya tetap benar bila suatu saat dibutuhkan lagi.
   /// - Pindah Saldo antar unit DIKECUALIKAN (v1.0.9): bukan arus kas masuk/
   ///   keluar yayasan — kalau dihitung, arus operasi membengkak padahal
   ///   bersihnya nol.
@@ -1123,10 +972,10 @@ class AppDb {
   ///   (Aset / Peralatan / Investasi), sisanya Operasi. Kategori
   ///   'Reversal ...' ikut klasifikasi asalnya (membalikkan arus asal).
   /// - Pembayaran piutang/utang TIDAK dihitung ganda: pembayarannya sudah
-  ///   menjadi transaksi (Diajukan → Disetujui) dan masuk lewat sini.
+  ///   menjadi transaksi (langsung Tercatat) dan masuk lewat sini.
   /// - Transfer internal tidak mengubah total kas (pindah antar rekening).
   /// - Saldo awal dihitung MANDIRI (saldo awal rekening + arus bersih
-  ///   transaksi disetujui SEBELUM periode), bukan dari saldo akhir,
+  ///   transaksi tercatat SEBELUM periode), bukan dari saldo akhir,
   ///   sehingga `check` benar-benar menguji rekonsiliasi: saldo akhir
   ///   harus = saldo awal + arus bersih periode.
   Future<({
@@ -1141,7 +990,7 @@ class AppDb {
     final d = await db;
     final rows = await d.rawQuery(
       "SELECT type, category, COALESCE(SUM(amount),0) AS t FROM transactions "
-      "WHERE status='disetujui' AND date >= ? AND date < ? "
+      "WHERE status='tercatat' AND date >= ? AND date < ? "
       "AND category NOT IN ('Pindah Saldo', 'Reversal Pindah Saldo') GROUP BY type, category",
       [start, end]);
     final opIn = {'SPP': 0, 'Donasi': 0, 'Infaq': 0, 'Hibah': 0, 'Lainnya': 0};
@@ -1173,7 +1022,7 @@ class AppDb {
     final openBal = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
     final before = await d.rawQuery(
       "SELECT COALESCE(SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END),0) AS t "
-      "FROM transactions WHERE status='disetujui' AND date < ? "
+      "FROM transactions WHERE status='tercatat' AND date < ? "
       "AND category NOT IN ('Pindah Saldo', 'Reversal Pindah Saldo')", [start]);
     final opening = (openBal.first['t'] as num).toInt() + (before.first['t'] as num).toInt();
     final bal = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
@@ -1190,12 +1039,12 @@ class AppDb {
     );
   }
 
-  /// Reversal: transaksi yang sudah disetujui TIDAK dihapus/diedit diam-diam.
+  /// Reversal: transaksi yang sudah tercatat TIDAK dihapus/diedit diam-diam.
   /// Dibuat transaksi reversal berlawanan + jurnal pembalik, saldo dikembalikan.
   Future<void> reverseTx(String txId, AppUser by, {String? note}) async {
     final d = await db;
     final tx = await getTx(txId);
-    if (tx == null || tx.status != 'disetujui') throw StateError('Hanya transaksi Disetujui yang bisa direversal.');
+    if (tx == null || tx.status != 'tercatat') throw StateError('Hanya transaksi Tercatat yang bisa direversal.');
     if (tx.reversedBy != null) throw StateError('Transaksi ini sudah pernah direversal.');
     // Pasangan kaki transfer (bila ini kaki Pindah Saldo): reversal juga
     // berpasangan — membalik satu kaki saja akan menggelembungkan saldo
@@ -1209,7 +1058,7 @@ class AppDb {
       if (rows.isNotEmpty) sibling = _txFromRow(rows.first);
     }
     if (sibling != null) {
-      if (sibling.status != 'disetujui') throw StateError('Pasangan pindah saldo berstatus ${sibling.status} — reversal harus dari pasangan yang sudah disetujui.');
+      if (sibling.status != 'tercatat') throw StateError('Pasangan pindah saldo berstatus ${sibling.status} — reversal harus dari pasangan yang sudah tercatat.');
       if (sibling.reversedBy != null) throw StateError('Pasangan pindah saldo sudah pernah direversal.');
     }
     await d.transaction((txn) async {
@@ -1218,7 +1067,7 @@ class AppDb {
     });
   }
 
-  /// Balik SATU transaksi yang sudah disetujui (dipanggil reverseTx; untuk
+  /// Balik SATU transaksi yang sudah tercatat (dipanggil reverseTx; untuk
   /// kaki transfer dipanggil dua kali: transaksi + pasangan).
   /// Reversal adalah koreksi kesalahan pencatatan — TIDAK dikenai validasi
   /// saldo unit (koreksi harus tetap bisa dilakukan walau saldo unit saat
@@ -1234,7 +1083,7 @@ class AppDb {
         'payment_method': tx.paymentMethod, 'account_id': tx.accountId,
         'account_name': tx.accountName, 'date': DateTime.now().toIso8601String().substring(0, 10),
         'description': 'Reversal dari ${tx.number}. ${note ?? ''}',
-        'status': 'disetujui', 'created_by': by.id, 'created_by_name': by.name,
+        'status': 'tercatat', 'created_by': by.id, 'created_by_name': by.name,
         'is_seed': 0, 'created_at': _now(), 'updated_at': _now(),
       });
       // Jurnal pembalik (kebalikan debit/kredit jurnal asal).
@@ -1251,7 +1100,7 @@ class AppDb {
       await txn.rawUpdate('UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, tx.accountId]);
       await txn.update('transactions', {'status': 'dibatalkan', 'reversed_by': revId, 'updated_at': _now()}, where: 'id = ?', whereArgs: [tx.id]);
       // Bila transaksi asal adalah pembayaran piutang/utang, sisa dikembalikan.
-      await _syncPaymentLink(txn, tx.id, tx.amount, 'dibatalkan');
+      await _restorePaymentLink(txn, tx.id, tx.amount);
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Reversal ${tx.number} -> $revNumber (saldo dikembalikan ${formatRp(tx.amount)})',
@@ -1298,11 +1147,11 @@ class AppDb {
     for (final r in rows) {
       final unit = r['unit'] as String;
       final cat = r['category'] as String;
-      // Realisasi = total pengeluaran DISETUJUI pada cakupan anggaran.
+      // Realisasi = total pengeluaran TERCATAT pada cakupan anggaran.
       // Cakupan 'Semua' (yayasan) mencakup semua unit; selain itu per unit.
       final q = unit == 'Semua'
-          ? await d.rawQuery("SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type='pengeluaran' AND status='disetujui' AND strftime('%Y', date)=?", [year.toString()])
-          : await d.rawQuery("SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type='pengeluaran' AND status='disetujui' AND unit=? AND strftime('%Y', date)=?", [unit, year.toString()]);
+          ? await d.rawQuery("SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type='pengeluaran' AND status='tercatat' AND strftime('%Y', date)=?", [year.toString()])
+          : await d.rawQuery("SELECT COALESCE(SUM(amount),0) AS t FROM transactions WHERE type='pengeluaran' AND status='tercatat' AND unit=? AND strftime('%Y', date)=?", [unit, year.toString()]);
       out.add(Budget(id: r['id'] as String, unit: unit, category: cat, year: (r['year'] as num).toInt(), amount: (r['amount'] as num).toInt(), realized: (q.first['t'] as num).toInt()));
     }
     return out;
@@ -1517,11 +1366,11 @@ class AppDb {
       await txn.delete('journal_entries', where: "description LIKE 'Reversal%'");
       await txn.delete('journal_lines', where: "journal_id NOT IN (SELECT id FROM journal_entries)");
       await txn.delete('journal_entries', where: "tx_id NOT IN (SELECT id FROM transactions)");
-      // Hitung ulang saldo dari transaksi DISETUJUI yang tersisa (bukan reset 0),
+      // Hitung ulang saldo dari transaksi TERCATAT yang tersisa (bukan reset 0),
       // supaya transaksi asli pengguna tetap memengaruhi saldo dengan benar.
       await txn.rawUpdate('''UPDATE cash_bank_accounts SET current_balance = opening_balance +
         COALESCE((SELECT SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END)
-                  FROM transactions WHERE account_id = cash_bank_accounts.id AND status='disetujui'), 0)''');
+                  FROM transactions WHERE account_id = cash_bank_accounts.id AND status='tercatat'), 0)''');
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Hapus data contoh ($removed transaksi) — saldo kas/bank dihitung ulang',
@@ -1533,7 +1382,7 @@ class AppDb {
 
   // ================= BACKUP & PULIHKAN (v1.0.1) =================
   // Backup = satu file JSON berisi SEMUA data keuangan (transaksi, jurnal,
-  // kas/bank, anggaran, persetujuan, audit log, notifikasi). Dipakai sebelum
+  // kas/bank, anggaran, audit log, notifikasi). Dipakai sebelum
   // uninstall/update — karena APK masih signing debug, update TIDAK selalu
   // bisa menimpa versi lama, dan tanpa backup data di HP akan hilang.
   // Akun pengguna (users) SENGAJA tidak ikut dibackup: berisi hash password,
@@ -1595,11 +1444,15 @@ class AppDb {
       final mc = await txn.rawQuery('SELECT COUNT(*) AS c FROM master_categories');
       if ((mc.first['c'] as num).toInt() == 0) await _seedMasterData(txn);
       if (data['formatVersion'] != 3) await _migrateOrgToDarulFiqhi(txn);
-      // Hitung ulang saldo dari saldo awal + transaksi DISETUJUI yang dipulihkan,
+      // Backup lama (format v2/v3) masih berisi status lama (Draft/Diajukan/
+      // Disetujui) — samakan ke Tercatat + posting jurnal/kas yang belum
+      // bergerak, sama seperti migrasi v1.1.0, supaya data pulihan konsisten.
+      await _migrateToV4(txn);
+      // Hitung ulang saldo dari saldo awal + transaksi TERCATAT yang dipulihkan,
       // supaya saldo selalu konsisten dengan transaksi (bukan sekadar angka tersimpan).
       await txn.rawUpdate('''UPDATE cash_bank_accounts SET current_balance = opening_balance +
         COALESCE((SELECT SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END)
-                  FROM transactions WHERE account_id = cash_bank_accounts.id AND status='disetujui'), 0)''');
+                  FROM transactions WHERE account_id = cash_bank_accounts.id AND status='tercatat'), 0)''');
       await txn.insert('audit_logs', {
         'id': _id('aud'), 'user_id': by.id, 'user_name': by.name,
         'action': 'Pulihkan data dari backup ($txCount transaksi) — data lama diganti',
@@ -1627,7 +1480,7 @@ class AppDb {
     for (final u in users) {
       await d.insert('users', {'id': u.$1, 'name': u.$2, 'email': u.$3, 'password_hash': hashPassword(u.$4, u.$1), 'salt': u.$1, 'role': u.$5, 'unit': u.$6, 'active': 1, 'created_at': now});
     }
-    // Rekening kas & bank — saldo awal 0; saldo berjalan berasal dari transaksi disetujui.
+    // Rekening kas & bank — saldo awal 0; saldo berjalan berasal dari transaksi tercatat.
     final accounts = [
       ('acc-kas', 'Kas Tunai', 'kas', null), ('acc-bri', 'BRI', 'bank', '•••• 1234'),
       ('acc-bni', 'BNI', 'bank', '•••• 5678'), ('acc-bsi', 'BSI', 'bank', '•••• 9012'),
@@ -1652,8 +1505,9 @@ class AppDb {
     // Anggaran tahunan 2025 (cakupan yayasan).
     await d.insert('budgets', {'id': 'bdg-1', 'unit': 'Semua', 'category': 'Semua Kategori', 'year': 2025, 'amount': 300000000, 'created_at': now});
     // --- Transaksi contoh (is_seed=1) ---
-    // Total disetujui: pemasukan Rp 245.750.000, pengeluaran Rp 189.420.000,
-    // saldo Rp 56.330.000 — sama dengan angka mockup, dihitung dari data ini.
+    // Total tercatat: pemasukan Rp 247.250.000, pengeluaran Rp 191.720.000,
+    // saldo Rp 55.530.000 — dihitung dari data ini (v1.1.0: 2 transaksi Juni
+    // yang dulu menunggu persetujuan kini langsung tercatat).
     var n = 0;
     Future<void> seedTx(String type, String cat, String? party, String unit, int amount, String method, String accId, String accName, String date, String desc, String status) async {
       n++;
@@ -1666,7 +1520,7 @@ class AppDb {
         'created_by': 'u-bendahara', 'created_by_name': 'Ahmad Fauzi',
         'is_seed': 1, 'created_at': now, 'updated_at': now,
       });
-      if (status == 'disetujui') {
+      if (status == 'tercatat') {
         final tx = Tx(id: id, number: 'TRX-2025-${n.toString().padLeft(4, '0')}', type: type, category: cat, party: party, unit: unit, amount: amount, paymentMethod: method, accountId: accId, accountName: accName, date: date, description: desc, status: status, createdBy: 'u-bendahara', createdByName: 'Ahmad Fauzi', isSeed: 1);
         final jid = 'seed-jrn-$n';
         await d.insert('journal_entries', {'id': jid, 'tx_id': id, 'number': 'JRN-2025-${n.toString().padLeft(4, '0')}', 'date': date, 'description': '$cat — ${party ?? ''}', 'created_at': now});
@@ -1679,27 +1533,27 @@ class AppDb {
     }
 
     // Jan–Mei 2025: pemasukan 47.050.000/bln, pengeluaran 37.494.000/bln.
-    // Rekening dipilih supaya tidak ada saldo negatif: BRI 33.500.000,
-    // BNI 20.000.000, Kas 2.830.000, BSI 0, Mandiri 0 (total 56.330.000).
+    // Rekening dipilih supaya tidak ada saldo negatif: BRI 31.200.000,
+    // BNI 20.000.000, Kas 4.330.000, BSI 0, Mandiri 0 (total 55.530.000).
     const months = ['01', '02', '03', '04', '05'];
     for (final m in months) {
-      await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 30000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-10', 'SPP santri bulan $m/2025', 'disetujui');
-      await seedTx('pemasukan', 'Donasi Pendidikan', 'Donatur', 'Pendidikan', 12000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-15', 'Donasi pendidikan', 'disetujui');
-      await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 5050000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-20', 'Donasi sosial', 'disetujui');
-      await seedTx('pengeluaran', 'Gaji Guru', 'Guru', 'Pendidikan', 25000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-05', 'Gaji guru bulan $m/2025', 'disetujui');
-      await seedTx('pengeluaran', 'Operasional', 'Vendor', 'Operasional', 8000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-12', 'Biaya operasional', 'disetujui');
-      await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 2494000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-18', 'Listrik dan air', 'disetujui');
-      await seedTx('pengeluaran', 'Pemeliharaan', 'Vendor', 'Pendidikan', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-22', 'Pemeliharaan gedung', 'disetujui');
+      await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 30000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-10', 'SPP santri bulan $m/2025', 'tercatat');
+      await seedTx('pemasukan', 'Donasi Pendidikan', 'Donatur', 'Pendidikan', 12000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-15', 'Donasi pendidikan', 'tercatat');
+      await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 5050000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-20', 'Donasi sosial', 'tercatat');
+      await seedTx('pengeluaran', 'Gaji Guru', 'Guru', 'Pendidikan', 25000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-05', 'Gaji guru bulan $m/2025', 'tercatat');
+      await seedTx('pengeluaran', 'Operasional', 'Vendor', 'Operasional', 8000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-12', 'Biaya operasional', 'tercatat');
+      await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 2494000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-18', 'Listrik dan air', 'tercatat');
+      await seedTx('pengeluaran', 'Pemeliharaan', 'Vendor', 'Pendidikan', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-22', 'Pemeliharaan gedung', 'tercatat');
     }
     // Juni 2025 — sesuai mockup.
-    await seedTx('pemasukan', 'Donasi Pendidikan', 'Bapak Ahmad', 'Pendidikan', 5000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-14', 'Donasi untuk kegiatan pendidikan', 'disetujui');
-    await seedTx('pengeluaran', 'Pembelian ATK', 'Toko ATK', 'Pendidikan', 750000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-13', 'Pembelian ATK', 'disetujui');
-    await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 3500000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-12', 'SPP Santri', 'disetujui');
-    await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 1200000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-11', 'Biaya listrik', 'disetujui');
-    await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-10', 'Donasi sosial', 'disetujui');
-    // 2 transaksi menunggu persetujuan (badge Persetujuan = 2).
-    await seedTx('pemasukan', 'Infaq', 'Jamaah', 'Sosial', 1500000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-15', 'Infaq Jumat', 'diajukan');
-    await seedTx('pengeluaran', 'Pembelian Buku', 'Toko Buku', 'Pendidikan', 2300000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-15', 'Pembelian buku pelajaran', 'diajukan');
-    await d.insert('audit_logs', {'id': 'aud-seed', 'user_id': 'system', 'user_name': 'Sistem', 'action': 'Database dibuat + data contoh dimuat (40 transaksi disetujui, 2 diajukan)', 'module': 'Sistem', 'record_id': null, 'detail': null, 'created_at': now});
+    await seedTx('pemasukan', 'Donasi Pendidikan', 'Bapak Ahmad', 'Pendidikan', 5000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-14', 'Donasi untuk kegiatan pendidikan', 'tercatat');
+    await seedTx('pengeluaran', 'Pembelian ATK', 'Toko ATK', 'Pendidikan', 750000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-13', 'Pembelian ATK', 'tercatat');
+    await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 3500000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-12', 'SPP Santri', 'tercatat');
+    await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 1200000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-11', 'Biaya listrik', 'tercatat');
+    await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-10', 'Donasi sosial', 'tercatat');
+    // 2 transaksi Juni — dulu menunggu persetujuan, kini langsung tercatat.
+    await seedTx('pemasukan', 'Infaq', 'Jamaah', 'Sosial', 1500000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-15', 'Infaq Jumat', 'tercatat');
+    await seedTx('pengeluaran', 'Pembelian Buku', 'Toko Buku', 'Pendidikan', 2300000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-15', 'Pembelian buku pelajaran', 'tercatat');
+    await d.insert('audit_logs', {'id': 'aud-seed', 'user_id': 'system', 'user_name': 'Sistem', 'action': 'Database dibuat + data contoh dimuat (42 transaksi tercatat)', 'module': 'Sistem', 'record_id': null, 'detail': null, 'created_at': now});
   }
 }

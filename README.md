@@ -18,22 +18,23 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 - Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor).
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
   transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode.
-- Transaksi pemasukan/pengeluaran: tambah, ubah/hapus draft, ajukan, cari/filter.
-- Persetujuan: Bendahara mengajukan → Ketua menyetujui/menolak (tidak boleh
-  menyetujui transaksi sendiri). Hanya transaksi **Disetujui** yang mengubah
-  saldo dan masuk laporan.
-- Jurnal double-entry seimbang otomatis saat persetujuan (Debit = Kredit).
-- Koreksi transaksi yang sudah disetujui hanya lewat **reversal** (tercatat
+- Transaksi pemasukan/pengeluaran: tambah, cari/filter — langsung Tercatat saat disimpan, tanpa draft/pengajuan.
+- Pencatatan langsung (v1.1.0): transaksi yang disimpan Bendahara langsung
+  **Tercatat** — jurnal + saldo langsung bergerak, tanpa persetujuan. Ketua
+  Yayasan hanya **Mengetahui** lewat tanda tangan di laporan.
+- Jurnal double-entry seimbang otomatis saat transaksi tercatat (Debit = Kredit).
+- Koreksi transaksi yang sudah tercatat hanya lewat **reversal** (tercatat
   di audit log, transaksi asal tidak dihapus diam-diam).
 - Kas & Bank: Kas Tunai, BRI, BNI, BSI, Mandiri + transfer internal
   (bukan pemasukan/pengeluaran).
 - Anggaran tahunan + realisasi + peringatan bila ≥ 90%.
-- Laporan keuangan + **Export CSV nyata** (file tersimpan/dibagikan dari HP).
-  Donat realisasi anggaran mengikuti periode yang dipilih (Bulanan:
-  anggaran bulanan = tahunan/12; Tahunan: anggaran penuh).
-- **Piutang, Utang, Rekonsiliasi Kas & Bank** (Phase 5) + **Neraca, Buku
-  Besar, Trial Balance, Export PDF & Excel nyata** (Phase 6) — lihat
-  IMPLEMENTATION_STATUS.md untuk detail v1.0.3.
+- Laporan keuangan (v1.1.0: hanya **Grafik → Kesimpulan → Rincian**, tanpa
+  Neraca/Trial Balance/Arus Kas) dalam **3 halaman berganti** tanpa scroll
+  panjang + **Export CSV/PDF/Excel nyata** (file tersimpan/dibagikan dari HP).
+  Ukuran kertas PDF A4/F4 dipilih saat Export PDF.
+- **Piutang, Utang, Rekonsiliasi Kas & Bank** (Phase 5) + **Export PDF &
+  Excel nyata** (Phase 6) — lihat IMPLEMENTATION_STATUS.md untuk detail
+  v1.0.3 dan v1.1.0.
 - Audit log (tidak bisa dihapus dari aplikasi) + notifikasi in-app.
 - Lampiran bukti transaksi (pilih file lokal, bisa dibuka dari detail).
 - **Backup & Pulihkan Data** (Pengaturan): export semua data ke satu file
@@ -53,10 +54,10 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 
 ## Data contoh
 Aplikasi dimuat dengan data contoh (ditandai, bisa dihapus dari
-Pengaturan → "Hapus Data Contoh"): 40 transaksi disetujui + 2 pengajuan.
-Angkanya sama dengan mockup: pemasukan Rp 245.750.000, pengeluaran
-Rp 189.420.000, saldo Rp 56.330.000. Setelah pengujian, hapus data contoh
-untuk mulai dari nol — data asli Anda tidak ikut terhapus.
+Pengaturan → "Hapus Data Contoh"): 42 transaksi tercatat.
+Pemasukan Rp 247.250.000, pengeluaran Rp 191.720.000, saldo
+Rp 55.530.000. Setelah pengujian, hapus data contoh untuk mulai dari
+nol — data asli Anda tidak ikut terhapus.
 
 ## Cara build APK (GitHub Actions)
 1. Buat repo GitHub (yang diusulkan: `takterbatas/yayasan-finance-android`,
@@ -95,7 +96,7 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 1. Di aplikasi lama: Pengaturan → **Backup Data** → simpan file
    `yayasan-finance-backup-YYYYMMDD-HHMM.json` (ke Download / bagikan ke
    diri sendiri). File ini berisi semua transaksi, jurnal, kas/bank,
-   anggaran, persetujuan, dan audit log (akun pengguna tidak ikut —
+   anggaran, dan audit log (akun pengguna tidak ikut —
    akun demo sudah ada di instalasi baru).
 2. Baru uninstall (bila install baru menolak menimpa) → install APK baru.
 3. Di aplikasi baru: Pengaturan → **Pulihkan Data** → pilih file backup
@@ -138,6 +139,12 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.1.0 (build 11)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
+Flutter 3.35.7. Alur persetujuan dihapus (transaksi langsung Tercatat),
+Laporan hanya Grafik → Kesimpulan → Rincian dalam 3 halaman berganti,
+Dashboard/Pengaturan diringkas, nama YaFi di semua tempat. DB versi 4
+(migrasi otomatis: status lama → Tercatat).
+
 **v1.0.2 (build 3)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7.
 

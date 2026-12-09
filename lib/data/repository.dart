@@ -9,14 +9,11 @@ import 'database.dart';
 abstract class FinanceRepository {
   Future<AppUser?> login(String emailOrUsername, String password);
   Future<List<AppUser>> listUsers();
-  Future<({int income, int expense, int balance, int pending})> summary();
+  Future<({int income, int expense, int balance})> summary();
   Future<List<({String label, int income, int expense})>> monthly(int year);
   Future<List<Tx>> listTransactions({String filter, String query, String unit});
   Future<Tx?> getTx(String id);
   Future<String> insertTx(Tx tx, AppUser by);
-  Future<void> updateTxDraft(Tx tx, AppUser by);
-  Future<void> deleteTxDraft(String id, AppUser by);
-  Future<void> changeStatus(String txId, String to, AppUser by, {String? note});
   Future<void> reverseTx(String txId, AppUser by, {String? note});
   // Saldo per unit & rekening default (v1.0.9) — Bendahara tidak lagi
   // ditanya rekening; saldo dihitung & ditampilkan per unit.
@@ -27,9 +24,8 @@ abstract class FinanceRepository {
   Future<({String pairCode, String outId, String inId})> transferBetweenUnits({
     required String fromUnit, required String toUnit, required int amount,
     required String date, String? note, String? attachmentPath,
-    String? attachmentName, required AppUser by, required bool submit,
+    String? attachmentName, required AppUser by,
   });
-  Future<void> updateTransfer(String pairCode, {required int amount, required String date, String? note, required AppUser by});
   Future<List<CashBankAccount>> listAccounts();
   Future<void> transfer(String fromId, String toId, int amount, AppUser by, String note);
   Future<List<Budget>> listBudgets(int year);
@@ -73,12 +69,11 @@ abstract class FinanceRepository {
   Future<Reconciliation?> latestReconciliation(String accountId);
   Future<void> recordReconciliation(String accountId, int actualBalance, String date, String? note, AppUser by);
   // Phase 5/6 — Ringkasan & laporan (v1.0.3).
+  // v1.1.0: Neraca / Buku Besar / Trial Balance dihapus dari Laporan —
+  // hanya Grafik, Kesimpulan, dan Rincian yang ditampilkan.
   Future<({int receivable, int payable, int dueSoon})> summaryExtra();
-  Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines();
-  Future<List<({String account, int debit, int credit})>> trialBalance();
-  Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet();
-  // Phase 6 — Laporan Arus Kas formal (v1.0.6). Rentang [start, end),
-  // tanggal YYYY-MM-DD.
+  // Laporan Arus Kas (v1.0.6): dipertahankan hanya untuk saldo awal periode
+  // di Rincian Transaksi. Rentang [start, end), tanggal YYYY-MM-DD.
   Future<({
     int opening, int closing, int netChange, int check,
     List<({String label, int amount})> operatingIn,
@@ -94,14 +89,11 @@ class SqliteFinanceRepository implements FinanceRepository {
   final AppDb _db = AppDb.instance;
   @override Future<AppUser?> login(String e, String p) => _db.login(e, p);
   @override Future<List<AppUser>> listUsers() => _db.listUsers();
-  @override Future<({int income, int expense, int balance, int pending})> summary() => _db.summary();
+  @override Future<({int income, int expense, int balance})> summary() => _db.summary();
   @override Future<List<({String label, int income, int expense})>> monthly(int y) => _db.monthly(y);
   @override Future<List<Tx>> listTransactions({String filter = 'semua', String query = '', String unit = 'Semua'}) => _db.listTransactions(filter: filter, query: query, unit: unit);
   @override Future<Tx?> getTx(String id) => _db.getTx(id);
   @override Future<String> insertTx(Tx tx, AppUser by) => _db.insertTx(tx, by);
-  @override Future<void> updateTxDraft(Tx tx, AppUser by) => _db.updateTxDraft(tx, by);
-  @override Future<void> deleteTxDraft(String id, AppUser by) => _db.deleteTxDraft(id, by);
-  @override Future<void> changeStatus(String id, String to, AppUser by, {String? note}) => _db.changeStatus(id, to, by, note: note);
   @override Future<void> reverseTx(String id, AppUser by, {String? note}) => _db.reverseTx(id, by, note: note);
   @override Future<({String id, String name})> defaultAccount() => _db.defaultAccount();
   @override Future<int> unitBalance(String unit) => _db.unitBalance(unit);
@@ -109,9 +101,8 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<({String pairCode, String outId, String inId})> transferBetweenUnits({
     required String fromUnit, required String toUnit, required int amount,
     required String date, String? note, String? attachmentPath,
-    String? attachmentName, required AppUser by, required bool submit,
-  }) => _db.transferBetweenUnits(fromUnit: fromUnit, toUnit: toUnit, amount: amount, date: date, note: note, attachmentPath: attachmentPath, attachmentName: attachmentName, by: by, submit: submit);
-  @override Future<void> updateTransfer(String pairCode, {required int amount, required String date, String? note, required AppUser by}) => _db.updateTransfer(pairCode, amount: amount, date: date, note: note, by: by);
+    String? attachmentName, required AppUser by,
+  }) => _db.transferBetweenUnits(fromUnit: fromUnit, toUnit: toUnit, amount: amount, date: date, note: note, attachmentPath: attachmentPath, attachmentName: attachmentName, by: by);
   @override Future<List<CashBankAccount>> listAccounts() => _db.listAccounts();
   @override Future<void> transfer(String f, String t, int a, AppUser by, String n) => _db.transfer(f, t, a, by, n);
   @override Future<List<Budget>> listBudgets(int y) => _db.listBudgets(y);
@@ -153,9 +144,6 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<Reconciliation?> latestReconciliation(String id) => _db.latestReconciliation(id);
   @override Future<void> recordReconciliation(String id, int actual, String d, String? note, AppUser by) => _db.recordReconciliation(id, actual, d, note, by);
   @override Future<({int receivable, int payable, int dueSoon})> summaryExtra() => _db.summaryExtra();
-  @override Future<List<({String date, String number, String description, String account, int debit, int credit})>> ledgerLines() => _db.ledgerLines();
-  @override Future<List<({String account, int debit, int credit})>> trialBalance() => _db.trialBalance();
-  @override Future<({int cash, int receivable, int payable, int netAssets})> balanceSheet() => _db.balanceSheet();
   @override Future<({
     int opening, int closing, int netChange, int check,
     List<({String label, int amount})> operatingIn,

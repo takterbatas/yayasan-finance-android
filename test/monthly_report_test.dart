@@ -8,7 +8,7 @@ Tx _tx({required String type, required String category, required int amount, Str
       id: 't-$category-$amount', number: 'TRX-2026-0001', type: type, category: category,
       unit: 'Kesslog', amount: amount, paymentMethod: 'Transfer Bank',
       accountId: 'acc-bri', accountName: 'BRI', date: date,
-      status: 'disetujui', createdBy: 'u1', createdByName: 'Ahmad',
+      status: 'tercatat', createdBy: 'u1', createdByName: 'Ahmad',
     );
 
 void main() {
@@ -181,7 +181,7 @@ void main() {
         amount: 250000 + (i % 7) * 150000,
         paymentMethod: 'Transfer Bank', accountId: 'acc-bri', accountName: 'BRI',
         date: '2026-06-${(i % 28 + 1).toString().padLeft(2, '0')}',
-        status: 'disetujui', createdBy: 'u1', createdByName: 'Ahmad',
+        status: 'tercatat', createdBy: 'u1', createdByName: 'Ahmad',
       );
     });
 
@@ -199,11 +199,6 @@ void main() {
         pageFormat: fmt,
         reportDate: '8 Desember 2026',
         income: income, expense: expense, balance: 1000000 + income - expense,
-        budgetAmount: 300000000, budgetRealized: expense,
-        cash: 1000000 + income - expense, receivable: 0, payable: 0,
-        netAssets: 1000000 + income - expense,
-        trialRows: const [(account: 'Kas & Bank', debit: 5000000, credit: 0), (account: 'Pendapatan', debit: 0, credit: 5000000)],
-        totalDebit: 5000000, totalCredit: 5000000,
         monthlyBars: const [
           (label: 'Jan', income: 47050000, expense: 37494000),
           (label: 'Feb', income: 42000000, expense: 35000000),
@@ -218,15 +213,6 @@ void main() {
         expenseByCategory: summary.expense,
         bendaharaName: 'Ahmad Fauzi',
         ketuaName: 'H. Mahmud Yunus',
-        cashFlow: const (
-          opening: 1000000, closing: 5000000, netChange: 4000000, check: 0,
-          operatingIn: [(label: 'Syahriyah', amount: 5000000)],
-          operatingOut: [(label: 'Gaji', amount: 1000000)],
-          investingIn: <({String label, int amount})>[],
-          investingOut: <({String label, int amount})>[],
-          financingIn: <({String label, int amount})>[],
-          financingOut: <({String label, int amount})>[],
-        ),
       );
     }
 
