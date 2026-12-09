@@ -58,6 +58,13 @@ SQLite lokal adalah sumber data utama Phase 1.
   `resolveStartRoute`, logout mempertahankan PIN/lastUser/biometrik,
   `TextInputPage` mengembalikan nilai + validasi wajib isi, detail txId
   tidak ada → halaman tidak-ditemukan. Total suite: 78 test hijau.
+- **Build APK: run #90 SUCCESS** (head 306073d3, 22:07:36 → 22:12:44 UTC
+  2026-12-09, ~5 mnt, artifact `yayasan-finance-apk` 28.092.228 byte /
+  26,8 MB, aktif) — terverifikasi via GitHub API 2026-12-10 05:03 WIB.
+  Sidik jari APK dari log run BELUM dibacakan user (harus
+  42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:
+  A2:32:65:B5:2E:E1:DD:E7). Overwrite install menimpa versi lama BELUM
+  dicoba user.
 
 ## ✅ BARU di v1.2.0+12 — Spesifikasi Kebutuhan (REQUIREMENTS_SPEC.md)
 Seluruh Spesifikasi Kebutuhan (ditranskrip dari 3 foto catatan user,
