@@ -168,7 +168,7 @@ class _PrintReportScreenState extends State<PrintReportScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: const [
+            return ListView(padding: scrollBottomPadding(context, base: 32), children: const [
               SkeletonBox(width: double.infinity, height: 48, radius: 12),
               SizedBox(height: 12),
               SkeletonBox(width: double.infinity, height: 300, radius: 14),
@@ -356,8 +356,9 @@ class _PrintReportScreenState extends State<PrintReportScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Row(children: [
                 Expanded(
                   child: ElevatedButton.icon(

@@ -16,7 +16,7 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
 - Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin.
-- **Layar kunci (v1.2.0):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari). Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi.
+- **Layar kunci (v1.2.0, DIPERBAIKI v1.2.1):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari) — termasuk setelah Keluar/tutup aplikasi. Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi.
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
   transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode. Kartu Pemasukan/Pengeluaran bisa diketuk → rincian transaksi berfilter.
 - Transaksi pemasukan/pengeluaran: tambah, cari/filter — langsung Tercatat saat disimpan, tanpa draft/pengajuan. Filter lengkap (tanggal/rentang/bulan/rentang bulan/tahun, unit, kategori, jenis, pencarian) tersembunyi di panel Filter; urutkan lewat satu tombol ⇅ + menu dropdown. Pencarian langsung menampilkan hasil + riwayat "Pencarian terakhir" + jumlah hasil.
@@ -137,7 +137,7 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
-**v1.2.0 (build 12)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
+**v1.2.1 (build 13)** — `id.takterbatas.yayasanfinance`, minSdk 21, targetSdk 34,
 Flutter 3.35.7. Spesifikasi Kebutuhan (`REQUIREMENTS_SPEC.md`): login USERNAME,
 layar kunci PIN + sidik jari (PIN salah 5x → kunci 5 menit + wajib kata sandi),
 Profil & Ubah Password, Kelola Pengguna, filter lengkap + export mengikuti

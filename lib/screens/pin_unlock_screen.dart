@@ -177,7 +177,7 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: EdgeInsets.fromLTRB(24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
           child: Column(children: [
             const SizedBox(height: 16),
             const Text('YaFi', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.navy)),

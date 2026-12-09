@@ -1,7 +1,63 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.0+12 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.1+13 (dulu: Yayasan Finance)
 
-Status per 2026-12-09. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
+Status per 2026-12-10. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
+
+## ✅ BARU di v1.2.1+13 — Perbaikan layar kunci, visual, halaman & blank
+- **BUG LAYAR KUNCI DIPERBAIKI.** v1.2.0: user sudah mengatur PIN tapi buka
+  aplikasi tetap muncul form login, karena splash hanya ke layar kunci bila
+  sesi masih hidup, dan `logout()` (`prefs.clear()`) menghapus
+  `yafi_last_user_id` + `yafi_bio_enabled_*`. Kini: splash (`resolveStartRoute`,
+  dapat diuji) mengarahkan ke `/pin-unlock` bila pengguna terakhir punya PIN
+  — MESKIPUN tanpa sesi (layar kunci memulihkan sesi lewat `loginAs` setelah
+  PIN benar); `logout()` hanya menghapus 6 kunci sesi; handler "Keluar" tidak
+  lagi menghapus lastUserId. Alur terverifikasi: login → buat PIN → Keluar →
+  tutup → buka → layar kunci → PIN benar → Dashboard tanpa password.
+  Nonaktifkan PIN → buka lagi → form login (bukan layar kunci).
+- **SIDIK JARI.** `AndroidManifest.xml` kini memuat izin `USE_BIOMETRIC` /
+  `USE_FINGERPRINT` (sebelumnya tidak ada — kemungkinan penyebab utama
+  verifikasi selalu gagal). `BiometricAuth.authenticateDetailed()` membedakan
+  hasil: belum terdaftar di Pengaturan Android → pesan jelas + toggle
+  dinonaktifkan; perangkat tidak mendukung; terkunci sementara; dibatalkan;
+  gagal. Toggle tidak tampak berhasil bila autentikasi gagal.
+- **PERBAIKAN VISUAL (dari screenshot HP user v1.2.0).** Floating label
+  `InputDecorationTheme` kini punya latar putih (`floatingLabelStyle` +
+  `backgroundColor`) sehingga label tidak lagi tertembus garis border —
+  berlaku di semua form/dialog aplikasi. TabBar Master Data dipindah dari
+  `AppBar.bottom` ke body dengan warna label eksplisit (putih / putih 70%)
+  sehingga teks tab utuh. Tombol bawah dilindungi `SafeArea` + helper
+  `scrollBottomPadding()` di semua layar daftar/form (audit seluruh layar);
+  FAB Kelola Pengguna terverifikasi sudah aman (Scaffold memposisikannya di
+  atas navigation bar). Kartu pengguna memakai layout `Row` + ellipsis
+  sehingga email tidak terpotong.
+- **ATURAN "HALAMAN SEMUA" (user 2026-12-10).** Semua tampilan berisi
+  konten adalah HALAMAN penuh dengan AppBar + tombol kembali, bukan
+  dialog/popup. File baru `lib/screens/form_pages.dart`: `TextInputPage`
+  (input satu field), `PinSetupPage` (buat/ubah PIN), `AboutPage`,
+  `UserFormPage` (tambah/ubah pengguna), `AccountFormPage` (tambah
+  rekening), `BudgetFormPage` (tambah anggaran), `TransferPage` (transfer
+  internal), `ReconciliationPage` (rekonsiliasi), `DebtFormPage` +
+  `DebtPaymentPage` + `DebtDetailPage` (piutang/utang), `ChangeRequestEditPage`
+  (ajukan perubahan transaksi). Label di atas field (bukan floating label)
+  sehingga kebal terhadap cacat label tertembus border. Dialog yang
+  TETAP dialog: konfirmasi singkat Ya/Tidak (`confirmDialog`), pilihan
+  format export + dialog progres, `showDatePicker` sistem, dan bottom
+  sheet filter (pola yang disetujui user).
+- **BUG LAYAR BLANK DARI NOTIFIKASI DIPERBAIKI (laporan user 2026-12-10).**
+  Ketuk notifikasi → detail transaksi dengan txId yang sudah tidak ada
+  membuat `_tx!` crash saat build → layar abu-abu kosong di mode release.
+  Kini `TransactionDetailScreen` menampilkan halaman "Transaksi tidak
+  ditemukan" yang rapi (ikon + penjelasan + tombol Kembali). Juga diamankan:
+  `user!` → halaman "Sesi Anda berakhir" bila sesi hilang;
+  `DateTime.parse(t.date)` → `_safeDate()` (tanggal rusak ditampilkan apa
+  adanya, bukan crash). `journalFor()` murni dan tidak bisa throw.
+  Catatan: persetujuan hapus oleh admin melakukan reversal (transaksi tetap
+  ada, status dibatalkan), bukan hapus fisik — jadi notifikasi lama tetap
+  valid; pembersihan notifikasi tidak diperlukan.
+- **Test baru** `test/yafi_v121_test.dart` (9 test): 5 kasus
+  `resolveStartRoute`, logout mempertahankan PIN/lastUser/biometrik,
+  `TextInputPage` mengembalikan nilai + validasi wajib isi, detail txId
+  tidak ada → halaman tidak-ditemukan. Total suite: 78 test hijau.
 
 ## ✅ BARU di v1.2.0+12 — Spesifikasi Kebutuhan (REQUIREMENTS_SPEC.md)
 Seluruh Spesifikasi Kebutuhan (ditranskrip dari 3 foto catatan user,

@@ -79,9 +79,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Keluar: hapus HANYA kunci sesi (v1.2.1).
+  /// JANGAN sentuh `yafi_last_user_id` dan `yafi_bio_enabled_*` (juga
+  /// bukan PIN di secure storage): layar kunci harus tetap muncul saat
+  /// aplikasi dibuka lagi bila PIN sudah diatur. Dulu `prefs.clear()`
+  /// menghapus semuanya, sehingga layar kunci tidak pernah muncul
+  /// setelah logout dan pengguna selalu dilempar ke form login.
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await prefs.remove(_kUserId);
+    await prefs.remove(_kUserName);
+    await prefs.remove(_kUserEmail);
+    await prefs.remove(_kUsername);
+    await prefs.remove(_kUserRole);
+    await prefs.remove(_kUserUnit);
     _user = null;
     notifyListeners();
   }

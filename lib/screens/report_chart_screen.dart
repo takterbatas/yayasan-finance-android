@@ -190,7 +190,7 @@ class _ReportChartScreenState extends State<ReportChartScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: const [
+            return ListView(padding: scrollBottomPadding(context, base: 32), children: const [
               SkeletonBox(width: double.infinity, height: 48, radius: 12),
               SizedBox(height: 12),
               SkeletonBox(width: double.infinity, height: 48, radius: 12),
@@ -227,7 +227,7 @@ class _ReportChartScreenState extends State<ReportChartScreen> {
           final donutCounts = q.isEmpty ? counts : countByCategory(donutTxs);
           final matchCount = donutSummary.income.length + donutSummary.expense.length;
           final labelStep = series.length > 12 ? (series.length / 12).ceil() : 1;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          return ListView(padding: scrollBottomPadding(context, base: 32), children: [
             // (A) Kolom pencarian — memfilter donat kategori.
             TextField(
               controller: _searchC,

@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'form_pages.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -14,39 +15,15 @@ class BudgetScreen extends StatefulWidget {
 class _BudgetScreenState extends State<BudgetScreen> {
   Future<List<Budget>> _load() => context.read<AppState>().repo.listBudgets(2025);
 
+  // v1.2.1: tambah anggaran adalah HALAMAN (BudgetFormPage), bukan dialog.
   Future<void> _addBudget() async {
-    final user = context.read<AppState>().user!;
-    final units = await context.read<AppState>().repo.listUnits();
-    String unit = 'Semua';
-    String category = 'Semua Kategori';
-    final amountC = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tambah Anggaran 2025'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(
-            value: unit,
-            decoration: const InputDecoration(labelText: 'Unit'),
-            items: ['Semua', ...units].map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
-            onChanged: (v) => unit = v ?? 'Semua',
-          ),
-          TextField(controller: amountC, keyboardType: TextInputType.number, inputFormatters: [RupiahInputFormatter()], decoration: const InputDecoration(labelText: 'Jumlah Anggaran (Rp)', prefixText: 'Rp ')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
-        ],
-      ),
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const BudgetFormPage()),
     );
-    if (ok != true) return;
-    final amount = parseRupiah(amountC.text);
-    if (amount <= 0) { showSnack(context, 'Jumlah anggaran harus lebih dari Rp 0.', error: true); return; }
-    try {
-      await context.read<AppState>().repo.addBudget(unit, category, 2025, amount, user);
-      if (mounted) { showSnack(context, 'Anggaran tersimpan.'); setState(() {}); }
-    } catch (e) {
-      if (mounted) showSnack(context, '$e', error: true);
+    if (saved == true && mounted) {
+      showSnack(context, 'Anggaran tersimpan.');
+      setState(() {});
     }
   }
 
@@ -65,7 +42,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           final list = snap.data!;
           if (list.isEmpty) return const EmptyState(icon: Icons.account_balance_wallet_outlined, title: 'Belum ada anggaran', subtitle: 'Tambah anggaran tahunan lewat tombol +.');
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: scrollBottomPadding(context),
             itemCount: list.length,
             itemBuilder: (c, i) {
               final b = list[i];

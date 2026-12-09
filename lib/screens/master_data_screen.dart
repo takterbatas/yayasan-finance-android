@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'form_pages.dart';
 
 /// Master Data (v1.0.7) — diatur admin (Super Admin / Ketua).
 /// Bendahara/Auditor hanya LIHAT. Isi: Kategori Pemasukan, Kategori
@@ -59,63 +60,50 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
     }
   }
 
-  Future<String?> _textDialog(String title, String label, {String initial = ''}) async {
-    final c = TextEditingController(text: initial);
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(controller: c, autofocus: true, decoration: InputDecoration(labelText: label)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Simpan')),
-        ],
-      ),
-    );
-  }
-
-  Future<int?> _amountDialog(String title, int initial) async {
-    final c = TextEditingController(text: formatRp(initial).replaceFirst('Rp ', ''));
-    return showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [RupiahInputFormatter()],
-          decoration: const InputDecoration(labelText: 'Nominal (Rp)', prefixText: 'Rp '),
+  // v1.2.1: input nama/nominal adalah HALAMAN (TextInputPage),
+  // bukan dialog — "Halaman semua".
+  Future<String?> _textDialog(String title, String label, {String initial = ''}) async =>
+      Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TextInputPage(title: title, label: label, initial: initial),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, parseRupiah(c.text)), child: const Text('Simpan')),
-        ],
-      ),
-    );
-  }
+      );
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user!;
     final canEdit = user.canManageMaster;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Master Data'),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabs: const [
-            Tab(text: 'Kategori Masuk'),
-            Tab(text: 'Kategori Keluar'),
-            Tab(text: 'Unit / Lembaga'),
-            Tab(text: 'Rekening'),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: const Text('Master Data')),
+      // v1.2.1 — TabBar PINDAH dari AppBar.bottom ke badan layar: di dalam
+      // AppBar, teks tab terpotong di tepi bawah dan warnanya redup (label
+      // tak aktif memakai warna gelap di atas biru). Di badan layar, tinggi
+      // dan warna tab terkontrol penuh.
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
+              Material(
+                color: AppColors.primary,
+                child: TabBar(
+                  controller: _tabs,
+                  isScrollable: true,
+                  labelColor: Colors.white,
+                  unselectedLabelColor: Colors.white70,
+                  indicatorColor: Colors.white,
+                  indicatorWeight: 3,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  tabs: const [
+                    Tab(text: 'Kategori Masuk'),
+                    Tab(text: 'Kategori Keluar'),
+                    Tab(text: 'Unit / Lembaga'),
+                    Tab(text: 'Rekening'),
+                  ],
+                ),
+              ),
               if (!canEdit)
                 Container(
                   width: double.infinity,
@@ -172,8 +160,9 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
         ),
       ),
       if (canEdit)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -228,8 +217,9 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
         ),
       ),
       if (canEdit)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -272,28 +262,22 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
         ),
       ),
       if (canEdit)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () async {
-                final name = await _textDialog('Tambah Rekening', 'Nama rekening (mis. BCA)');
-                if (name == null || name.isEmpty) return;
-                final type = await showDialog<String>(
-                  context: context,
-                  builder: (ctx) => SimpleDialog(
-                    title: const Text('Jenis Rekening'),
-                    children: [
-                      SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'kas'), child: const Text('Kas Tunai')),
-                      SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'bank'), child: const Text('Bank')),
-                    ],
-                  ),
+                final saved = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AccountFormPage()),
                 );
-                if (type == null || !mounted) return;
-                final opening = await _amountDialog('Saldo Awal Rekening', 0);
-                if (opening == null || !mounted) return;
-                await _run(() => repo.addAccount(name, type, null, opening, user), 'Rekening ditambahkan.');
+                // Halaman sudah menyimpan; muat ulang daftar + beri kabar.
+                if (saved == true) {
+                  await _load();
+                  if (context.mounted) showSnack(context, 'Rekening ditambahkan.');
+                }
               },
               icon: const Icon(Icons.add),
               label: const Text('Tambah Rekening'),

@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'form_pages.dart';
 
 /// Detail transaksi (v1.2.0).
 ///
@@ -55,40 +56,21 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
   }
 
-  /// Dialog alasan (wajib diisi) — dipakai untuk pengajuan perubahan/hapus.
-  Future<String?> _askReason(String title, String hint) async {
-    final c = TextEditingController();
-    String? error;
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text(title),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: c,
-              maxLines: 3,
-              decoration: InputDecoration(hintText: hint, labelText: 'Alasan', errorText: error),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-            ElevatedButton(
-              onPressed: () {
-                if (c.text.trim().isEmpty) {
-                  setDlg(() => error = 'Alasan wajib diisi.');
-                  return;
-                }
-                Navigator.pop(ctx, c.text.trim());
-              },
-              child: const Text('Kirim Permintaan'),
-            ),
-          ],
+  /// Halaman alasan (wajib diisi) — dipakai untuk pengajuan perubahan/hapus.
+  /// v1.2.1: bukan dialog, melainkan halaman (TextInputPage).
+  Future<String?> _askReason(String title, String hint) async => Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TextInputPage(
+            title: title,
+            label: 'Alasan',
+            hint: hint,
+            maxLines: 3,
+            required: true,
+            buttonLabel: 'Kirim Permintaan',
+          ),
         ),
-      ),
-    );
-    return result;
-  }
+      );
 
   Future<void> _requestDelete(Tx t, AppUser user) async {
     final reason = await _askReason('Ajukan Penghapusan', 'Contoh: salah input, transaksi ganda, dsb.');
@@ -110,68 +92,20 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   Future<void> _requestEdit(Tx t, AppUser user) async {
-    final amountC = TextEditingController(text: t.amount.toString());
-    String category = t.category;
-    String unit = t.unit;
-    DateTime date = DateTime.parse(t.date);
-    final descC = TextEditingController(text: t.description ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Ajukan Perubahan'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Nilai baru yang diajukan — berlaku hanya bila Admin menyetujui.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountC,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'Jumlah (Rp)', prefixText: 'Rp '),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: _categories.any((c) => c.name == category) ? category : null,
-                decoration: const InputDecoration(labelText: 'Kategori'),
-                items: _categories.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name))).toList(),
-                onChanged: (v) => setDlg(() => category = v ?? category),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: _units.contains(unit) ? unit : null,
-                decoration: const InputDecoration(labelText: 'Unit'),
-                items: _units.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
-                onChanged: (v) => setDlg(() => unit = v ?? unit),
-              ),
-              const SizedBox(height: 10),
-              InkWell(
-                onTap: () async {
-                  final d = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(2020), lastDate: DateTime(2035));
-                  if (d != null) setDlg(() => date = d);
-                },
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Tanggal'),
-                  child: Text(formatTanggal(date)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: descC, decoration: const InputDecoration(labelText: 'Keterangan')),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lanjut')),
-          ],
-        ),
+    // v1.2.1: ajukan perubahan adalah HALAMAN (ChangeRequestEditPage),
+    // bukan dialog. Alasan ditanyakan di halaman berikutnya.
+    final newValues = await Navigator.push<Map<String, dynamic>?>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeRequestEditPage(tx: t, categories: _categories, units: _units),
       ),
     );
-    if (ok != true) return;
-    final amount = int.tryParse(amountC.text.trim());
-    if (amount == null || amount <= 0) {
-      if (mounted) showSnack(context, 'Jumlah harus lebih dari 0.', error: true);
-      return;
-    }
+    if (newValues == null) return;
+    final amount = newValues['amount'] as int;
+    final category = newValues['category'] as String;
+    final unit = newValues['unit'] as String;
+    final desc = newValues['description'] as String;
+    final dateStr = newValues['date'] as String;
     final reason = await _askReason('Alasan perubahan', 'Contoh: jumlah salah ketik, kategori keliru, dsb.');
     if (reason == null) return;
     try {
@@ -184,8 +118,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               'amount': amount,
               'category': category,
               'unit': unit,
-              'description': descC.text.trim(),
-              'date': '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+              'description': desc,
+              'date': dateStr,
             },
           );
       if (mounted) {
@@ -198,17 +132,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   }
 
   /// Mengembalikan (dibatalkan, catatan). Catatan boleh kosong.
+  /// v1.2.1: bukan dialog, melainkan halaman (TextInputPage).
   Future<({bool cancelled, String? note})> _askNote(String title) async {
-    final c = TextEditingController();
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(controller: c, decoration: const InputDecoration(hintText: 'Catatan (opsional)', labelText: 'Catatan')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Kirim')),
-        ],
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TextInputPage(
+          title: title,
+          label: 'Catatan',
+          hint: 'Catatan (opsional)',
+          buttonLabel: 'Kirim',
+        ),
       ),
     );
     if (result == null) return (cancelled: true, note: null);
@@ -217,14 +151,34 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AppState>().user!;
+    final user = context.watch<AppState>().user;
     if (_loading) return Scaffold(appBar: AppBar(title: const Text('Detail Transaksi')), body: const Center(child: CircularProgressIndicator()));
-    final t = _tx!;
+    // v1.2.1: sesi hilang (mis. dibuka dari notifikasi setelah logout) —
+    // tampilkan halaman informatif, jangan crash pada `user!`.
+    if (user == null) {
+      return _infoPage(
+        icon: Icons.lock_outline,
+        heading: 'Sesi Anda berakhir',
+        message: 'Silakan masuk kembali untuk melihat detail transaksi.',
+      );
+    }
+    // v1.2.1: transaksi tidak ditemukan (sudah dihapus / tautan notifikasi
+    // basi) — tampilkan halaman "tidak ditemukan" yang rapi, JANGAN crash.
+    // Sebelumnya `final t = _tx!` di sini melempar saat build sehingga
+    // mode release menampilkan layar abu-abu kosong (blank).
+    final t = _tx;
+    if (t == null) {
+      return _infoPage(
+        icon: Icons.search_off_outlined,
+        heading: 'Transaksi tidak ditemukan',
+        message: 'Transaksi ini mungkin sudah dihapus atau tautan notifikasinya sudah tidak berlaku.',
+      );
+    }
     final isIn = t.isIncome;
     return Scaffold(
       appBar: AppBar(title: Text(t.number)),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: scrollBottomPadding(context),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Card(
             child: Padding(
@@ -243,7 +197,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 const SizedBox(height: 14),
                 Text(t.signedAmount, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: isIn ? AppColors.teal : AppColors.error)),
                 const Divider(height: 28),
-                _row('Tanggal', formatTanggal(DateTime.parse(t.date))),
+                _row('Tanggal', _safeDate(t.date)),
                 _row('Metode', t.paymentMethod),
                 _row('Rekening', t.accountName),
                 _row('Dibuat oleh', t.createdByName),
@@ -354,6 +308,40 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         ]),
       ),
     );
+  }
+
+  /// Halaman informatif dengan tombol Kembali — dipakai saat sesi berakhir
+  /// atau transaksi tidak ditemukan, supaya layar tidak pernah blank/crash.
+  Widget _infoPage({required IconData icon, required String heading, required String message}) => Scaffold(
+        appBar: AppBar(title: const Text('Detail Transaksi')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Icon(icon, size: 72, color: AppColors.muted),
+              const SizedBox(height: 20),
+              Text(heading, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 28),
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('Kembali'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  /// Tanggal aman: bila format tanggal di data rusak, tampilkan apa adanya
+  /// (jangan lempar FormatException seperti DateTime.parse).
+  String _safeDate(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    return parsed == null ? raw : formatTanggal(parsed);
   }
 
   Widget _row(String k, String v) => Padding(

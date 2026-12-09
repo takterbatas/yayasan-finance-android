@@ -68,7 +68,7 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: scrollBottomPadding(context),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _label('Nama Yayasan *'),
                 TextField(controller: _name, enabled: canEdit, decoration: const InputDecoration(hintText: 'Yayasan Darul Fiqhi Abadi')),

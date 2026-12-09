@@ -5,6 +5,30 @@ import '../core/theme.dart';
 import '../data/pin_store.dart';
 import '../providers/app_state.dart';
 
+/// Keputusan rute awal (v1.2.1, dapat diuji lewat test/yafi_v121_test.dart):
+/// - Sesi hidup + PIN aktif → '/pin-unlock' (layar kunci).
+/// - Sesi hidup tanpa PIN → '/home'.
+/// - TANPA sesi tapi pengguna terakhir sudah mengatur PIN → '/pin-unlock'
+///   (layar kunci memulihkan sesi lewat loginAs setelah PIN benar).
+///   Ini perbaikan bug v1.2.0: dulu tanpa sesi langsung '/login' dan PIN
+///   diabaikan, sehingga layar kunci hanya muncul bila aplikasi ditutup
+///   TANPA logout.
+/// - Tanpa sesi dan tanpa PIN → '/login' (login pertama kali).
+/// - Tanpa sesi, pengguna terakhir ada tapi tanpa PIN → '/login'.
+Future<String> resolveStartRoute({
+  required bool loggedIn,
+  required String? sessionUserId,
+  PinStore? store,
+}) async {
+  final pinStore = store ?? PinStore();
+  if (loggedIn && sessionUserId != null) {
+    return (await pinStore.hasPin(sessionUserId)) ? '/pin-unlock' : '/home';
+  }
+  final lastId = await pinStore.lastUserId();
+  if (lastId != null && await pinStore.hasPin(lastId)) return '/pin-unlock';
+  return '/login';
+}
+
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
   @override
@@ -23,16 +47,12 @@ class _SplashScreenState extends State<SplashScreen> {
     await app.restoreSession();
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
-    if (!app.loggedIn) {
-      Navigator.pushReplacementNamed(context, '/login');
-      return;
-    }
-    // LAYAR KUNCI (v1.2.0, koreksi user 2026-12-09): bila PIN sudah diatur
-    // pengguna, setiap buka aplikasi HANYA tampil layar kunci — bukan
-    // langsung Dashboard. Tanpa PIN → langsung Dashboard.
-    final hasPin = await PinStore().hasPin(app.user!.id);
+    final route = await resolveStartRoute(
+      loggedIn: app.loggedIn,
+      sessionUserId: app.user?.id,
+    );
     if (!mounted) return;
-    Navigator.pushReplacementNamed(context, hasPin ? '/pin-unlock' : '/home');
+    Navigator.pushReplacementNamed(context, route);
   }
 
   @override

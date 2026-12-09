@@ -66,6 +66,14 @@ void showSnack(BuildContext context, String msg, {bool error = false}) {
   ));
 }
 
+/// Padding bawah konten yang bisa digulir (v1.2.1, Window Insets):
+/// item terakhir harus bisa digulir penuh ke atas navigation bar sistem
+/// Android — padding 16 dp saja tidak cukup (tombol "+ Tambah Kategori"
+/// tertutup bar navigasi, 2026-12-10). [base] = jarak dasar; ditambah
+/// inset bawah sistem (0 bila perangkat tidak punya navigation bar).
+EdgeInsets scrollBottomPadding(BuildContext context, {double horizontal = 16, double top = 16, double base = 16}) =>
+    EdgeInsets.fromLTRB(horizontal, top, horizontal, base + MediaQuery.of(context).padding.bottom);
+
 Future<bool?> confirmDialog(BuildContext context, String title, String body) => showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(

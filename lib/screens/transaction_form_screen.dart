@@ -180,7 +180,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: scrollBottomPadding(context, base: 32),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 // 1) JENIS
                 Row(children: [

@@ -212,7 +212,7 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: const [
+            return ListView(padding: scrollBottomPadding(context, base: 32), children: const [
               SkeletonBox(width: double.infinity, height: 48, radius: 12),
               SizedBox(height: 12),
               SkeletonBox(width: double.infinity, height: 48, radius: 12),
@@ -382,7 +382,7 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
                       subtitle: 'Tidak ada transaksi pada jenis dan periode ini.',
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      padding: scrollBottomPadding(context, top: 4, base: 32),
                       itemCount: rows.length,
                       itemBuilder: (c, i) {
                         final r = rows[i];

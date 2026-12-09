@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'form_pages.dart';
 
 const payableCategories = ['Listrik & Air', 'Pengadaan', 'Operasional', 'Gaji', 'Lainnya'];
 
@@ -27,182 +28,33 @@ class _PayablesScreenState extends State<PayablesScreen> {
         _ => AppColors.primary,
       };
 
+  // v1.2.1: tambah utang adalah HALAMAN (DebtFormPage), bukan dialog.
   Future<void> _addDialog() async {
-    final user = context.read<AppState>().user!;
-    final units = await context.read<AppState>().repo.listUnits();
-    String category = payableCategories.first;
-    String unit = units.isNotEmpty ? units.first : 'Operasional';
-    DateTime due = DateTime.now().add(const Duration(days: 14));
-    final partyC = TextEditingController();
-    final amountC = TextEditingController();
-    final descC = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: const Text('Tambah Utang'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: partyC, decoration: const InputDecoration(labelText: 'Nama Vendor / Pihak *', hintText: 'PLN')),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: category,
-                decoration: const InputDecoration(labelText: 'Kategori'),
-                items: payableCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                onChanged: (v) => setD(() => category = v ?? category),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: unit,
-                decoration: const InputDecoration(labelText: 'Unit'),
-                items: units.map((u) => DropdownMenuItem(value: u, child: Text(u))).toList(),
-                onChanged: (v) => setD(() => unit = v ?? unit),
-              ),
-              const SizedBox(height: 8),
-              TextField(controller: amountC, keyboardType: TextInputType.number, inputFormatters: [RupiahInputFormatter()], decoration: const InputDecoration(labelText: 'Jumlah Total (Rp) *', prefixText: 'Rp ')),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final d = await showDatePicker(context: ctx, initialDate: due, firstDate: DateTime(2020), lastDate: DateTime(2035));
-                  if (d != null) setD(() => due = d);
-                },
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Jatuh Tempo *', prefixIcon: Icon(Icons.calendar_today_outlined)),
-                  child: Text(formatTanggal(due)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(controller: descC, decoration: const InputDecoration(labelText: 'Keterangan (Opsional)')),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
-          ],
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const DebtFormPage(
+          kind: 'utang',
+          categories: payableCategories,
+          partyLabel: 'Nama Vendor / Pihak',
+          partyHint: 'PLN',
         ),
       ),
     );
-    if (ok != true) return;
-    final amount = parseRupiah(amountC.text);
-    if (partyC.text.trim().isEmpty || amount <= 0) {
-      if (mounted) showSnack(context, 'Nama pihak dan jumlah wajib diisi.', error: true);
-      return;
-    }
-    try {
-      await context.read<AppState>().repo.addPayable(
-            Payable(id: '', party: partyC.text.trim(), category: category, unit: unit,
-                totalAmount: amount, paidAmount: 0, dueDate: due.toIso8601String().substring(0, 10),
-                date: DateTime.now().toIso8601String().substring(0, 10),
-                description: descC.text.trim().isEmpty ? null : descC.text.trim()),
-            user);
-      if (mounted) { showSnack(context, 'Utang tersimpan.'); setState(() {}); }
-    } catch (e) {
-      if (mounted) showSnack(context, 'Gagal menyimpan: $e', error: true);
+    if (saved == true && mounted) {
+      showSnack(context, 'Utang tersimpan.');
+      setState(() {});
     }
   }
 
-  Future<void> _payDialog(Payable p) async {
-    final user = context.read<AppState>().user!;
-    // v1.0.9: Bendahara tidak ditanya rekening — pembayaran memakai rekening
-    // default di belakang layar (recordPayablePayment, accountId kosong).
-    String method = 'Transfer Bank';
-    DateTime date = DateTime.now();
-    final amountC = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text('Bayar Utang — ${p.party}'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Sisa utang: ${formatRp(p.remaining)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              TextField(controller: amountC, keyboardType: TextInputType.number, inputFormatters: [RupiahInputFormatter()], decoration: const InputDecoration(labelText: 'Jumlah Bayar (Rp) *', prefixText: 'Rp ')),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final d = await showDatePicker(context: ctx, initialDate: date, firstDate: DateTime(2020), lastDate: DateTime(2035));
-                  if (d != null) setD(() => date = d);
-                },
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Tanggal Bayar', prefixIcon: Icon(Icons.calendar_today_outlined)),
-                  child: Text(formatTanggal(date)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: method,
-                decoration: const InputDecoration(labelText: 'Metode Pembayaran'),
-                items: ['Tunai', 'Transfer Bank', 'QRIS', 'Cek/Giro'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                onChanged: (v) => setD(() => method = v ?? method),
-              ),
-              const SizedBox(height: 8),
-              const Text('Pembayaran langsung tercatat sebagai transaksi pengeluaran — kas keluar saat itu juga. Bila pembayaran dibatalkan lewat reversal, sisa utang dikembalikan.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Catat Pembayaran')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true) return;
-    final amount = parseRupiah(amountC.text);
-    try {
-      final number = await context.read<AppState>().repo.recordPayablePayment(
-          p.id, amount, date.toIso8601String().substring(0, 10), method, '', user);
-      if (mounted) { showSnack(context, 'Pembayaran tercatat: $number.'); setState(() {}); }
-    } catch (e) {
-      if (mounted) showSnack(context, 'Gagal mencatat pembayaran: $e', error: true);
-    }
-  }
-
+  // v1.2.1: detail utang adalah HALAMAN (DebtDetailPage), bukan dialog.
   Future<void> _detailDialog(Payable p) async {
-    final payments = await context.read<AppState>().repo.listPayablePayments(p.id);
-    if (!mounted) return;
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(p.party),
-        content: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('${p.category} • ${p.unit}', style: const TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 8),
-            _row('Total', formatRp(p.totalAmount)),
-            _row('Sudah Dibayar', formatRp(p.paidAmount)),
-            _row('Sisa', formatRp(p.remaining)),
-            _row('Jatuh Tempo', formatTanggal(DateTime.parse(p.dueDate))),
-            if (p.description != null) ...[const SizedBox(height: 6), Text(p.description!, style: const TextStyle(fontSize: 13))],
-            const SizedBox(height: 12),
-            const Text('Riwayat Pembayaran', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            if (payments.isEmpty) const Text('Belum ada pembayaran.', style: TextStyle(color: AppColors.muted)),
-            ...payments.map((pay) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(children: [
-                    Expanded(child: Text('${formatTanggal(DateTime.parse(pay.date))} • ${pay.paymentMethod} • ${pay.accountName}')),
-                    Text(formatRp(pay.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 6),
-                    StatusChip(pay.status == 'dibatalkan' ? 'dibatalkan' : (pay.status == 'ditolak' ? 'ditolak' : 'tercatat')),
-                  ]),
-                )),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
-          if (p.remaining > 0 && context.read<AppState>().user!.canInput)
-            ElevatedButton(onPressed: () { Navigator.pop(ctx); _payDialog(p); }, child: const Text('Bayar')),
-        ],
-      ),
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DebtDetailPage(kind: 'utang', debtId: p.id)),
     );
     if (mounted) setState(() {});
   }
-
-  Widget _row(String k, String v) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(k), Text(v, style: const TextStyle(fontWeight: FontWeight.w700))]),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +74,7 @@ class _PayablesScreenState extends State<PayablesScreen> {
           if (list.isEmpty) {
             return const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada utang', subtitle: 'Tambah utang (tagihan vendor, biaya operasional) lewat tombol +.');
           }
-          return ListView(padding: const EdgeInsets.all(16), children: [
+          return ListView(padding: scrollBottomPadding(context), children: [
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(14)),

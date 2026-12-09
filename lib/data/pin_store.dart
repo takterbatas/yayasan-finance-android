@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -99,6 +100,18 @@ class PinStore {
   }
 }
 
+/// Hasil autentikasi biometrik yang dibedakan (v1.2.1): agar pesan ke
+/// pengguna jelas — "belum ada sidik jari terdaftar" TIDAK boleh tampil
+/// sebagai "verifikasi gagal".
+enum BioAuthResult {
+  success,
+  notEnrolled, // perangkat mendukung, tapi belum ada sidik jari terdaftar
+  notAvailable, // perangkat tidak mendukung biometrik
+  lockedOut, // sidik jari terkunci sementara (terlalu banyak gagal)
+  canceled, // pengguna membatalkan dialog biometrik
+  failed, // verifikasi gagal (tidak cocok / error lain)
+}
+
 /// Pemeriksa biometrik perangkat (sidik jari / wajah). Semua pemanggilan
 /// dibungkus try/catch — perangkat tanpa sensor atau tanpa kunci layar
 /// mengembalikan false, dan opsi sidik jari disembunyikan dengan penjelasan.
@@ -120,14 +133,44 @@ class BiometricAuth {
   }
 
   /// Minta autentikasi biometrik. Mengembalikan true bila berhasil.
-  Future<bool> authenticate({String reason = 'Buka kunci YaFi dengan sidik jari'}) async {
+  Future<bool> authenticate({String reason = 'Buka kunci YaFi dengan sidik jari'}) async =>
+      (await authenticateDetailed(reason: reason)) == BioAuthResult.success;
+
+  /// Seperti [authenticate], tapi membedakan penyebab gagal (v1.2.1).
+  /// Periksa ketersediaan dulu: bila tidak ada biometrik terdaftar,
+  /// kembalikan [BioAuthResult.notEnrolled] TANPA memanggil dialog sistem
+  /// (yang pada sebagian perangkat langsung gagal dengan pesan generik).
+  Future<BioAuthResult> authenticateDetailed({String reason = 'Buka kunci YaFi dengan sidik jari'}) async {
     try {
-      return await _auth.authenticate(
+      final supported = await _auth.isDeviceSupported();
+      if (!supported) return BioAuthResult.notAvailable;
+      final canCheck = await _auth.canCheckBiometrics;
+      if (!canCheck) return BioAuthResult.notAvailable;
+      final available = await _auth.getAvailableBiometrics();
+      if (available.isEmpty) return BioAuthResult.notEnrolled;
+      final ok = await _auth.authenticate(
         localizedReason: reason,
         options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
       );
+      return ok ? BioAuthResult.success : BioAuthResult.failed;
+    } on PlatformException catch (e) {
+      switch (e.code) {
+        case 'NotEnrolled':
+          return BioAuthResult.notEnrolled;
+        case 'NotAvailable':
+          return BioAuthResult.notAvailable;
+        case 'LockedOut':
+        case 'PermanentlyLockedOut':
+          return BioAuthResult.lockedOut;
+        case 'UserCanceled':
+        case 'userCanceled':
+        case 'Canceled':
+          return BioAuthResult.canceled;
+        default:
+          return BioAuthResult.failed;
+      }
     } catch (_) {
-      return false;
+      return BioAuthResult.failed;
     }
   }
 }

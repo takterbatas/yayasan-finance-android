@@ -5,12 +5,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../core/logo.dart';
 import '../core/theme.dart';
 import '../data/pin_store.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'form_pages.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -124,7 +124,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _menu(context, Icons.logout_outlined, 'Keluar', () async {
           final ok = await confirmDialog(context, 'Keluar?', 'Anda akan keluar dari aplikasi.');
           if (ok == true) {
-            await PinStore().clearLastUserId();
+            // v1.2.1: JANGAN hapus yafi_last_user_id — PIN/layar kunci
+            // harus tetap muncul saat aplikasi dibuka lagi.
             await app.logout();
             if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
           }
@@ -193,7 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.2.0 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.2.1 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -212,22 +213,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
+  // v1.2.1: Tentang Aplikasi adalah HALAMAN, bukan dialog.
   void _about(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Tentang Aplikasi'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: const [
-          const YayasanLogo(size: 64),
-          SizedBox(height: 10),
-          Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text('v1.2.0 (build 12)', style: TextStyle(color: AppColors.muted)),
-          SizedBox(height: 8),
-          Text('Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.', textAlign: TextAlign.center),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup'))],
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage()));
   }
 }
 
@@ -427,41 +415,13 @@ class _SecurityScreenState extends State<SecurityScreen> {
     if (mounted) setState(() { _hasPin = hasPin; _bioEnabled = bioEnabled; _bioAvailable = bioAvailable; _loading = false; });
   }
 
-  Future<String?> _askPin(String title, {bool confirm = false}) async {
-    final c1 = TextEditingController();
-    final c2 = TextEditingController();
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: c1, keyboardType: TextInputType.number, maxLength: 6, obscureText: true, decoration: const InputDecoration(labelText: 'PIN (4–6 digit angka)', counterText: '')),
-          if (confirm) ...[
-            const SizedBox(height: 8),
-            TextField(controller: c2, keyboardType: TextInputType.number, maxLength: 6, obscureText: true, decoration: const InputDecoration(labelText: 'Ulangi PIN', counterText: '')),
-          ],
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () {
-              if (confirm && c1.text != c2.text) {
-                showSnack(ctx, 'PIN tidak sama.', error: true);
-                return;
-              }
-              Navigator.pop(ctx, c1.text);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    return result;
-  }
-
+  // v1.2.1: atur PIN adalah HALAMAN (PinSetupPage), bukan dialog.
   Future<void> _setupPin() async {
     final user = context.read<AppState>().user!;
-    final pin = await _askPin(_hasPin ? 'Ubah PIN' : 'Buat PIN', confirm: true);
+    final pin = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => PinSetupPage(isChange: _hasPin)),
+    );
     if (pin == null || pin.isEmpty) return;
     try {
       await PinStore().setPin(user.id, pin);
@@ -490,18 +450,37 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final user = context.read<AppState>().user!;
     if (value) {
       setState(() => _checkingBio = true);
-      final ok = await BiometricAuth().authenticate(reason: 'Aktifkan sidik jari untuk YaFi');
+      final result = await BiometricAuth().authenticateDetailed(reason: 'Aktifkan sidik jari untuk YaFi');
       setState(() => _checkingBio = false);
-      if (!ok) {
-        if (mounted) showSnack(context, 'Sidik jari tidak berhasil diverifikasi.', error: true);
-        return;
+      if (!mounted) return;
+      switch (result) {
+        case BioAuthResult.success:
+          await PinStore().setBiometricEnabled(user.id, true);
+          showSnack(context, 'Sidik jari diaktifkan. Pastikan PIN juga aktif.');
+        case BioAuthResult.notEnrolled:
+          // Perangkat mendukung tapi belum ada sidik jari terdaftar —
+          // bedakan dari "verifikasi gagal" (v1.2.1). Nonaktifkan opsi
+          // agar toggle tidak tampak bisa dipakai.
+          setState(() => _bioAvailable = false);
+          showSnack(
+            context,
+            'Belum ada sidik jari terdaftar di Pengaturan Android HP ini. Daftarkan sidik jari dulu di Pengaturan → Keamanan, lalu aktifkan di sini.',
+            error: true,
+          );
+        case BioAuthResult.notAvailable:
+          setState(() => _bioAvailable = false);
+          showSnack(context, 'Perangkat ini tidak mendukung sidik jari.', error: true);
+        case BioAuthResult.lockedOut:
+          showSnack(context, 'Sidik jari terkunci sementara karena terlalu banyak percobaan gagal. Coba lagi nanti atau pakai PIN.', error: true);
+        case BioAuthResult.canceled:
+          showSnack(context, 'Verifikasi sidik jari dibatalkan.');
+        case BioAuthResult.failed:
+          showSnack(context, 'Sidik jari tidak berhasil diverifikasi.', error: true);
       }
-      await PinStore().setBiometricEnabled(user.id, true);
-      if (mounted) showSnack(context, 'Sidik jari diaktifkan. Pastikan PIN juga aktif.');
-    } else {
-      await PinStore().setBiometricEnabled(user.id, false);
-      if (mounted) showSnack(context, 'Sidik jari dinonaktifkan.');
+      return;
     }
+    await PinStore().setBiometricEnabled(user.id, false);
+    if (mounted) showSnack(context, 'Sidik jari dinonaktifkan.');
     _load();
   }
 
@@ -510,7 +489,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     if (_loading) return Scaffold(appBar: AppBar(title: const Text('Keamanan')), body: const Center(child: CircularProgressIndicator()));
     return Scaffold(
       appBar: AppBar(title: const Text('Keamanan')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: scrollBottomPadding(context), children: [
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -599,65 +578,12 @@ class _UsersScreenState extends State<UsersScreen> {
 
   void _refresh() => setState(() => _future = context.read<AppState>().repo.listUsers());
 
-  static const _roles = [
-    ('bendahara', 'Bendahara'),
-    ('ketua', 'Ketua Yayasan'),
-    ('auditor', 'Auditor'),
-    ('unit_admin', 'Admin Unit'),
-    ('super_admin', 'Super Admin'),
-  ];
-
+  // v1.2.1: tambah/ubah pengguna adalah HALAMAN (UserFormPage),
+  // bukan dialog — "Halaman semua".
   Future<void> _editUser(AppUser u) async {
-    final name = TextEditingController(text: u.name);
-    final username = TextEditingController(text: u.username);
-    final email = TextEditingController(text: u.email);
-    String role = u.role;
-    bool active = u.active;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text('Ubah ${u.name}'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Nama lengkap')),
-              const SizedBox(height: 8),
-              TextField(controller: username, decoration: const InputDecoration(labelText: 'Username (login)', hintText: 'huruf kecil, angka, . _ -')),
-              const SizedBox(height: 8),
-              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (kontak)')),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'Peran'),
-                items: _roles.map((r) => DropdownMenuItem(value: r.$1, child: Text(r.$2))).toList(),
-                onChanged: (v) => setD(() => role = v ?? role),
-              ),
-              SwitchListTile(
-                value: active,
-                onChanged: (v) => setD(() => active = v),
-                title: const Text('Akun aktif'),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await context.read<AppState>().repo.updateUser(
-                        id: u.id, name: name.text, username: username.text, email: email.text,
-                        role: role, unit: u.unit, active: active, by: context.read<AppState>().user!);
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) showSnack(ctx, '$e', error: true);
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
-      ),
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => UserFormPage(user: u)),
     );
     if (saved == true) {
       _refresh();
@@ -666,52 +592,9 @@ class _UsersScreenState extends State<UsersScreen> {
   }
 
   Future<void> _addUser() async {
-    final name = TextEditingController();
-    final username = TextEditingController();
-    final email = TextEditingController();
-    final pass = TextEditingController();
-    String role = 'bendahara';
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: const Text('Tambah Pengguna'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Nama lengkap')),
-              const SizedBox(height: 8),
-              TextField(controller: username, decoration: const InputDecoration(labelText: 'Username (login)', hintText: 'huruf kecil, angka, . _ -')),
-              const SizedBox(height: 8),
-              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (kontak)')),
-              const SizedBox(height: 8),
-              TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password awal', hintText: 'Min. 8 karakter, huruf + angka')),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                value: role,
-                decoration: const InputDecoration(labelText: 'Peran'),
-                items: _roles.map((r) => DropdownMenuItem(value: r.$1, child: Text(r.$2))).toList(),
-                onChanged: (v) => setD(() => role = v ?? role),
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await context.read<AppState>().repo.createUser(
-                        name: name.text, username: username.text, email: email.text,
-                        password: pass.text, role: role, by: context.read<AppState>().user!);
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) showSnack(ctx, '$e', error: true);
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        ),
-      ),
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const UserFormPage()),
     );
     if (saved == true) {
       _refresh();
@@ -719,30 +602,30 @@ class _UsersScreenState extends State<UsersScreen> {
     }
   }
 
+  // v1.2.1: reset password adalah HALAMAN (TextInputPage), bukan dialog.
   Future<void> _resetPassword(AppUser u) async {
-    final pass = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reset password ${u.name}'),
-        content: TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password baru', hintText: 'Min. 8 karakter, huruf + angka')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await context.read<AppState>().repo.resetPassword(u.id, pass.text, context.read<AppState>().user!);
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              } catch (e) {
-                if (ctx.mounted) showSnack(ctx, '$e', error: true);
-              }
-            },
-            child: const Text('Reset'),
-          ),
-        ],
+    final repo = context.read<AppState>().repo;
+    final me = context.read<AppState>().user!;
+    final pass = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const TextInputPage(
+          title: 'Reset password',
+          label: 'Password baru',
+          hint: 'Min. 8 karakter, huruf + angka',
+          buttonLabel: 'Reset',
+          required: true,
+          obscureText: true,
+        ),
       ),
     );
-    if (saved == true && mounted) showSnack(context, 'Password ${u.name} direset. Beritahukan password baru kepadanya.');
+    if (pass == null || pass.isEmpty) return;
+    try {
+      await repo.resetPassword(u.id, pass, me);
+      if (mounted) showSnack(context, 'Password ${u.name} direset. Beritahukan password baru kepadanya.');
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    }
   }
 
   @override
@@ -768,18 +651,39 @@ class _UsersScreenState extends State<UsersScreen> {
             itemBuilder: (c, i) {
               final u = users[i];
               return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: u.active ? AppColors.primary.withOpacity(.1) : AppColors.border,
-                    child: Icon(Icons.person, color: u.active ? AppColors.primary : AppColors.muted),
-                  ),
-                  title: Text('${u.name}${u.id == me.id ? ' (Anda)' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('@${u.username} • ${u.email}${u.active ? '' : ' • NONAKTIF'}'),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
-                      child: Text(u.roleLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(children: [
+                    CircleAvatar(
+                      backgroundColor: u.active ? AppColors.primary.withOpacity(.1) : AppColors.border,
+                      child: Icon(Icons.person, color: u.active ? AppColors.primary : AppColors.muted),
+                    ),
+                    const SizedBox(width: 12),
+                    // v1.2.1: nama + email di-ellipsis 1 baris — sebelumnya
+                    // email panjang ("admin@yayasan.or.id") terpotong di
+                    // tepi kartu tanpa ellipsis.
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(
+                          '${u.name}${u.id == me.id ? ' (Anda)' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '@${u.username} • ${u.email}${u.active ? '' : ' • NONAKTIF'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: AppColors.primary.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
+                          child: Text(u.roleLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                        ),
+                      ]),
                     ),
                     PopupMenuButton<String>(
                       onSelected: (v) {

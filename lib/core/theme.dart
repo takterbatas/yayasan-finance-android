@@ -56,6 +56,13 @@ class AppTheme {
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        // v1.2.1 — label floating WAJIB punya latar: tanpa backgroundColor,
+        // garis border menembus teks label ("Nama lengkap", "Peran", dsb.
+        // terlihat tertembus garis di dialog Ubah Administrator, 2026-12-10).
+        // Latar putih = warna isi field; label duduk di atasnya.
+        labelStyle: const TextStyle(color: AppColors.muted),
+        floatingLabelStyle: const TextStyle(color: AppColors.primary, backgroundColor: Colors.white),
+        hintStyle: const TextStyle(color: AppColors.muted),
       ),
       cardTheme: CardThemeData(
         color: Colors.white,

@@ -62,9 +62,9 @@ class _ChangeRequestsScreenState extends State<ChangeRequestsScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 32),
-              child: SkeletonList(rows: 4),
+            return Padding(
+              padding: scrollBottomPadding(context, base: 32),
+              child: const SkeletonList(rows: 4),
             );
           }
           if (snap.hasError) {
@@ -91,7 +91,7 @@ class _ChangeRequestsScreenState extends State<ChangeRequestsScreen> {
           }
           final pending = all.where((r) => r.isPending).toList();
           final decided = all.where((r) => !r.isPending).toList();
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          return ListView(padding: scrollBottomPadding(context, base: 32), children: [
             if (pending.isNotEmpty) ...[
               const Text('Menunggu Keputusan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.navy)),
               const SizedBox(height: 8),
