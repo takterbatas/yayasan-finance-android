@@ -48,9 +48,13 @@ SQLite lokal adalah sumber data utama Phase 1.
   → unavailable + kode mentah; `authenticate()` (bool) false bila dialog
   tidak bisa ditampilkan. Total suite: **101/101 hijau** (97 lama + 4 baru).
   `flutter analyze`: **0 error**.
+- **BUILD APK run #93: completed success** (head `9ff0f286`, 23:31:59–
+  23:36:49 UTC 2026-12-09, ±5 menit), artifact `yayasan-finance-apk`
+  28.311.801 byte (27,0 MB), aktif. Link:
+  https://github.com/takterbatas/yayasan-finance-android/actions/runs/48431356449
 - **BELUM TERBUKTI (menunggu user):** sidik jari di perangkat nyata; install
   menimpa v1.2.1/v1.2.2 tanpa uninstall. User diminta: baca sidik jari APK
-  dari log run (harus `42:D9:F0:55:…:E7`), install v1.2.3 menimpa tanpa
+  dari log run #93 (harus `42:D9:F0:55:…:E7`), install v1.2.3 menimpa tanpa
   uninstall, coba toggle sidik jari di Keamanan.
 
 ## ✅ v1.2.2+14 — Perbaikan PIN 5/6 digit, layar kunci besar, sidik jari
