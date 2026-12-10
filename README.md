@@ -1,9 +1,10 @@
-# YaFi — Sistem Keuangan Yayasan (dulu: Yayasan Finance)
+# DaFin — Sistem Informasi Manajemen Keuangan Yayasan Darul Fiqhi Abadi
 
 Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 **Transparan • Akuntabel • Profesional.**
 
-> **Nama aplikasi: YaFi** (Y besar, F besar). Package Android tetap
+> **Nama aplikasi: DaFin** (D besar, F besar) — singkatan dari
+> "Darul Fiqhi Financial Management" (dulu: YaFi). Package Android tetap
 > `id.takterbatas.yayasanfinance` supaya update bisa menimpa versi lama.
 > Yayasan: **Yayasan Darul Fiqhi Abadi** (Dusun Ngepung, Desa Rejosari,
 > Kecamatan Deket, Kabupaten Lamongan 62991, Telp (0322) 317328).

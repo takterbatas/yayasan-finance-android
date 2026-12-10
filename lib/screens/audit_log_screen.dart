@@ -165,7 +165,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               granted
                   ? 'Aktif — hasil sinkronisasi dan pengingat penting akan muncul sebagai notifikasi di luar aplikasi.'
                   : permanent
-                      ? 'Izin notifikasi dimatikan untuk YaFi. Notifikasi dalam aplikasi tetap jalan. Aktifkan lewat Pengaturan HP bila berubah pikiran.'
+                      ? 'Izin notifikasi dimatikan untuk DaFin. Notifikasi dalam aplikasi tetap jalan. Aktifkan lewat Pengaturan HP bila berubah pikiran.'
                       : 'Aktifkan supaya hasil sinkronisasi dan pengingat penting muncul sebagai notifikasi di luar aplikasi. Notifikasi dalam aplikasi tetap jalan tanpa izin ini.',
               style: const TextStyle(fontSize: 14, color: AppColors.muted),
             ),

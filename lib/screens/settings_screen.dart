@@ -14,6 +14,7 @@ import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 import 'form_pages.dart';
+import 'splash_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -222,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Fallback: bagikan file lewat share sheet.
       final tmp = File('${Directory.systemTemp.path}/$fileName');
       await tmp.writeAsString(jsonStr);
-      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup YaFi — simpan file ini sebelum uninstall/update.');
+      await Share.shareXFiles([XFile(tmp.path)], text: 'Backup DaFin — simpan file ini sebelum uninstall/update.');
     } catch (e) {
       if (mounted) showSnack(context, 'Backup gagal: $e', error: true);
     } finally {
@@ -313,7 +314,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // v1.2.1: JANGAN hapus yafi_last_user_id — PIN/layar kunci
             // harus tetap muncul saat aplikasi dibuka lagi.
             await app.logout();
-            if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+            // v1.3.0: JANGAN hardcode '/login' — pengguna terakhir ber-PIN
+            // harus ke layar kunci ('/pin-unlock'), bukan form login.
+            if (!context.mounted) return;
+            final route = await resolveRouteAfterLogout();
+            if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
           }
         }, danger: true),
         const SizedBox(height: 16),
@@ -499,7 +504,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('DaFin v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -776,7 +781,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     final user = context.read<AppState>().user!;
     if (value) {
       setState(() => _checkingBio = true);
-      final outcome = await BiometricAuth().authenticateDetailed(reason: 'Aktifkan sidik jari untuk YaFi');
+      final outcome = await BiometricAuth().authenticateDetailed(reason: 'Aktifkan sidik jari untuk DaFin');
       setState(() => _checkingBio = false);
       if (!mounted) return;
       // Simpan hasil pemeriksaan terakhir untuk diagnostik (v1.2.2).
@@ -812,7 +817,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           // tidak muncul lagi; bila muncul, tampilkan kode mentahnya.
           showSnack(
             context,
-            'Layar aplikasi tidak bisa menampilkan dialog sidik jari (pengaturan aplikasi).${outcome.code != null ? ' (Kode: ${outcome.code})' : ''} Perbarui YaFi ke versi terbaru lalu coba lagi.',
+            'Layar aplikasi tidak bisa menampilkan dialog sidik jari (pengaturan aplikasi).${outcome.code != null ? ' (Kode: ${outcome.code})' : ''} Perbarui DaFin ke versi terbaru lalu coba lagi.',
             error: true,
           );
         case BioAuthResult.failed:

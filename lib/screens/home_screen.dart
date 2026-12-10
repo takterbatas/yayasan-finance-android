@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import 'transactions_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
+import 'splash_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -97,7 +98,7 @@ class _AppDrawer extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
-            const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
             Text('v1.3.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
@@ -137,7 +138,11 @@ class _AppDrawer extends StatelessWidget {
         _item(context, Icons.logout_outlined, 'Keluar', () async {
           Navigator.pop(context);
           await app.logout();
-          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+          // v1.3.0: JANGAN hardcode '/login' — pengguna terakhir ber-PIN
+          // harus ke layar kunci ('/pin-unlock'), bukan form login.
+          if (!context.mounted) return;
+          final route = await resolveRouteAfterLogout();
+          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
         }),
       ]),
     );
@@ -366,7 +371,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

@@ -662,7 +662,7 @@ Future<Uint8List> buildReportPdf(PdfReportData d) async {
       ),
       footer: (ctx) => pw.Column(children: [
         pw.Divider(),
-        pw.Text('${d.orgName} - ${d.reportTitle} | Halaman ${ctx.pageNumber} dari ${ctx.pagesCount}.',
+        pw.Text('DaFin • ${d.orgName} - ${d.reportTitle} | Halaman ${ctx.pageNumber} dari ${ctx.pagesCount}.',
             style: pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
       ]),
       build: (ctx) => [

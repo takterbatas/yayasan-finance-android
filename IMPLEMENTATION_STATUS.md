@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — YaFi v1.3.0+19 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — DaFin v1.3.0+19 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -119,7 +119,38 @@ dikerjakan.
   remote commit `d16ec22c` (hanya 5 file + `build.gradle.kts` lokal
   yang berbeda — file terakhir itu TIDAK disentuh/didorong karena
   dilarang). Verifikasi ulang pada file final: analyze 0 error,
-  test 193/193 hijau.
+  test 193/193 hijau. **Hasil: Build APK run #109 SUCCESS** (head
+  `50f118e0`, 09:30–09:34 UTC 2026-12-10, ~4 mnt 30 dtk, artifact
+  `yayasan-finance-apk` 28.958.872 byte / 27,6 MB, aktif) — perbaikan
+  kompilasi terkonfirmasi hijau.
+- **PERBAIKAN LOGOUT (layar kunci setelah "Keluar") — SIAP DI LOKAL,
+  BELUM TER-PUSH (push terpisah).** Laporan user 2026-12-10: setelah
+  menekan "Keluar" muncul form login padahal PIN + biometrik sudah
+  diatur. PIN tidak hilang (`logout()` sudah benar — hanya hapus 6
+  kunci sesi); kedua handler "Keluar" (drawer `home_screen.dart` dan
+  Pengaturan `settings_screen.dart`) hardcode navigasi ke '/login' dan
+  melewati `resolveStartRoute()`. Perbaikan: helper baru
+  `resolveRouteAfterLogout()` (`splash_screen.dart`, = `resolveStartRoute`
+  tanpa sesi) dipakai kedua handler — pengguna ber-PIN → '/pin-unlock',
+  tanpa PIN → '/login'. Test baru `test/yafi_v130_logout_test.dart`
+  (3 test). Verifikasi: analyze 0 error, test 196/196 hijau.
+- **RENAME YaFi → DaFin — SIAP DI LOKAL, BELUM TER-PUSH (push terpisah,
+  ikut v1.3.0+19).** Keputusan user 2026-12-10: nama tampil menjadi
+  **DaFin** (D besar, F besar), singkatan **Darul Fiqhi Financial
+  Management** (koreksi: "Financial", BUKAN "Finance"); nama formal
+  **Sistem Informasi Manajemen Keuangan Yayasan Darul Fiqhi Abadi**.
+  Yang berubah HANYA nama tampil: label launcher (`AndroidManifest.xml`
+  `android:label="DaFin"`), judul splash/login/drawer/layar kunci/
+  Tentang, subtitel formal dua baris di splash/login/Tentang, footer
+  versi ("DaFin v1.3.0 • SQLite lokal + Supabase"), teks berbagi/backup/
+  error, alasan sidik jari sistem, footer PDF ("DaFin • ..."), judul
+  `MaterialApp`, README + header dokumen ini. Yang TIDAK berubah:
+  package Android `id.takterbatas.yayasanfinance`, nama paket Dart
+  `yayasan_finance`, nama repo, logo yayasan, nama organisasi, kunci
+  penyimpanan internal (`yafi_*`), channel notifikasi, email sintetis
+  `@yafi.local`, nama file test. Kata "Finance" TIDAK dipakai sebagai
+  kepanjangan nama di mana pun (cek grep "Finance" — yang tersisa hanya
+  nama historis "Yayasan Finance" di catatan riwayat lama).
 - **BELUM TERBUKTI (butuh user + HP nyata):** baca sidik jari APK dari
   log run (harus `42:D9:F0:55:...:E7`); install v1.3.0 menimpa tanpa
   uninstall; login Bendahara online pertama (akun Auth dibuat

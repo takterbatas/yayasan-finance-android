@@ -32,6 +32,17 @@ Future<String> resolveStartRoute({
   return '/login';
 }
 
+/// Rute setelah "Keluar" (v1.3.0): sesi sudah dihapus oleh logout(),
+/// jadi keputusan hanya dari pengguna terakhir + PIN-nya — sama seperti
+/// buka aplikasi tanpa sesi. Pengguna ber-PIN → '/pin-unlock' (layar
+/// kunci), tanpa PIN → '/login'. Dipakai handler "Keluar" di drawer
+/// (home_screen.dart) dan Pengaturan (settings_screen.dart) — JANGAN
+/// hardcode '/login' di sana, karena itu melewati layar kunci (bug yang
+/// dilaporkan user 2026-12-10: setelah Keluar muncul form login padahal
+/// PIN sudah diatur).
+Future<String> resolveRouteAfterLogout({PinStore? store}) =>
+    resolveStartRoute(loggedIn: false, sessionUserId: null, store: store);
+
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
   @override
@@ -76,9 +87,9 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             const YayasanLogo(size: 120),
             const SizedBox(height: 18),
-            const Text('YaFi', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const Text('DaFin', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const SizedBox(height: 6),
-            const Text('Transparan • Akuntabel • Profesional', style: TextStyle(fontSize: 14, color: AppColors.muted)),
+            const Text('Sistem Informasi Manajemen Keuangan\nYayasan Darul Fiqhi Abadi', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: AppColors.muted)),
             const SizedBox(height: 60),
             const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.primary)),
             const SizedBox(height: 12),

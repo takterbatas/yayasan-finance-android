@@ -2042,7 +2042,7 @@ class AppDb {
   /// Mengembalikan jumlah transaksi yang dipulihkan.
   Future<int> importBackup(Map<String, Object?> data, AppUser by) async {
     if (data['app'] != 'yayasan-finance') {
-      throw StateError('File ini bukan backup YaFi.');
+      throw StateError('File ini bukan backup DaFin.');
     }
     final tables = data['tables'];
     if (tables is! Map) throw StateError('Isi file backup tidak valid (tabel tidak ditemukan).');

@@ -104,7 +104,7 @@ class _PrintReportScreenState extends State<PrintReportScreen> {
     }
     final tmp = File('${Directory.systemTemp.path}/$fileName');
     await tmp.writeAsBytes(bytes);
-    await Share.shareXFiles([XFile(tmp.path)], text: 'Laporan Keuangan YaFi');
+    await Share.shareXFiles([XFile(tmp.path)], text: 'Laporan Keuangan DaFin');
   }
 
   Future<void> _exportPdf(_PrintData d) async {

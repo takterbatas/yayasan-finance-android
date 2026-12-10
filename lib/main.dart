@@ -41,7 +41,7 @@ class YayasanFinanceApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'YaFi',
+      title: 'DaFin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       initialRoute: '/',

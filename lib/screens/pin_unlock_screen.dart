@@ -228,7 +228,7 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
           padding: EdgeInsets.fromLTRB(24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
           child: Column(children: [
             const SizedBox(height: 16),
-            const Text('YaFi', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            const Text('DaFin', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const Text('Selamat datang kembali', style: TextStyle(fontSize: 16, color: AppColors.muted)),
             const SizedBox(height: 24),
             // Avatar inisial + nama + peran (konsep layar 1). Diperbesar v1.2.2.

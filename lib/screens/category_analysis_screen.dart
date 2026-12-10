@@ -195,7 +195,7 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
       } else {
         final tmp = File('${Directory.systemTemp.path}/$fileName.pdf');
         await tmp.writeAsBytes(bytes);
-        await Share.shareXFiles([XFile(tmp.path)], text: 'Analisis Kategori YaFi');
+        await Share.shareXFiles([XFile(tmp.path)], text: 'Analisis Kategori DaFin');
       }
     } catch (e) {
       if (mounted) showSnack(context, 'Export gagal: $e', error: true);

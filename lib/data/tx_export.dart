@@ -148,5 +148,5 @@ Future<void> _saveBytes(BuildContext context, Uint8List bytes, String fileName, 
   }
   final tmp = File('${Directory.systemTemp.path}/$fileName');
   await tmp.writeAsBytes(bytes);
-  await Share.shareXFiles([XFile(tmp.path)], text: 'YaFi — $label');
+  await Share.shareXFiles([XFile(tmp.path)], text: 'DaFin — $label');
 }

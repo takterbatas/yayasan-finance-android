@@ -267,7 +267,7 @@ class BiometricAuth {
   }
 
   /// Minta autentikasi biometrik. Mengembalikan true bila berhasil.
-  Future<bool> authenticate({String reason = 'Buka kunci YaFi dengan sidik jari'}) async =>
+  Future<bool> authenticate({String reason = 'Buka kunci DaFin dengan sidik jari'}) async =>
       (await authenticateDetailed(reason: reason)).isSuccess;
 
   /// Seperti [authenticate], tapi membedakan penyebab gagal (v1.2.1, v1.2.2)
@@ -287,7 +287,7 @@ class BiometricAuth {
   /// 4. Semua kode PlatformException dipetakan; kode yang tidak dikenal
   ///    tetap dibawa mentah di [BioAuthOutcome.code] (tidak hilang menjadi
   ///    pesan generik).
-  Future<BioAuthOutcome> authenticateDetailed({String reason = 'Buka kunci YaFi dengan sidik jari'}) async {
+  Future<BioAuthOutcome> authenticateDetailed({String reason = 'Buka kunci DaFin dengan sidik jari'}) async {
     try {
       final supported = await _auth.isDeviceSupported();
       if (!supported) {
