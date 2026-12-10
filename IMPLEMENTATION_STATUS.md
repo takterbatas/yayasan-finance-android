@@ -104,6 +104,22 @@ dikerjakan.
   diperbarui memakai sesi palsu (Authorization kini JWT, bukan anon
   key). Verifikasi lokal: `flutter analyze` 0 error,
   `flutter test` 193/193 hijau.
+- **PERBAIKAN BUILD (run #107/#108 gagal, 2026-12-10).** Push pertama
+  v1.3.0 (commit `d16ec22c`, 21 file) TIDAK MEMUAT 5 file yang sudah
+  diubah di lokal — manifest push ketinggalan: `lib/models/models.dart`
+  (field `authStatus`/`authUid` di `AppUser`), `lib/main.dart` (rute
+  `/relink-auth`), `lib/screens/form_pages.dart` (daftar Auth saat buat
+  pengguna), `lib/screens/home_screen.dart` (string versi),
+  `test/yafi_v124_supabase_test.dart` (sesi palsu). Akibatnya build
+  remote gagal kompilasi: `database.dart:500: No named parameter with
+  the name 'authStatus'` (remote `AppUser` masih konstruktor lama).
+  Analisis lokal lolos karena file lokal sudah benar — celahnya ada di
+  manifest push, bukan di kode. Perbaikan: 5 file itu di-push menyusul;
+  sebelum push, isi lokal dibandingankan blob-per-blob dengan tree
+  remote commit `d16ec22c` (hanya 5 file + `build.gradle.kts` lokal
+  yang berbeda — file terakhir itu TIDAK disentuh/didorong karena
+  dilarang). Verifikasi ulang pada file final: analyze 0 error,
+  test 193/193 hijau.
 - **BELUM TERBUKTI (butuh user + HP nyata):** baca sidik jari APK dari
   log run (harus `42:D9:F0:55:...:E7`); install v1.3.0 menimpa tanpa
   uninstall; login Bendahara online pertama (akun Auth dibuat

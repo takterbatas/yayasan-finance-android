@@ -13,7 +13,19 @@ class AppUser {
   final String role; // bendahara | ketua | auditor | unit_admin | super_admin
   final String? unit;
   final bool active;
-  const AppUser({required this.id, required this.name, required this.email, this.username = '', required this.role, this.unit, this.active = true});
+  /// Status keterhubungan Supabase Auth (v1.3.0, DB v7, kolom
+  /// `auth_status`): 'unregistered' | 'registered' | 'out_of_sync' |
+  /// 'pending'. Lihat lib/data/supabase_auth.dart.
+  final String authStatus;
+  /// Id Supabase Auth user bila sudah terdaftar (kolom `auth_uid`).
+  final String? authUid;
+  const AppUser({required this.id, required this.name, required this.email, this.username = '', required this.role, this.unit, this.active = true, this.authStatus = 'unregistered', this.authUid});
+
+  /// Akun Auth terdaftar & sesi sinkronisasi bisa dipakai.
+  bool get isAuthRegistered => authStatus == 'registered';
+  /// Kata sandi Auth tidak cocok dengan kata sandi lokal (mis. setelah
+  /// reset oleh Admin) — perlu hubungkan ulang dengan kata sandi lama.
+  bool get needsAuthRelink => authStatus == 'out_of_sync';
 
   bool get isAuditor => role == 'auditor';
   bool get canInput => role == 'bendahara' || role == 'unit_admin' || role == 'super_admin';

@@ -22,6 +22,7 @@ import 'screens/transactions_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/payables_screen.dart';
 import 'screens/receivables_screen.dart';
+import 'screens/relink_screen.dart';
 import 'screens/settings_screen.dart';
 
 void main() {
@@ -78,6 +79,19 @@ class YayasanFinanceApp extends StatelessWidget {
         if (settings.name == '/transaction-detail') {
           final id = settings.arguments as String;
           return MaterialPageRoute(builder: (_) => TransactionDetailScreen(txId: id));
+        }
+        if (settings.name == '/relink-auth') {
+          // v1.3.0: halaman hubungkan ulang sinkronisasi — argumen:
+          // {user: AppUser, newPassword: String?} (newPassword = kata
+          // sandi lokal saat ini bila diketahui dari login; null bila
+          // dibuka dari Pengaturan — pengguna mengisinya sendiri).
+          final args = settings.arguments as Map<String, Object?>;
+          return MaterialPageRoute(
+            builder: (_) => RelinkAuthPage(
+              user: args['user'] as AppUser,
+              newPassword: args['newPassword'] as String?,
+            ),
+          );
         }
         return null;
       },

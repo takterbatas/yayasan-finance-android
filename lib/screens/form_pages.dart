@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
+import '../data/supabase_auth.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
@@ -306,7 +307,7 @@ class AboutPage extends StatelessWidget {
             const YayasanLogo(size: 96),
             const SizedBox(height: 16),
             const Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.navy)),
-            const Text('v1.2.6 (build 18)', style: TextStyle(color: AppColors.muted)),
+            const Text('v1.3.0 (build 19)', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             const Card(
               child: Padding(
@@ -371,7 +372,8 @@ class _UserFormPageState extends State<UserFormPage> {
               by: me,
             );
       } else {
-        await context.read<AppState>().repo.createUser(
+        final repo = context.read<AppState>().repo;
+        await repo.createUser(
               name: _name.text.trim(),
               username: _username.text.trim(),
               email: _email.text.trim(),
@@ -380,6 +382,23 @@ class _UserFormPageState extends State<UserFormPage> {
               unit: null,
               by: me,
             );
+        // v1.3.0: daftarkan akun Supabase Auth pengguna baru dengan kata
+        // sandi ini (online). Bila offline → status 'pending', akun
+        // didaftarkan otomatis saat pengguna login online pertama kali.
+        AppUser? created;
+        for (final u in await repo.listUsers()) {
+          if (u.username == _username.text.trim().toLowerCase()) {
+            created = u;
+            break;
+          }
+        }
+        if (created != null) {
+          final link = await SupabaseAuthLink()
+              .registerUser(user: created, password: _pass.text);
+          if (mounted && !link.isLinked) {
+            showSnack(context, 'Pengguna baru ditambahkan. ${link.message}');
+          }
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yayasan_finance/data/supabase_sync.dart';
 import 'package:yayasan_finance/models/models.dart';
 
+import 'test_auth_helper.dart';
+
 /// Test v1.2.4 — PERSIAPAN Supabase (offline-first), diperbarui ke
 /// kontrak v1.2.5:
 /// - Validasi URL/anon key + restUrl() + toTransactionPayload() dipertahankan.
@@ -207,7 +209,7 @@ void main() {
         calls++;
         return http.Response('[]', 200);
       });
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
         client: client,
         store: _FakeStore(),
         config: const SupabaseConfig(url: '', anonKey: ''),
@@ -226,7 +228,7 @@ void main() {
         return http.Response(jsonEncode([]), 200,
             headers: {'content-type': 'application/json'});
       });
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
         client: client,
         store: _FakeStore(),
         config: const SupabaseConfig(
