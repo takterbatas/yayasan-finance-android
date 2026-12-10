@@ -1,4 +1,4 @@
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Status izin notifikasi sistem (v1.2.6).
@@ -12,25 +12,38 @@ enum NotificationPermissionStatus {
   /// Ditolak permanen / dibatasi — hanya bisa diubah lewat Pengaturan HP.
   permanentlyDenied,
 
-  /// Plugin tidak tersedia (mis. di test) — kartu disembunyikan.
+  /// Channel native tidak tersedia (mis. di test) — kartu disembunyikan.
   notApplicable,
 }
 
 /// Kunci: sudah pernah meminta izin (supaya tidak ditanya berulang-ulang).
 const String kNotifPermAskedKey = 'yafi_notif_perm_asked';
 
-/// Petakan status permission_handler ke status aplikasi (fungsi murni).
-NotificationPermissionStatus mapNotificationStatus(PermissionStatus status) {
-  switch (status) {
-    case PermissionStatus.granted:
-    case PermissionStatus.limited:
-    case PermissionStatus.provisional:
+/// Channel ke MainActivity (v1.2.6, ganti permission_handler yang merusak
+/// build — lihat catatan di bawah).
+const MethodChannel _channel =
+    MethodChannel('yafi/notification_permission');
+
+/// Petakan jawaban string dari channel native ke status aplikasi
+/// (fungsi murni).
+///
+/// Native mengirim: 'granted' | 'denied' | 'deniedNeverAskAgain' |
+/// 'notApplicable'. 'deniedNeverAskAgain' ambigu di Android — pertama kali
+/// (belum pernah diminta) artinya masih bisa diminta, jadi dipetakan ke
+/// denied; bila sudah pernah diminta, berarti ditolak permanen.
+NotificationPermissionStatus mapNotificationStatus(String raw,
+    {bool hasAsked = false}) {
+  switch (raw) {
+    case 'granted':
       return NotificationPermissionStatus.granted;
-    case PermissionStatus.permanentlyDenied:
-    case PermissionStatus.restricted:
-      return NotificationPermissionStatus.permanentlyDenied;
-    case PermissionStatus.denied:
+    case 'denied':
       return NotificationPermissionStatus.denied;
+    case 'deniedNeverAskAgain':
+      return hasAsked
+          ? NotificationPermissionStatus.permanentlyDenied
+          : NotificationPermissionStatus.denied;
+    default:
+      return NotificationPermissionStatus.notApplicable;
   }
 }
 
@@ -50,15 +63,29 @@ bool shouldShowNotificationRequest(NotificationPermissionStatus status) =>
 ///   diminta di splash / sebelum login / otomatis.
 /// - Bila ditolak: notifikasi dalam aplikasi tetap jalan; tidak ada
 ///   permintaan ulang otomatis (hanya tombol di layar Notifikasi).
-/// - Semua pemanggilan plugin dibungkus try/catch: bila plugin tidak
+/// - Semua pemanggilan channel dibungkus try/catch: bila channel tidak
 ///   tersedia → notApplicable (kartu disembunyikan), tidak pernah crash.
+///
+/// Implementasi (v1.2.6 revisi): MethodChannel kecil di MainActivity.kt,
+/// BUKAN paket permission_handler. Alasannya: permission_handler ^13.0.2
+/// menarik permission_handler_android 14.1.1 yang memakai blok Gradle
+/// `kotlin { compilerOptions { jvmTarget = JVM_17 } }` — butuh Kotlin
+/// Gradle Plugin 2.0+, sedangkan proyek ini memakai KGP 1.9.22, sehingga
+/// Build APK run #105 gagal (3 errors). Menurunkan permission_handler ke
+/// 11.x juga tidak andal: permission_handler_android 12.0.1 memakai
+/// buildscript AGP 4.1.0 + compileSdk 33 yang sudah tidak cocok dengan
+/// proyek ini. Channel native hanya butuh POST_NOTIFICATIONS — satu izin —
+/// jadi tidak ada alasan membawa plugin sebesar itu.
 class NotificationPermission {
   NotificationPermission._();
 
   /// Status izin saat ini.
   static Future<NotificationPermissionStatus> status() async {
     try {
-      return mapNotificationStatus(await Permission.notification.status);
+      final raw = await _channel.invokeMethod<String>('status');
+      final asked = await hasAsked();
+      return mapNotificationStatus(raw ?? 'notApplicable',
+          hasAsked: asked);
     } catch (_) {
       return NotificationPermissionStatus.notApplicable;
     }
@@ -68,10 +95,11 @@ class NotificationPermission {
   /// Menandai sudah-pernah-diminta. Mengembalikan status sesudahnya.
   static Future<NotificationPermissionStatus> request() async {
     try {
-      final result =
-          mapNotificationStatus(await Permission.notification.request());
+      final askedBefore = await hasAsked();
+      final raw = await _channel.invokeMethod<String>('request');
       await _markAsked();
-      return result;
+      return mapNotificationStatus(raw ?? 'notApplicable',
+          hasAsked: askedBefore);
     } catch (_) {
       await _markAsked();
       return NotificationPermissionStatus.notApplicable;
@@ -88,10 +116,11 @@ class NotificationPermission {
     }
   }
 
-  /// Buka Pengaturan aplikasi di HP (untuk izin yang ditolak permanen).
+  /// Buka Pengaturan notifikasi aplikasi di HP (untuk izin yang ditolak
+  /// permanen).
   static Future<void> openSettings() async {
     try {
-      await openAppSettings();
+      await _channel.invokeMethod<void>('openSettings');
     } catch (_) {
       // Abaikan — pengguna tetap bisa membuka Pengaturan HP manual.
     }

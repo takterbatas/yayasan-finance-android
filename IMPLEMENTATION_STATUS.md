@@ -48,22 +48,44 @@ terverifikasi**.
   auto-retry berulang (sekali percobaan per ketukan + pesan jelas).
 - **IZIN NOTIFIKASI (permintaan user 2026-12-10 10:00).**
   `AndroidManifest.xml` tambah `POST_NOTIFICATIONS` (Android 13+ wajib
-  minta saat runtime). `lib/data/notification_permission.dart` baru
-  (paket `permission_handler`): diminta HANYA saat pengguna mengetuk
-  "Aktifkan notifikasi" di layar Notifikasi (dengan penjelasan) — TIDAK
-  pernah di splash / sebelum login / otomatis. Layar Notifikasi
-  menampilkan kartu status: aktif / minta izin / ditolak permanen
-  (tombol "Buka Pengaturan HP"). Penolakan ditangani: notifikasi dalam
-  aplikasi tetap jalan, tidak ada permintaan ulang otomatis (ditandai
-  `yafi_notif_perm_asked`). Pemanggilan plugin dibungkus try/catch —
-  tidak pernah crash bila plugin tidak tersedia.
+  minta saat runtime). `lib/data/notification_permission.dart` baru:
+  diminta HANYA saat pengguna mengetuk "Aktifkan notifikasi" di layar
+  Notifikasi (dengan penjelasan) — TIDAK pernah di splash / sebelum login
+  / otomatis. Layar Notifikasi menampilkan kartu status: aktif / minta
+  izin / ditolak permanen (tombol "Buka Pengaturan HP"). Penolakan
+  ditangani: notifikasi dalam aplikasi tetap jalan, tidak ada permintaan
+  ulang otomatis (ditandai `yafi_notif_perm_asked`). Pemanggilan channel
+  dibungkus try/catch — tidak pernah crash bila channel tidak tersedia.
+  **Revisi v1.2.6 (setelah run #105 gagal):** izin ini AWALNYA memakai
+  paket `permission_handler ^13.0.2`, tapi paket itu menarik
+  `permission_handler_android 14.1.1` yang memakai blok Gradle
+  `kotlin { compilerOptions { jvmTarget = JVM_17 } }` — butuh Kotlin
+  Gradle Plugin 2.0+, sedangkan proyek ini memakai KGP 1.9.22, sehingga
+  Build APK run #105 GAGAL (3 errors di build.gradle.kts plugin).
+  Menurunkan ke 11.x juga tidak andal (`permission_handler_android`
+  12.0.1 memakai buildscript AGP 4.1.0 + compileSdk 33). Karena hanya
+  satu izin yang dibutuhkan, `permission_handler` DIHAPUS dari pubspec
+  dan izin kini lewat **MethodChannel kecil `yafi/notification_permission`
+  di `MainActivity.kt`** (method `status` / `request` / `openSettings`;
+  jawaban string `granted` / `denied` / `deniedNeverAskAgain` /
+  `notApplicable`; `MainActivity` tetap `FlutterFragmentActivity` —
+  perbaikan sidik jari v1.2.3 tidak berubah). Perilaku dari sisi pengguna
+  TETAP SAMA: minta izin hanya lewat tombol di layar Notifikasi, flag
+  `yafi_notif_perm_asked`, penolakan ditangani. Verifikasi lokal:
+  `flutter analyze` 0 error, `flutter test` 166/166 hijau. **Catatan
+  jujur:** build APK penuh TIDAK bisa dijalankan lokal — Gradle
+  8.7 tidak bisa di-download di lingkungan ini (Broken pipe saat
+  download dari services.gradle.org); yang menjadi patokan adalah Build
+  APK GitHub.
 - **TEST.** `test/yafi_v126_test.dart` baru (13 test: pesan ramah
   DNS/timeout/HTTP, lastSyncAt tidak berubah saat gagal, hapus catatan
   gagal saat sukses kedua, testConnection 200/DNS/500/tanpa konfigurasi)
-  + `test/yafi_v126_notif_test.dart` baru (pemetaan status izin, tombol
-  minta izin hanya bila denied, flag sudah-diminta, tanpa plugin →
+  + `test/yafi_v126_notif_test.dart` baru (13 test: pemetaan jawaban
+  string channel — termasuk `deniedNeverAskAgain` yang jadi denied bila
+  belum pernah diminta dan permanen bila sudah — tombol minta izin hanya
+  bila denied, flag sudah-diminta, channel di-mock, tanpa channel →
   notApplicable tanpa throw).
-  `flutter analyze`: 0 error; `flutter test`: 159/159 hijau.
+  `flutter analyze`: 0 error; `flutter test`: 166/166 hijau.
 
 ## ✅ BARU di v1.2.5+17 — Sinkronisasi Supabase aktif
 
