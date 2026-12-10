@@ -359,43 +359,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              // v1.2.4: teks lama TIDAK AKURAT (menyebut "42 transaksi" dan
-              // "saldo direset ke Rp 0"). Kebenarannya: instalasi BARU sudah
-              // mulai kosong tanpa data contoh; tombol ini hanya relevan
-              // untuk instalasi lama. Yang dihapus hanya baris contoh
-              // (transaksi, piutang, utang); saldo dihitung ulang dari
-              // transaksi yang tersisa — bukan direset ke Rp 0.
-              const Text('Instalasi lama dimuat dengan data contoh (transaksi, piutang, dan utang contoh). Instalasi baru sudah mulai kosong. Hapus data contoh untuk mulai dari nol — transaksi asli Anda tidak ikut terhapus, dan saldo dihitung ulang dari transaksi yang tersisa.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final ok = await confirmDialog(context, 'Hapus data contoh?',
-                        'Transaksi, piutang, dan utang contoh akan dihapus. Data ASLI yang Anda buat tidak ikut terhapus. Saldo kas/bank dihitung ulang dari transaksi yang tersisa (bukan direset ke Rp 0).');
-                    if (ok != true) return;
-                    try {
-                      final n = await app.repo.clearSeedData(user);
-                      if (context.mounted) showSnack(context, '$n transaksi contoh dihapus. Saldo dihitung ulang dari transaksi yang tersisa.');
-                    } catch (e) {
-                      if (context.mounted) showSnack(context, '$e', error: true);
-                    }
-                  },
-                  icon: const Icon(Icons.delete_forever_outlined),
-                  label: const Text('Hapus Data Contoh'),
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.error, minimumSize: const Size.fromHeight(48)),
-                ),
-              ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Supabase (Sinkronisasi)', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               const Text('Data dicadangkan ke Supabase saat ada internet. Data di HP (SQLite) tetap menjadi sumber utama.', style: TextStyle(fontSize: 14, color: AppColors.muted)),

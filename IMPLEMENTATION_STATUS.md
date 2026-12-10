@@ -11,9 +11,13 @@ dikerjakan.
 ## ✅ BARU di v1.3.3+22 — Foto profil pengguna (diminta user 2026-12-10 17:26 WIB)
 
 - **PERMINTAAN.** Siti Masruha (Bendahara, akun asli) ingin foto
-  profilnya tampil, bukan inisial "SM" saja. Data contoh dihapus
-  terpisah oleh user dari Pengaturan (tombol "Hapus Data Contoh" —
-  sudah ada sejak v1.2.4; penghapusan lokal, lihat catatan di bawah).
+  profilnya tampil, bukan inisial "SM" saja. Data contoh sudah dihapus
+  user lewat Pengaturan sebelum rilis ini; kartu "Data Contoh" di
+  Pengaturan (judul + narasi + tombol "Hapus Data Contoh") ikut
+  DIHAPUS seluruhnya dari layar Pengaturan atas permintaan user
+  2026-12-10 17:42 WIB (narasinya dinilai tidak berguna). Fungsi
+  `clearSeedData` di `database.dart` + repository TETAP ada di kode
+  (hanya UI-nya yang dihapus).
 - **PILIH FOTO.** Profil Saya → "Ganti Foto Profil" → pemilih gambar
   sistem Android (`file_picker` yang SUDAH ada — tanpa dependensi
   `image_picker` baru, supaya build tetap stabil). Opsi kamera tidak
