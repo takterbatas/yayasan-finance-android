@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
 import '../data/pin_store.dart';
+import '../data/supabase_sync.dart';
 import '../providers/app_state.dart';
 
 /// Keputusan rute awal (v1.2.1, dapat diuji lewat test/yafi_v121_test.dart):
@@ -45,6 +48,10 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _go() async {
     final app = context.read<AppState>();
     await app.restoreSession();
+    // v1.2.5: sinkronisasi Supabase otomatis saat aplikasi dibuka.
+    // Fire-and-forget: tidak di-await (tidak menunda navigasi) dan
+    // syncInBackground() tidak pernah throw.
+    unawaited(SupabaseSync().syncInBackground());
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
     final route = await resolveStartRoute(

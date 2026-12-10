@@ -8,11 +8,13 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 > Yayasan: **Yayasan Darul Fiqhi Abadi** (Dusun Ngepung, Desa Rejosari,
 > Kecamatan Deket, Kabupaten Lamongan 62991, Telp (0322) 317328).
 
-> **Keputusan user (2026-12-08): OFFLINE DULU, Supabase menyusul.**
-> Aplikasi ini memakai **SQLite lokal** sebagai sumber data utama. Supabase
-> hanya disiapkan sebagai struktur (interface repository + `.env.example`
-> kosong) — tidak ada URL/key Supabase yang di-hardcode karena belum ada
-> yang diberikan user.
+> **Keputusan user (2026-12-08): OFFLINE DULU, Supabase menyusul — kini
+> AKTIF sejak v1.2.5 (2026-12-10).** Aplikasi ini memakai **SQLite lokal**
+> sebagai sumber data utama (offline-first). Supabase proyek "yafi"
+> (`https://sqdrswfteyxdzawylpxm.supabase.co`) dipakai untuk sinkronisasi:
+> data bisnis disinkronkan otomatis saat aplikasi dibuka (bila ada
+> internet) dan manual lewat Pengaturan → Sinkronkan sekarang. Tabel
+> pengguna (hash kata sandi + PIN) TIDAK disinkronkan — tetap lokal saja.
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
 - Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin.
@@ -121,12 +123,22 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
   (step decode keystore) harus ditempel manual via web. Lihat
   IMPLEMENTATION_STATUS.md.
 
-## Supabase (fase berikutnya)
-- Isi `.env.example` → salin menjadi `.env` dan isi `SUPABASE_URL` +
-  `SUPABASE_ANON_KEY` setelah user menyediakan proyek Supabase.
+## Supabase (aktif sejak v1.2.5)
+- Proyek "yafi" (`https://sqdrswfteyxdzawylpxm.supabase.co`); anon key
+  disematkan di `lib/data/supabase_config.dart` (anon key memang dirancang
+  aman untuk aplikasi klien).
+- Sinkronisasi offline-first di `lib/data/supabase_sync.dart` (REST
+  PostgREST via paket `http`): otomatis saat aplikasi dibuka + tombol
+  "Sinkronkan sekarang" di Pengaturan (dengan status terakhir sinkron,
+  jumlah terkirim/diterima, pesan error). SQLite tetap sumber kebenaran.
+- Yang disinkronkan: unit, kategori, rekening, transaksi + jurnal,
+  anggaran, piutang/utang + pembayaran, rekonsiliasi. TIDAK disinkronkan:
+  pengguna (hash kata sandi + PIN), organisasi, CoA, persetujuan, lampiran,
+  notifikasi, audit log, permintaan perubahan. Penghapusan belum tersinkron.
+- Jalankan `supabase/migration.sql` (bagian 22: kebijakan anon + kolom
+  `updated_at` + trigger) sekali di SQL Editor bila belum.
 - Jangan pernah memasukkan service-role key ke aplikasi.
-- Lihat `DATABASE_SCHEMA.md` (27 tabel direncanakan; 13 sudah di SQLite)
-  dan `IMPLEMENTATION_ROADMAP.md`.
+- Lihat `DATABASE_SCHEMA.md` dan `IMPLEMENTATION_STATUS.md`.
 
 ## Dokumen
 - `PROJECT_ANALYSIS.md` — analisis masalah & ruang lingkup
@@ -137,6 +149,18 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.2.5 (build 17)** — `id.takterbatas.yayasanfinance`. Sinkronisasi
+Supabase AKTIF (proyek "yafi"): URL + anon key di
+`lib/data/supabase_config.dart`; mesin sinkronisasi offline-first
+(`lib/data/supabase_sync.dart`, REST PostgREST via paket `http`) —
+otomatis saat aplikasi dibuka + tombol "Sinkronkan sekarang" di Pengaturan
+dengan status (terakhir sinkron, terkirim/diterima, pesan error); push
+upsert 12 tabel + pull last-write-wins (`updated_at` untuk transaksi,
+master data dimenangkan lokal); tabel pengguna TIDAK disinkronkan.
+`supabase/migration.sql` bagian 22: kebijakan anon permisif + kolom
+`updated_at` + trigger. Belum terverifikasi di perangkat nyata
+(sinkronisasi pertama dari HP masih menunggu user).
+
 **v1.2.4 (build 16)** — `id.takterbatas.yayasanfinance`. Logo aplikasi =
 logo Yayasan Darul Fiqhi Abadi ("Logo Darul Fiqhi saja", keputusan user
 2026-12-10 — logo YaFi YF tidak dipakai): splash/login/drawer memakai

@@ -1,24 +1,39 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yayasan_finance/data/supabase_sync.dart';
 import 'package:yayasan_finance/models/models.dart';
 
-/// Test v1.2.4 — PERSIAPAN Supabase (offline-first, sinkronisasi belum aktif):
-/// - SQLite tetap sumber kebenaran; lapisan sync nonaktif sampai URL + key
-///   diisi (tidak ada kredensial nyata di file mana pun — hanya placeholder).
-/// - SupabaseConfig menolak kosong/placeholder/URL salah; menerima URL
-///   https://<ref>.supabase.co yang valid.
-/// - restUrl() membentuk URL PostgREST; toTransactionPayload() memetakan
-///   satu Tx ke map JSON sesuai kolom tabel transactions di migration.sql.
-/// - syncNow() tanpa konfigurasi → notConfigured TANPA menyentuh jaringan
-///   dan TANPA mengubah perilaku offline apa pun.
-/// - Tidak ada dependensi baru (hanya dart + shared_preferences yang sudah
-///   ada) dan tidak ada wiring ke main.dart/AppState.
+/// Test v1.2.4 — PERSIAPAN Supabase (offline-first), diperbarui ke
+/// kontrak v1.2.5:
+/// - Validasi URL/anon key + restUrl() + toTransactionPayload() dipertahankan.
+/// - Konfigurasi TIDAK LAGI di SharedPreferences (load/save/clear v1.2.4
+///   dihapus): sejak v1.2.5 URL + anon key hardcode di
+///   lib/data/supabase_config.dart (semua instalasi memakai database yang
+///   sama). Test di sini TIDAK menulis nilai key nyata — hanya memeriksa
+///   bentuk/validitasnya.
+/// - syncNow() v1.2.4 ("belum diimplementasikan") diganti mesin v1.2.5;
+///   pengujian mesin selengkapnya ada di test/yafi_v125_test.dart.
+///   Di sini hanya dua smoke test: notConfigured (config kosong) dan
+///   success melawan server kosong (MockClient).
 
 /// Anon key PALSU untuk test — panjang seperti JWT asli, tapi bukan key
 /// nyata (bukan dari proyek Supabase mana pun).
 const String _fakeAnonKey =
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.fake-payload-untuk-test-saja-bukan-key-nyata';
+
+/// Fake penyimpanan lokal minimal untuk smoke test sync di file ini.
+class _FakeStore implements SyncLocalStore {
+  @override
+  Future<List<Map<String, Object?>>> readTable(String table) async => [];
+  @override
+  Future<Map<String, Object?>?> readRow(String table, String id) async => null;
+  @override
+  Future<void> upsertRows(String table, List<Map<String, Object?>> rows) async {}
+}
 
 Tx _sampleTx({int isSeed = 0}) => Tx(
       id: 'seed-tx-1',
@@ -96,63 +111,37 @@ void main() {
     });
   });
 
-  group('SupabaseConfig — simpan/muat (SharedPreferences)', () {
-    test('load() null bila belum pernah diisi', () async {
-      SharedPreferences.setMockInitialValues({});
-      expect(await SupabaseConfig.load(), isNull);
+  group('SupabaseConfig — konfigurasi statis v1.2.5', () {
+    test('konfigurasi hardcode valid (URL *.supabase.co + anon key panjang)', () {
+      expect(SupabaseConfig.isValidUrl(SupabaseConfig.url), isTrue);
+      expect(SupabaseConfig.isValidAnonKey(SupabaseConfig.anonKey), isTrue);
+      expect(SupabaseConfig.isConfigured, isTrue);
     });
 
-    test('save() menolak konfigurasi tidak valid', () async {
-      SharedPreferences.setMockInitialValues({});
-      expect(
-        () => SupabaseConfig.save(const SupabaseConfig(
-            url: 'https://contoh.supabase.co', anonKey: _fakeAnonKey)),
-        throwsStateError,
-      );
-      expect(await SupabaseConfig.load(), isNull);
-    });
-
-    test('save() + load() menyimpan konfigurasi valid', () async {
-      SharedPreferences.setMockInitialValues({});
-      const config = SupabaseConfig(
-        url: 'https://abcdefghijklmnopqrst.supabase.co',
-        anonKey: _fakeAnonKey,
-      );
-      await SupabaseConfig.save(config);
-      final loaded = await SupabaseConfig.load();
-      expect(loaded, isNotNull);
-      expect(loaded!.url, config.url);
-      expect(loaded.isValid, isTrue);
-    });
-
-    test('clear() menghapus konfigurasi', () async {
-      SharedPreferences.setMockInitialValues({
-        'supabase_url': 'https://abcdefghijklmnopqrst.supabase.co',
-        'supabase_anon_key': _fakeAnonKey,
-      });
-      await SupabaseConfig.clear();
-      expect(await SupabaseConfig.load(), isNull);
+    test('instance default sama dengan nilai statis; override kosong tidak valid', () {
+      const def = SupabaseConfig();
+      expect(def.endpointUrl, SupabaseConfig.url);
+      expect(def.endpointKey, SupabaseConfig.anonKey);
+      expect(def.isValid, isTrue);
+      const empty = SupabaseConfig(url: '', anonKey: '');
+      expect(empty.isValid, isFalse);
     });
   });
 
   group('restUrl — pembentuk URL PostgREST (murni, tanpa jaringan)', () {
     test('membentuk URL tabel yang benar', () {
-      const config = SupabaseConfig(
-        url: 'https://abcdefghijklmnopqrst.supabase.co',
-        anonKey: _fakeAnonKey,
-      );
-      expect(config.restUrl('transactions'),
-          'https://abcdefghijklmnopqrst.supabase.co/rest/v1/transactions');
-      expect(config.restUrl('journal_entries'),
-          'https://abcdefghijklmnopqrst.supabase.co/rest/v1/journal_entries');
+      expect(SupabaseConfig.restUrl('transactions'),
+          '${SupabaseConfig.url}/rest/v1/transactions');
+      expect(SupabaseConfig.restUrl('journal_entries'),
+          '${SupabaseConfig.url}/rest/v1/journal_entries');
     });
 
     test('garis miring akhir pada URL dibersihkan', () {
       const config = SupabaseConfig(
         url: 'https://abcdefghijklmnopqrst.supabase.co///',
-        anonKey: _fakeAnonKey,
       );
-      expect(config.restUrl('transactions'),
+      expect(config.baseUrl, 'https://abcdefghijklmnopqrst.supabase.co');
+      expect(config.restUrlFor('transactions'),
           'https://abcdefghijklmnopqrst.supabase.co/rest/v1/transactions');
     });
   });
@@ -210,43 +199,46 @@ void main() {
     });
   });
 
-  group('SupabaseSync — syncNow tanpa konfigurasi', () {
-    test('tanpa config tersimpan → notConfigured', () async {
+  group('SupabaseSync — syncNow (mesin v1.2.5, smoke test)', () {
+    test('config kosong → notConfigured, NOL request HTTP', () async {
       SharedPreferences.setMockInitialValues({});
-      final sync = SupabaseSync();
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        return http.Response('[]', 200);
+      });
+      final sync = SupabaseSync(
+        client: client,
+        store: _FakeStore(),
+        config: const SupabaseConfig(url: '', anonKey: ''),
+      );
       expect(await sync.isConfigured(), isFalse);
       final result = await sync.syncNow();
       expect(result.status, SyncStatus.notConfigured);
       expect(result.isNotConfigured, isTrue);
-      expect(result.message, contains('belum dikonfigurasi'));
+      expect(calls, 0);
     });
 
-    test('config placeholder tersimpan → tetap notConfigured', () async {
-      // Simulasi .env placeholder yang sempat tersimpan: validasi menolaknya
-      // sehingga sinkronisasi tetap tidak berjalan.
-      SharedPreferences.setMockInitialValues({
-        'supabase_url': 'https://contoh.supabase.co',
-        'supabase_anon_key': 'ISI_ANON_KEY',
+    test('config valid + server kosong → success, pushed/pulled 0', () async {
+      SharedPreferences.setMockInitialValues({});
+      final client = MockClient((request) async {
+        if (request.method == 'POST') return http.Response('', 201);
+        return http.Response(jsonEncode([]), 200,
+            headers: {'content-type': 'application/json'});
       });
-      final sync = SupabaseSync();
-      expect(await sync.isConfigured(), isFalse);
-      final result = await sync.syncNow();
-      expect(result.status, SyncStatus.notConfigured);
-    });
-
-    test('config valid tersimpan → isConfigured true, tapi sync belum diimplementasikan', () async {
-      SharedPreferences.setMockInitialValues({
-        'supabase_url': 'https://abcdefghijklmnopqrst.supabase.co',
-        'supabase_anon_key': _fakeAnonKey,
-      });
-      final sync = SupabaseSync();
+      final sync = SupabaseSync(
+        client: client,
+        store: _FakeStore(),
+        config: const SupabaseConfig(
+          url: 'https://abcdefghijklmnopqrst.supabase.co',
+          anonKey: _fakeAnonKey,
+        ),
+      );
       expect(await sync.isConfigured(), isTrue);
-      // Pengiriman belum diimplementasikan di v1.2.4: hasilnya error yang
-      // jujur — bukan klaim berhasil, dan data lokal tidak disentuh.
       final result = await sync.syncNow();
-      expect(result.status, SyncStatus.error);
-      expect(result.isError, isTrue);
-      expect(result.message, contains('belum diimplementasikan'));
+      expect(result.status, SyncStatus.success);
+      expect(result.isSuccess, isTrue);
+      expect((result.pushed, result.pulled), (0, 0));
     });
   });
 }

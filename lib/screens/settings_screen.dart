@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../core/theme.dart';
 import '../data/pin_store.dart';
+import '../data/supabase_sync.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
@@ -20,6 +21,75 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+
+  /// Status sinkronisasi Supabase terakhir (v1.2.5).
+  SyncStatusInfo? _syncInfo;
+  bool _syncConfigured = false;
+  bool _syncLoading = true;
+  bool _syncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSyncStatus();
+  }
+
+  /// Muat status sinkronisasi terakhir dari SupabaseSync.
+  Future<void> _loadSyncStatus() async {
+    try {
+      final sync = SupabaseSync();
+      final configured = await sync.isConfigured();
+      final info = await sync.lastStatus();
+      if (mounted) setState(() {
+        _syncConfigured = configured;
+        _syncInfo = info;
+        _syncLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _syncLoading = false);
+    }
+  }
+
+  /// Sinkronisasi manual: jalankan sekarang, beri kabar lewat SnackBar,
+  /// lalu muat ulang status dari SupabaseSync().lastStatus().
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    try {
+      final result = await SupabaseSync().syncNow();
+      if (mounted) {
+        showSnack(
+          context,
+          result.isSuccess
+              ? 'Sinkronisasi berhasil — Terkirim: ${result.pushed} • Diterima: ${result.pulled}.'
+              : result.message,
+          error: result.isError,
+        );
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, 'Sinkronisasi gagal: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+      await _loadSyncStatus();
+    }
+  }
+
+  /// Waktu sinkron terakhir dalam waktu lokal HP, atau 'Belum pernah'.
+  String _formatSyncTime(DateTime? at) {
+    if (at == null) return 'Belum pernah';
+    final local = at.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  /// Satu baris status di kartu Supabase (pola _diagRow di SecurityScreen).
+  Widget _syncRow(String label, String value) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 140, child: Text(label, style: const TextStyle(fontSize: 14, color: AppColors.muted))),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        ]),
+      );
 
   /// Backup semua data keuangan ke satu file JSON (disimpan/dibagikan).
   Future<void> _backup() async {
@@ -200,7 +270,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.2.4 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Supabase (Sinkronisasi)', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('Data dicadangkan ke Supabase saat ada internet. Data di HP (SQLite) tetap menjadi sumber utama.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              const SizedBox(height: 10),
+              if (_syncLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else ...[
+                _syncRow('Status', _syncConfigured ? 'Terhubung' : 'Belum dikonfigurasi'),
+                _syncRow('Terakhir sinkron', _formatSyncTime(_syncInfo?.lastSyncAt)),
+                Text(
+                  'Terkirim: ${_syncInfo?.lastPushed ?? 0} • Diterima: ${_syncInfo?.lastPulled ?? 0}',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                if (_syncInfo?.lastError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Terakhir gagal: ${_syncInfo!.lastError}',
+                    style: const TextStyle(fontSize: 14, color: AppColors.error),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _syncing ? null : _syncNow,
+                  icon: _syncing
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.sync),
+                  label: Text(_syncing ? 'Menyinkronkan...' : 'Sinkronkan sekarang'),
+                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Center(child: Text('YaFi v1.2.5 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }

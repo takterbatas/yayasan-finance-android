@@ -1,7 +1,63 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.4+16 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.5+17 (dulu: Yayasan Finance)
 
-Status per 2026-12-10. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
-SQLite lokal adalah sumber data utama Phase 1.
+Status per 2026-12-10. **Supabase kini AKTIF (v1.2.5): sinkronisasi
+offline-first — SQLite lokal tetap sumber kebenaran, Supabase proyek
+"yafi" sebagai cadangan/sinkronisasi.** Kebijakan anon permisif berlaku
+(lihat catatan keamanan di bawah); login per pengguna terikat Supabase
+Auth + RLS per pengguna disetujui user sebagai **v1.3.0 setelah v1.2.5
+terverifikasi**.
+
+## ✅ BARU di v1.2.5+17 — Sinkronisasi Supabase aktif
+
+- **PROYEK + KREDENSIAL.** Proyek Supabase "yafi" dibuat user:
+  `https://sqdrswfteyxdzawylpxm.supabase.co` (ref
+  `sqdrswfteyxdzawylpxm`). Anon key dikirim user lewat chat dan disematkan
+  di `lib/data/supabase_config.dart` (anon key memang dirancang aman untuk
+  aplikasi klien). TIDAK ada service_role key. `migration.sql` dijalankan
+  user di SQL Editor; blok GRANT + kebijakan anon dijalankan user dan
+  terverifikasi live (GET `master_units` → HTTP 200, `[]`).
+- **KEBIJAKAN AKSES (bagian 22 `supabase/migration.sql`, idempotent).**
+  GRANT untuk anon + RLS aktif dengan policy `anon_all` (FOR ALL TO anon
+  USING (true) WITH CHECK (true)) untuk semua tabel public, kolom
+  `updated_at` + trigger `yafi_set_updated_at` untuk 10 tabel sinkronisasi
+  (transactions sudah punya kolomnya). Model: aplikasi memakai login
+  sendiri (bukan Supabase Auth). **Keamanan (jujur):** semua HP yang
+  memakai APK memakai DB yang sama dan kebijakan anon permisif — siapa pun
+  pemegang APK bisa baca/tulis semua data. Mitigasi saat ini: bagikan APK
+  hanya ke yang berhak + ganti kata sandi demo. v1.3.0 (disetujui user):
+  login per pengguna terikat Supabase Auth + RLS hanya-authenticated.
+- **MESIN SINKRONISASI** (`lib/data/supabase_sync.dart`, ditulis ulang;
+  `lib/data/supabase_config.dart` baru; paket `http: ^1.2.0` — REST
+  PostgREST langsung, tanpa supabase_flutter). Push 12 tabel sesuai urutan
+  FK (master_categories, master_units, cash_bank_accounts, transactions,
+  journal_entries, journal_lines, budgets, receivables,
+  receivable_payments, payables, payable_payments, reconciliations) via
+  POST `?on_conflict=id` + `Prefer: resolution=merge-duplicates`; pull
+  GET `?select=*&limit=5000`, diterapkan bila id belum ada lokal atau
+  (khusus transactions) `updated_at` remote lebih baru; selain itu lokal
+  menang (single-writer v1). Gagal jaringan/timeout/HTTP ≥400 → status
+  error menyebut tabel, data lokal utuh, tidak pernah crash. Status
+  terakhir di SharedPreferences (`yafi_sync_last_at/pushed/pulled/error`).
+  **TIDAK disinkronkan:** users (hash kata sandi + PIN), organizations,
+  organizational_units, chart_of_accounts, approvals, attachments,
+  notifications, audit_logs, change_requests. **Penghapusan belum
+  tersinkron** (tanpa tombstone).
+- **WIRING UI.** Otomatis saat aplikasi dibuka (`SplashScreen` →
+  `syncInBackground()`, fire-and-forget, tidak menunda navigasi) + kartu
+  "Supabase (Sinkronisasi)" di Pengaturan (status Terhubung/Belum
+  dikonfigurasi, terakhir sinkron, terkirim/diterima, pesan error) +
+  tombol "Sinkronkan sekarang". Footer versi diperbarui (login/Dashboard/
+  Pengaturan/Tentang: "SQLite lokal + Supabase").
+- **TEST.** `test/yafi_v125_test.dart` baru (10 test, MockClient + fake
+  store: notConfigured tanpa request, push/pull, LWW, gagal jaringan);
+  `test/yafi_v124_supabase_test.dart` disesuaikan ke API baru. `flutter
+  analyze`: 0 error; `flutter test`: 140/140 hijau.
+- **BELUM TERBUKTI (jujur):** sinkronisasi pertama dari HP nyata (tekan
+  tombol di HP user lalu cek tabel Supabase terisi); pull >5000 baris;
+  `AppDb.upsertRows` di SQLite asli. Bagian 22 migrasi (kolom
+  `updated_at` + trigger) belum dijalankan user di SQL Editor — tanpa itu
+  pull LWW untuk non-transaksi mengandalkan "baris baru saja" (lokal
+  menang bila sudah ada).
 
 ## ✅ BARU di v1.2.4+16 — Logo YaFi, data contoh + saldo awal, persiapan Supabase
 

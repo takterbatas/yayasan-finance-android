@@ -1853,6 +1853,80 @@ class AppDb {
     return removed;
   }
 
+  // ================= SUPABASE SYNC (v1.2.5) =================
+  // Dipakai SqliteSyncStore (lib/data/supabase_sync.dart) — mesin
+  // sinkronisasi membaca/menulis tabel lewat tiga method generik ini.
+  // upsertRows memakai INSERT ... ON CONFLICT(id) DO UPDATE SET
+  // col=excluded.col — SENGAJA bukan INSERT OR REPLACE: REPLACE menghapus
+  // baris lalu menyisipkan ulang, sehingga bisa menghapus baris lain
+  // lewat UNIQUE lain (mis. transactions.number). Daftar kolom diambil
+  // dari PRAGMA table_info saat upsert (dinamis, bukan hardcode).
+  // Nama tabel divalidasi (huruf/angka/underscore) karena disisipkan ke SQL.
+
+  static final RegExp _syncTableName = RegExp(r'^[A-Za-z0-9_]+$');
+
+  void _checkSyncTable(String table) {
+    if (!_syncTableName.hasMatch(table)) {
+      throw ArgumentError('Nama tabel tidak valid: $table');
+    }
+  }
+
+  /// Semua baris satu tabel (untuk push).
+  Future<List<Map<String, Object?>>> dumpTable(String table) async {
+    _checkSyncTable(table);
+    final d = await db;
+    final rows = await d.query(table);
+    return rows.map((r) => Map<String, Object?>.from(r)).toList();
+  }
+
+  /// Satu baris berdasarkan id, atau null bila belum ada (untuk
+  /// perbandingan konflik saat pull).
+  Future<Map<String, Object?>?> getRowById(String table, String id) async {
+    _checkSyncTable(table);
+    final d = await db;
+    final rows = await d.query(table, where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : Map<String, Object?>.from(rows.first);
+  }
+
+  /// Sisipkan / timpa baris-baris berdasarkan id. Hanya kolom yang ada di
+  /// tabel (PRAGMA) dan ada di baris yang ditulis; baris tanpa id dilewati.
+  Future<void> upsertRows(String table, List<Map<String, Object?>> rows) async {
+    _checkSyncTable(table);
+    if (rows.isEmpty) return;
+    final d = await db;
+    final colsInfo = await d.rawQuery('PRAGMA table_info("$table")');
+    final cols = colsInfo.map((c) => c['name'] as String).toSet();
+    await d.transaction((txn) async {
+      for (final row in rows) {
+        final usable = <String, Object?>{};
+        for (final c in cols) {
+          if (row.containsKey(c)) usable[c] = row[c];
+        }
+        if (!usable.containsKey('id')) continue;
+        final names = usable.keys.toList();
+        final placeholders = List.filled(names.length, '?').join(', ');
+        final columnList = names.map((c) => '"$c"').join(', ');
+        final values = names.map((c) => usable[c]).toList();
+        if (names.length == 1) {
+          // Hanya id: tidak ada kolom untuk di-update.
+          await txn.rawInsert(
+              'INSERT INTO "$table" ($columnList) VALUES ($placeholders) '
+              'ON CONFLICT(id) DO NOTHING',
+              values);
+        } else {
+          final setClause = names
+              .where((c) => c != 'id')
+              .map((c) => '"$c"=excluded."$c"')
+              .join(', ');
+          await txn.rawInsert(
+              'INSERT INTO "$table" ($columnList) VALUES ($placeholders) '
+              'ON CONFLICT(id) DO UPDATE SET $setClause',
+              values);
+        }
+      }
+    });
+  }
+
   // ================= BACKUP & PULIHKAN (v1.0.1) =================
   // Backup = satu file JSON berisi SEMUA data keuangan (transaksi, jurnal,
   // kas/bank, anggaran, audit log, notifikasi). Dipakai sebelum

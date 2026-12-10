@@ -1,10 +1,13 @@
 -- ============================================================================
 -- YaFi — Migrasi awal Supabase (PostgreSQL)
 -- Proyek baru: "yafi" (dibuat di supabase.com)
--- Versi aplikasi: v1.2.4+16 — PERSIAPAN sinkronisasi (offline-first)
+-- Versi aplikasi: v1.2.5+17 — sinkronisasi aktif (offline-first)
 --
 -- CARA PAKAI: salin seluruh isi file ini, tempel di SQL Editor Supabase
 -- (Dashboard → SQL Editor → New query), lalu jalankan SEKALI.
+-- Bila file versi lama SUDAH pernah dijalankan, cukup jalankan BAGIAN 22
+-- saja (kebijakan akses anon + kolom updated_at) — seluruh file ini aman
+-- dijalankan ulang.
 --
 -- Skema ini mencerminkan skema SQLite lokal aplikasi (lib/data/database.dart,
 -- DB versi 6). SQLite TETAP sumber kebenaran di perangkat; tabel-tabel di
@@ -18,13 +21,19 @@
 --   TEXT tanggal    → DATE untuk tanggal transaksi/jatuh tempo,
 --                      TIMESTAMPTZ untuk stempel waktu (created_at, dsb.)
 --
--- PENTING — KEAMANAN (RLS & Auth):
---   File ini HANYA membuat tabel, foreign key, dan index. TIDAK ada
---   kebijakan Row Level Security (RLS) di sini — dan memang sengaja tidak
---   ditulis kebijakan RLS palsu/placeholder yang seolah-olah aman.
---   RLS + Supabase Auth adalah langkah BERIKUTNYA, SETELAH user mengirim
---   Project URL + anon key lewat chat. Sampai saat itu, jangan isi tabel
---   ini dengan data nyata dan jangan membagikan URL/key proyek ke siapa pun.
+-- PENTING — MODEL AKSES (RLS & Auth, v1.2.5):
+--   Aplikasi memakai login SENDIRI (username + kata sandi lokal, PIN,
+--   sidik jari) — BUKAN Supabase Auth. Karena itu bagian 22 di akhir
+--   file ini mengaktifkan RLS di semua tabel + satu kebijakan permisif
+--   "anon_all" (FOR ALL TO anon) supaya aplikasi bisa membaca/menulis
+--   lewat anon key. Ini adalah MODEL YANG DISETUJUI user.
+--   Konsekuensinya: siapa pun yang memegang APK YaFi memakai database
+--   Supabase yang sama dan bisa melihat/mengubah semua data — belum ada
+--   pemisahan per pengguna. Bagikan APK hanya ke orang yayasan yang
+--   berhak. Pemisahan per pengguna (Supabase Auth + RLS per pengguna)
+--   adalah opsi berikutnya yang BELUM disetujui.
+--   JANGAN PERNAH memasukkan service_role key ke aplikasi — key itu
+--   hanya untuk server dan tidak boleh dibagikan.
 -- ============================================================================
 
 -- --------------------------------------------------------------------------
@@ -382,10 +391,97 @@ CREATE INDEX IF NOT EXISTS idx_cr_status ON change_requests (status);
 CREATE INDEX IF NOT EXISTS idx_cr_tx ON change_requests (tx_id);
 
 -- ============================================================================
--- SELESAI. Langkah berikutnya (SETELAH user mengirim Project URL + anon key):
---   1. Aktifkan RLS + tulis kebijakan akses per peran (Bendahara/Ketua/
---      Auditor/Admin) — JANGAN pakai kebijakan terbuka/palsu.
---   2. Siapkan Supabase Auth (pengganti login username + kata sandi lokal).
---   3. Implementasikan pengiriman data di lib/data/supabase_sync.dart
---      (saat ini syncNow() sengaja belum menyentuh jaringan).
+-- 22. Kebijakan akses anon + kolom updated_at (v1.2.5)
+--     Seluruh bagian ini IDEMPOTEN — aman dijalankan ulang, dan boleh
+--     dijalankan SENDIRI bila file versi lama sudah pernah dijalankan.
+--     Model akses yang disetujui: aplikasi memakai login sendiri (bukan
+--     Supabase Auth), jadi peran anon diberi kebijakan permisif "anon_all"
+--     di semua tabel. Lihat catatan PENTING di header file ini.
+-- ============================================================================
+
+-- Hak akses peran anon (dipakai aplikasi lewat anon key).
+GRANT USAGE ON SCHEMA public TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon;
+
+-- RLS aktif + kebijakan permisif "anon_all" di SEMUA tabel public.
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS "anon_all" ON public.%I', t);
+    EXECUTE format(
+      'CREATE POLICY "anon_all" ON public.%I FOR ALL TO anon USING (true) WITH CHECK (true)',
+      t
+    );
+  END LOOP;
+END $$;
+
+-- Kolom updated_at untuk last-write-wins saat sinkronisasi.
+-- transactions SUDAH punya updated_at; journal_lines tidak punya stempel
+-- waktu (baris jurnal hanya mengikuti jurnal induknya) — keduanya dilewati.
+ALTER TABLE public.master_categories ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.master_units ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.cash_bank_accounts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.journal_entries ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.budgets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.receivables ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.receivable_payments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.payables ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.payable_payments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE public.reconciliations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- Trigger: setiap UPDATE mengisi ulang updated_at dengan waktu saat ini.
+CREATE OR REPLACE FUNCTION public.yafi_set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOR t IN SELECT unnest(ARRAY[
+    'master_categories',
+    'master_units',
+    'cash_bank_accounts',
+    'journal_entries',
+    'budgets',
+    'receivables',
+    'receivable_payments',
+    'payables',
+    'payable_payments',
+    'reconciliations'
+  ]) LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_trigger
+      WHERE tgname = 'yafi_set_updated_at_' || t
+        AND tgrelid = ('public.' || t)::regclass
+        AND NOT tgisinternal
+    ) THEN
+      EXECUTE format(
+        'CREATE TRIGGER %I BEFORE UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.yafi_set_updated_at()',
+        'yafi_set_updated_at_' || t,
+        t
+      );
+    END IF;
+  END LOOP;
+END $$;
+
+-- ============================================================================
+-- SELESAI (v1.2.5). Yang sudah termasuk di file ini:
+--   - 21 tabel + index (bagian 1–21).
+--   - RLS + kebijakan permisif "anon_all" untuk peran anon (bagian 22).
+--   - Kolom updated_at + trigger pengisi otomatis (bagian 22).
+-- Langkah berikut (di aplikasi, bukan di SQL Editor):
+--   - Sinkronisasi di lib/data/supabase_sync.dart (offline-first,
+--     SQLite tetap sumber kebenaran; otomatis saat aplikasi dibuka,
+--     tombol manual di Pengaturan → Supabase).
 -- ============================================================================

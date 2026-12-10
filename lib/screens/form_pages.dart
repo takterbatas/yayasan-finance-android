@@ -306,13 +306,13 @@ class AboutPage extends StatelessWidget {
             const YayasanLogo(size: 96),
             const SizedBox(height: 16),
             const Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.navy)),
-            const Text('v1.2.4 (build 16)', style: TextStyle(color: AppColors.muted)),
+            const Text('v1.2.5 (build 17)', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             const Card(
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  'Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nMode offline (SQLite lokal).\nSupabase menyusul di fase berikutnya.',
+                  'Sistem Keuangan Yayasan\nTransparan • Akuntabel • Profesional\n\nSQLite lokal + sinkronisasi Supabase.',
                   textAlign: TextAlign.center,
                 ),
               ),

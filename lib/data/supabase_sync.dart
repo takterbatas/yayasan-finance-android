@@ -1,134 +1,60 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/models.dart';
+import 'database.dart';
+import 'supabase_config.dart';
 
-/// Lapisan sinkronisasi Supabase — PERSIAPAN v1.2.4 (offline-first).
+export 'supabase_config.dart';
+
+/// Mesin sinkronisasi Supabase v1.2.5 (offline-first, REST langsung via
+/// paket `http` — TANPA supabase_flutter).
 ///
-/// SQLite lokal TETAP sumber kebenaran: semua pencatatan, saldo, dan laporan
-/// berjalan seperti biasa tanpa Supabase. Lapisan ini HANYA menyiapkan
-/// konfigurasi + pemetaan data, dan sinkronisasi NONAKTIF sampai Project URL
-/// + anon key diisi (oleh user, lewat chat → disimpan di SharedPreferences).
+/// SQLite lokal TETAP sumber kebenaran: semua pencatatan, saldo, dan
+/// laporan berjalan seperti biasa tanpa Supabase. Mesin ini hanya
+/// menyalin data lokal ke Supabase (push) lalu mengambil baris yang belum
+/// ada di lokal (pull), per tabel, dalam urutan tetap.
 ///
-/// Yang BELUM ada di versi ini (sengaja):
-/// - Tidak ada pengiriman data ke jaringan (tidak ada paket http/supabase).
-/// - Tidak ada pemanggilan syncNow() dari mana pun (main.dart / AppState
-///   tidak diubah) — lapisan ini disiapkan, belum diaktifkan.
-/// - Tidak ada RLS/kebijakan akses di file ini; itu langkah berikutnya
-///   SETELAH user mengirim kredensial (lihat supabase/migration.sql).
+/// ASUMSI & BATASAN v1 (baca sebelum mengubah):
+/// - Single-writer: diasumsikan hanya satu perangkat yang mengubah data
+///   dalam satu waktu. Bila dua perangkat mengubah baris yang sama,
+///   aturan pull di bawah menentukan pemenang — tidak ada merge per kolom.
+/// - Penghapusan TIDAK tersinkron (tanpa tombstone di v1): baris yang
+///   dihapus di satu perangkat tetap ada di perangkat lain / di server.
+/// - Konflik pull: baris remote yang belum ada lokal selalu masuk.
+///   Untuk `transactions`, remote yang `updated_at`-nya lebih baru dari
+///   lokal menimpa lokal; untuk 11 tabel lain LOKAL SELALU MENANG
+///   (master data & tabel turunan dianggap milik perangkat ini).
+/// - Tabel `users` SENGAJA tidak disinkronkan (hash kata sandi + PIN
+///   tetap lokal). Juga tidak disinkronkan: organizations,
+///   organizational_units, chart_of_accounts, approvals, attachments,
+///   notifications, audit_logs, change_requests.
+/// - Satu kegagalan (jaringan/timeout/HTTP >= 400) pada satu tabel
+///   MENGHENTIKAN seluruh sinkronisasi; pull sebuah tabel hanya diterapkan
+///   setelah GET tabel itu sukses, jadi data lokal tidak berubah oleh pull
+///   yang gagal.
 
-/// Kunci penyimpanan konfigurasi di SharedPreferences.
-/// TIDAK ada nilai default nyata — kosong berarti "belum dikonfigurasi".
-const String kSupabaseUrlKey = 'supabase_url';
-const String kSupabaseAnonKeyKey = 'supabase_anon_key';
+/// Kunci penyimpanan status sinkronisasi terakhir di SharedPreferences.
+const String kSyncLastAtKey = 'yafi_sync_last_at';
+const String kSyncPushedKey = 'yafi_sync_pushed';
+const String kSyncPulledKey = 'yafi_sync_pulled';
+const String kSyncErrorKey = 'yafi_sync_error';
 
-/// Nilai yang jelas-jelas BUKAN kredensial nyata (placeholder/contoh).
-/// Dipakai validasi supaya placeholder tidak lolos sebagai konfigurasi.
-const List<String> _placeholderFragments = [
-  'contoh',
-  'example',
-  'placeholder',
-  'xxx',
-  'your-',
-  'masukkan',
-  'isi_',
-  '<',
-  '>',
-];
+/// Batas waktu satu request HTTP.
+const Duration kSyncRequestTimeout = Duration(seconds: 15);
 
-bool _looksLikePlaceholder(String value) {
-  final lower = value.toLowerCase();
-  return _placeholderFragments.any(lower.contains);
-}
-
-/// Konfigurasi Supabase (Project URL + anon key).
-class SupabaseConfig {
-  /// Project URL, contoh bentuk: https://abcdefghijklmnopqrst.supabase.co
-  /// (BUKAN nilai nyata — hanya bentuk. Nilai nyata dikirim user lewat chat.)
-  final String url;
-
-  /// Anon key (publishable key) dari dashboard Supabase → Settings → API.
-  /// BUKAN service_role key — service_role key TIDAK BOLEH masuk aplikasi.
-  final String anonKey;
-
-  const SupabaseConfig({required this.url, required this.anonKey});
-
-  /// URL proyek yang sudah dibersihkan (tanpa spasi & tanpa garis miring
-  /// akhir) — dipakai membentuk URL PostgREST.
-  String get baseUrl => url.trim().replaceAll(RegExp(r'/+$'), '');
-
-  /// Validasi URL proyek:
-  /// - tidak kosong, tanpa spasi/placeholder;
-  /// - harus https;
-  /// - host harus berakhiran ".supabase.co" dengan sub-domain proyek yang
-  ///   terisi (bukan sekadar "https://.supabase.co").
-  static bool isValidUrl(String url) {
-    final value = url.trim();
-    if (value.isEmpty) return false;
-    if (value.contains(' ') || _looksLikePlaceholder(value)) return false;
-    if (!value.startsWith('https://')) return false;
-    final afterScheme = value.substring('https://'.length);
-    final host = afterScheme.split('/').first;
-    if (!host.endsWith('.supabase.co')) return false;
-    final projectRef = host.substring(0, host.length - '.supabase.co'.length);
-    if (projectRef.isEmpty) return false;
-    if (!RegExp(r'^[a-z0-9-]+$').hasMatch(projectRef)) return false;
-    return true;
-  }
-
-  /// Validasi anon key:
-  /// - tidak kosong, tanpa spasi/placeholder;
-  /// - panjang minimal 20 karakter (anon key asli berupa JWT yang panjang;
-  ///   nilai pendek seperti "xxx" atau "kunci" pasti placeholder).
-  static bool isValidAnonKey(String key) {
-    final value = key.trim();
-    if (value.isEmpty) return false;
-    if (value.contains(' ') || _looksLikePlaceholder(value)) return false;
-    if (value.length < 20) return false;
-    return true;
-  }
-
-  /// Konfigurasi lengkap & valid (URL + key lolos validasi).
-  bool get isValid => isValidUrl(url) && isValidAnonKey(anonKey);
-
-  /// URL endpoint PostgREST untuk satu tabel, mis. untuk tabel
-  /// "transactions": https://<ref>.supabase.co/rest/v1/transactions
-  /// (fungsi murni — tidak menyentuh jaringan, bisa di-test).
-  String restUrl(String table) => '$baseUrl/rest/v1/$table';
-
-  /// Muat konfigurasi tersimpan. null = belum pernah diisi.
-  static Future<SupabaseConfig?> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final url = prefs.getString(kSupabaseUrlKey);
-    final key = prefs.getString(kSupabaseAnonKeyKey);
-    if (url == null || key == null) return null;
-    return SupabaseConfig(url: url, anonKey: key);
-  }
-
-  /// Simpan konfigurasi. Menolak nilai yang tidak valid supaya placeholder
-  /// tidak pernah tersimpan sebagai "sudah dikonfigurasi".
-  static Future<void> save(SupabaseConfig config) async {
-    if (!config.isValid) {
-      throw StateError(
-          'Konfigurasi Supabase tidak valid. URL harus https://<ref>.supabase.co dan anon key harus key asli dari dashboard Supabase.');
-    }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kSupabaseUrlKey, config.url.trim());
-    await prefs.setString(kSupabaseAnonKeyKey, config.anonKey.trim());
-  }
-
-  /// Hapus konfigurasi tersimpan (kembali ke mode offline penuh).
-  static Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(kSupabaseUrlKey);
-    await prefs.remove(kSupabaseAnonKeyKey);
-  }
-}
+/// Batas baris per GET pull (PostgREST).
+const int kSyncPullLimit = 5000;
 
 /// Status hasil percobaan sinkronisasi.
 enum SyncStatus {
   /// Belum ada konfigurasi valid — sinkronisasi tidak dijalankan.
   notConfigured,
 
-  /// Sinkronisasi berhasil (dipakai implementasi mendatang).
+  /// Sinkronisasi berhasil.
   success,
 
   /// Gagal / belum bisa dijalankan (pesan ada di [SyncResult.message]).
@@ -139,50 +65,382 @@ enum SyncStatus {
 class SyncResult {
   final SyncStatus status;
   final String message;
+  final int pushed;
+  final int pulled;
+  final DateTime? lastSyncAt;
 
-  const SyncResult({required this.status, required this.message});
+  const SyncResult({
+    required this.status,
+    required this.message,
+    this.pushed = 0,
+    this.pulled = 0,
+    this.lastSyncAt,
+  });
 
   bool get isNotConfigured => status == SyncStatus.notConfigured;
   bool get isSuccess => status == SyncStatus.success;
   bool get isError => status == SyncStatus.error;
 }
 
-/// Sinkronisasi offline-first ke Supabase (PERSIAPAN v1.2.4).
-///
-/// - Bila belum terkonfigurasi: [syncNow] langsung mengembalikan
-///   [SyncStatus.notConfigured] TANPA menyentuh jaringan dan TANPA mengubah
-///   perilaku offline apa pun.
-/// - Bila sudah terkonfigurasi: pengiriman data BELUM diimplementasikan
-///   (tidak ada paket http/supabase di pubspec) — [syncNow] mengembalikan
-///   [SyncStatus.error] dengan penjelasan, tetap tanpa mengubah data lokal.
-/// - Lapisan ini TIDAK dipanggil dari mana pun (tidak ada wiring ke
-///   main.dart/AppState) sampai implementasi pengiriman selesai.
-class SupabaseSync {
-  /// true bila ada konfigurasi tersimpan yang valid.
-  Future<bool> isConfigured() async {
-    final config = await SupabaseConfig.load();
-    return config != null && config.isValid;
-  }
+/// Ringkasan status sinkronisasi terakhir yang tersimpan.
+class SyncStatusInfo {
+  final DateTime? lastSyncAt;
+  final int lastPushed;
+  final int lastPulled;
+  final String? lastError;
 
-  /// Jalankan sinkronisasi sekarang.
+  const SyncStatusInfo({
+    this.lastSyncAt,
+    this.lastPushed = 0,
+    this.lastPulled = 0,
+    this.lastError,
+  });
+}
+
+/// Abstraksi penyimpanan lokal untuk sinkronisasi.
+///
+/// Dipisah dari [AppDb] supaya mesin sinkronisasi bisa di-test sebagai
+/// pure Dart: sqflite TIDAK bisa dibuka di `flutter test` (lihat header
+/// test/yafi_v124_data_test.dart), jadi test memakai fake implementasi
+/// ini, sedangkan produksi memakai [SqliteSyncStore].
+abstract class SyncLocalStore {
+  /// Semua baris satu tabel (map kolom → nilai SQLite).
+  Future<List<Map<String, Object?>>> readTable(String table);
+
+  /// Satu baris berdasarkan id, atau null bila belum ada.
+  Future<Map<String, Object?>?> readRow(String table, String id);
+
+  /// Sisipkan / timpa baris-baris (upsert berdasarkan id).
+  Future<void> upsertRows(String table, List<Map<String, Object?>> rows);
+}
+
+/// Implementasi produksi [SyncLocalStore] di atas [AppDb] (SQLite).
+class SqliteSyncStore implements SyncLocalStore {
+  final AppDb _db;
+
+  SqliteSyncStore([AppDb? db]) : _db = db ?? AppDb.instance;
+
+  @override
+  Future<List<Map<String, Object?>>> readTable(String table) =>
+      _db.dumpTable(table);
+
+  @override
+  Future<Map<String, Object?>?> readRow(String table, String id) =>
+      _db.getRowById(table, id);
+
+  @override
+  Future<void> upsertRows(String table, List<Map<String, Object?>> rows) =>
+      _db.upsertRows(table, rows);
+}
+
+/// Spesifikasi satu tabel yang disinkronkan: nama + kolom BOOL lokal
+/// (INTEGER 0/1 di SQLite) yang harus dikonversi ke boolean JSON saat
+/// push dan kembali ke 0/1 saat pull. Kolom lain dikirim apa adanya.
+class _SyncTable {
+  final String name;
+  final Set<String> boolColumns;
+  const _SyncTable(this.name, [this.boolColumns = const {}]);
+}
+
+/// Daftar tabel yang disinkronkan, DALAM URUTAN PUSH (dan pull).
+/// Urutan penting: induk sebelum anak (transactions sebelum
+/// journal_entries/journal_lines; receivables sebelum
+/// receivable_payments; payables sebelum payable_payments).
+const List<_SyncTable> _syncTables = [
+  _SyncTable('master_categories', {'active'}),
+  _SyncTable('master_units', {'active'}),
+  _SyncTable('cash_bank_accounts', {'active'}),
+  _SyncTable('transactions', {'is_seed'}),
+  _SyncTable('journal_entries'),
+  _SyncTable('journal_lines'),
+  _SyncTable('budgets'),
+  _SyncTable('receivables', {'is_seed'}),
+  _SyncTable('receivable_payments'),
+  _SyncTable('payables', {'is_seed'}),
+  _SyncTable('payable_payments'),
+  _SyncTable('reconciliations'),
+];
+
+/// Konversi satu baris lokal (SQLite) → JSON PostgREST.
+/// Kolom BOOL 0/1 menjadi true/false; null tetap null; sisanya apa adanya.
+/// Stempel waktu lokal berupa string ISO8601 — dikirim apa adanya;
+/// Postgres TIMESTAMPTZ menerimanya.
+Map<String, Object?> toRemoteRow(
+    Map<String, Object?> row, Set<String> boolColumns) {
+  final out = <String, Object?>{};
+  for (final entry in row.entries) {
+    final value = entry.value;
+    if (boolColumns.contains(entry.key)) {
+      out[entry.key] = switch (value) {
+        null => null,
+        true => true,
+        false => false,
+        final num n => n != 0,
+        _ => value,
+      };
+    } else {
+      out[entry.key] = value;
+    }
+  }
+  return out;
+}
+
+/// Konversi satu baris remote (JSON PostgREST) → baris lokal (SQLite).
+/// Boolean menjadi 0/1; angka 0/1 pada kolom bool dibiarkan; string
+/// (termasuk TIMESTAMPTZ) diteruskan apa adanya.
+Map<String, Object?> toLocalRow(
+    Map<String, Object?> row, Set<String> boolColumns) {
+  final out = <String, Object?>{};
+  for (final entry in row.entries) {
+    final value = entry.value;
+    if (boolColumns.contains(entry.key) && value is bool) {
+      out[entry.key] = value ? 1 : 0;
+    } else {
+      out[entry.key] = value;
+    }
+  }
+  return out;
+}
+
+/// Apakah baris remote boleh menimpa baris lokal saat pull?
+/// - Bila belum ada lokal: ya.
+/// - Khusus `transactions`: ya bila `updated_at` remote ter-parse dan
+///   lebih baru dari `updated_at` lokal. Remote `updated_at` yang tidak
+///   ada (kolom belum ada di server) diperlakukan sebagai null → lokal
+///   menang.
+/// - Tabel lain: tidak — lokal menang (asumsi single-writer v1).
+bool shouldApplyRemote({
+  required String table,
+  required Map<String, Object?>? local,
+  required Map<String, Object?> remote,
+}) {
+  if (local == null) return true;
+  if (table != 'transactions') return false;
+  final remoteAt = _parseDateTime(remote['updated_at']);
+  if (remoteAt == null) return false;
+  final localAt = _parseDateTime(local['updated_at']);
+  if (localAt == null) return true;
+  return remoteAt.isAfter(localAt);
+}
+
+DateTime? _parseDateTime(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value);
+}
+
+/// Sinkronisasi offline-first ke Supabase.
+///
+/// - [syncNow] tidak pernah throw: tanpa konfigurasi valid → notConfigured
+///   TANPA menyentuh jaringan; kegagalan apa pun → error dengan pesan yang
+///   menyebut tabel + alasannya.
+/// - [syncInBackground] tidak pernah throw; dipakai auto-sync saat
+///   aplikasi dibuka (wiring oleh agen lain).
+/// - Parameter `config` HANYA seam untuk test (default = konfigurasi
+///   hardcode [SupabaseConfig]): test mengoper instance berisi URL/key
+///   PALSU supaya tidak pernah menyentuh proyek nyata.
+class SupabaseSync {
+  final http.Client _client;
+  final SyncLocalStore? _store;
+  final SupabaseConfig _config;
+
+  SupabaseSync({http.Client? client, SyncLocalStore? store, SupabaseConfig? config})
+      : _client = client ?? http.Client(),
+        _store = store,
+        _config = config ?? const SupabaseConfig();
+
+  SyncLocalStore get _localStore => _store ?? SqliteSyncStore();
+
+  Map<String, String> get _headers => {
+        'apikey': _config.endpointKey,
+        'Authorization': 'Bearer ${_config.endpointKey}',
+        'Content-Type': 'application/json',
+      };
+
+  /// true bila ada konfigurasi valid (URL + anon key lolos validasi).
+  Future<bool> isConfigured() async => _config.isValid;
+
+  /// Jalankan sinkronisasi sekarang (push semua tabel, lalu pull semua
+  /// tabel). Tidak pernah throw.
   Future<SyncResult> syncNow() async {
-    final config = await SupabaseConfig.load();
-    if (config == null || !config.isValid) {
+    if (!_config.isValid) {
       return const SyncResult(
         status: SyncStatus.notConfigured,
         message:
-            'Supabase belum dikonfigurasi. Isi Project URL + anon key dulu (Pengaturan → Supabase) — aplikasi tetap berjalan offline seperti biasa.',
+            'Supabase belum dikonfigurasi. Aplikasi tetap berjalan offline seperti biasa.',
       );
     }
-    // Konfigurasi ada, tapi pengiriman data belum diimplementasikan pada
-    // v1.2.4 (persiapan saja). Kembalikan error yang jujur — JANGAN
-    // berpura-pura berhasil, dan JANGAN mengubah data lokal apa pun.
-    return const SyncResult(
-      status: SyncStatus.error,
+    var pushed = 0;
+    var pulled = 0;
+    try {
+      final store = _localStore;
+      for (final table in _syncTables) {
+        pushed += await _pushTable(store, table);
+      }
+      for (final table in _syncTables) {
+        pulled += await _pullTable(store, table);
+      }
+    } on _SyncFailure catch (e) {
+      final result = SyncResult(
+        status: SyncStatus.error,
+        message: e.message,
+        pushed: pushed,
+        pulled: pulled,
+      );
+      await _saveStatus(result, e.message);
+      return result;
+    } catch (e) {
+      // Pengaman terakhir: syncNow() tidak pernah throw apa pun.
+      final result = SyncResult(
+        status: SyncStatus.error,
+        message: 'Sinkronisasi gagal: $e',
+        pushed: pushed,
+        pulled: pulled,
+      );
+      await _saveStatus(result, result.message);
+      return result;
+    }
+    final result = SyncResult(
+      status: SyncStatus.success,
       message:
-          'Sinkronisasi ke Supabase belum diimplementasikan pada versi ini (persiapan v1.2.4). Data tetap tersimpan aman di perangkat (offline).',
+          'Sinkronisasi berhasil: $pushed baris terkirim, $pulled baris baru/diperbarui dari server.',
+      pushed: pushed,
+      pulled: pulled,
+      lastSyncAt: DateTime.now(),
+    );
+    await _saveStatus(result, null);
+    return result;
+  }
+
+  /// Jalankan sinkronisasi di latar belakang; tidak pernah throw.
+  /// Dipakai auto-sync saat aplikasi dibuka.
+  Future<void> syncInBackground() async {
+    try {
+      await syncNow();
+    } catch (_) {
+      // syncNow() sendiri tidak pernah throw; pengaman ganda supaya
+      // auto-sync tidak pernah menjatuhkan aplikasi.
+    }
+  }
+
+  /// Status sinkronisasi terakhir yang tersimpan (null bila belum pernah
+  /// ada percobaan sinkronisasi yang tercatat).
+  Future<SyncStatusInfo> lastStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final atRaw = prefs.getString(kSyncLastAtKey);
+    return SyncStatusInfo(
+      lastSyncAt: atRaw == null ? null : DateTime.tryParse(atRaw),
+      lastPushed: prefs.getInt(kSyncPushedKey) ?? 0,
+      lastPulled: prefs.getInt(kSyncPulledKey) ?? 0,
+      lastError: prefs.getString(kSyncErrorKey),
     );
   }
+
+  Future<void> _saveStatus(SyncResult result, String? error) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          kSyncLastAtKey, (result.lastSyncAt ?? DateTime.now()).toIso8601String());
+      await prefs.setInt(kSyncPushedKey, result.pushed);
+      await prefs.setInt(kSyncPulledKey, result.pulled);
+      if (error == null) {
+        await prefs.remove(kSyncErrorKey);
+      } else {
+        await prefs.setString(kSyncErrorKey, error);
+      }
+    } catch (_) {
+      // Status terakhir hanya catatan — kegagalan menyimpannya tidak boleh
+      // mengubah hasil sinkronisasi.
+    }
+  }
+
+  /// Push satu tabel: POST .../rest/v1/<tabel>?on_conflict=id dengan
+  /// Prefer resolution=merge-duplicates (upsert). Tabel kosong dilewati
+  /// tanpa request. Mengembalikan jumlah baris terkirim.
+  Future<int> _pushTable(SyncLocalStore store, _SyncTable table) async {
+    final rows = await store.readTable(table.name);
+    if (rows.isEmpty) return 0;
+    final payload =
+        rows.map((r) => toRemoteRow(r, table.boolColumns)).toList();
+    http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse(
+                '${_config.restUrlFor(table.name)}?on_conflict=id'),
+            headers: {
+              ..._headers,
+              'Prefer': 'resolution=merge-duplicates,return=minimal',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(kSyncRequestTimeout);
+    } on TimeoutException {
+      throw _SyncFailure(
+          'Gagal mengirim tabel ${table.name}: waktu habis (timeout ${kSyncRequestTimeout.inSeconds} detik).');
+    } catch (e) {
+      throw _SyncFailure('Gagal mengirim tabel ${table.name}: $e.');
+    }
+    if (response.statusCode >= 400) {
+      throw _SyncFailure(
+          'Gagal mengirim tabel ${table.name}: server menjawab HTTP ${response.statusCode}.');
+    }
+    return rows.length;
+  }
+
+  /// Pull satu tabel: GET .../rest/v1/<tabel>?select=*&limit=5000.
+  /// Baris remote diterapkan hanya setelah GET sukses; aturan konflik
+  /// lihat [shouldApplyRemote]. Mengembalikan jumlah baris yang
+  /// diterapkan ke lokal.
+  Future<int> _pullTable(SyncLocalStore store, _SyncTable table) async {
+    http.Response response;
+    try {
+      response = await _client
+          .get(
+            Uri.parse(
+                '${_config.restUrlFor(table.name)}?select=*&limit=$kSyncPullLimit'),
+            headers: _headers,
+          )
+          .timeout(kSyncRequestTimeout);
+    } on TimeoutException {
+      throw _SyncFailure(
+          'Gagal mengambil tabel ${table.name}: waktu habis (timeout ${kSyncRequestTimeout.inSeconds} detik).');
+    } catch (e) {
+      throw _SyncFailure('Gagal mengambil tabel ${table.name}: $e.');
+    }
+    if (response.statusCode >= 400) {
+      throw _SyncFailure(
+          'Gagal mengambil tabel ${table.name}: server menjawab HTTP ${response.statusCode}.');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) {
+      throw _SyncFailure(
+          'Gagal mengambil tabel ${table.name}: jawaban server bukan daftar baris.');
+    }
+    final toApply = <Map<String, Object?>>[];
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final remote = Map<String, Object?>.from(item);
+      final id = remote['id'];
+      if (id is! String || id.isEmpty) continue;
+      final local = await store.readRow(table.name, id);
+      if (shouldApplyRemote(table: table.name, local: local, remote: remote)) {
+        toApply.add(toLocalRow(remote, table.boolColumns));
+      }
+    }
+    if (toApply.isNotEmpty) {
+      await store.upsertRows(table.name, toApply);
+    }
+    return toApply.length;
+  }
+}
+
+/// Kegagalan sinkronisasi pada satu tabel (internal — diterjemahkan
+/// menjadi [SyncResult] error oleh [SupabaseSync.syncNow]).
+class _SyncFailure implements Exception {
+  final String message;
+  _SyncFailure(this.message);
+  @override
+  String toString() => message;
 }
 
 /// Petakan satu transaksi lokal ([Tx]) ke map JSON sesuai kolom tabel
@@ -196,6 +454,10 @@ class SupabaseSync {
 ///   DEFAULT now() saat insert.
 /// - Nilai null (party, description, lampiran, reversed_by) dikirim apa
 ///   adanya sebagai null JSON.
+///
+/// Dipertahankan dari stub v1.2.4 untuk kompatibilitas; mesin v1.2.5
+/// memakai pemetaan generik [toRemoteRow] (yang JUGA mengirim
+/// created_at/updated_at lokal apa adanya).
 Map<String, dynamic> toTransactionPayload(Tx tx) {
   return <String, dynamic>{
     'id': tx.id,
