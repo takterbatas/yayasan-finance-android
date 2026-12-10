@@ -15,9 +15,11 @@ import '../widgets/common.dart';
 /// dan menampilkan spanduk + lencana + notifikasi bila ada yang baru.
 ///
 /// TAUTAN UNDUH HARUS LANGSUNG (ditulis di layar): tautan unduh langsung
-/// Google Drive (`uc?export=download`) atau asset GitHub Release — BUKAN
-/// halaman web (tautan berbagi Drive bentuk `/file/d/.../view` diubah
-/// otomatis menjadi tautan unduh saat disimpan).
+/// Google Drive (`drive.usercontent.google.com/download?id=...&export=download&confirm=t`)
+/// atau asset GitHub Release — BUKAN halaman web (tautan berbagi Drive
+/// bentuk `/file/d/.../view` diubah otomatis menjadi tautan unduh saat
+/// disimpan). Bentuk lama `uc?export=download` JANGAN dipakai: Drive
+/// membalasnya dengan halaman peringatan virus-scan untuk APK (v1.3.7).
 class AppVersionScreen extends StatefulWidget {
   const AppVersionScreen({super.key});
   @override
@@ -231,11 +233,11 @@ class _AppVersionScreenState extends State<AppVersionScreen> {
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                         hintText:
-                            'https://drive.google.com/uc?export=download&id=...'),
+                            'https://drive.usercontent.google.com/download?id=...&export=download&confirm=t'),
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                      'WAJIB tautan UNDUH LANGSUNG, bukan halaman web: link berbagi Google Drive (uc?export=download) atau asset GitHub Release. Tautan berbagi Drive bentuk /file/d/.../view diubah otomatis menjadi tautan unduh saat disimpan.',
+                      'WAJIB tautan UNDUH LANGSUNG, bukan halaman web: tautan berbagi Google Drive atau asset GitHub Release. Tautan berbagi Drive bentuk /file/d/.../view diubah otomatis menjadi tautan unduh langsung saat disimpan.',
                       style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   const SizedBox(height: 12),
                   const Text('Pesan (opsional)',

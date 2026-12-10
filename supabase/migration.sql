@@ -636,6 +636,9 @@ CREATE TRIGGER yafi_set_updated_at_app_info
 --     versi aplikasi untuk notifikasi update. Langkah berikut (di
 --     aplikasi): Super Admin mengisi versi terbaru + tautan unduh APK
 --     di Pengaturan → Versi Aplikasi. Tautan unduh HARUS tautan unduh
---     langsung (Google Drive uc?export=download / asset GitHub
---     Release), bukan halaman web.
+--     langsung (Google Drive drive.usercontent.google.com/download
+--     ?id=<id>&export=download&confirm=t / asset GitHub Release),
+--     bukan halaman web. Bentuk lama uc?export=download JANGAN dipakai:
+--     Drive membalasnya dengan halaman peringatan virus-scan untuk APK
+--     (v1.3.7).
 -- ============================================================================

@@ -54,7 +54,7 @@ import 'supabase_config.dart';
 
 /// Versi aplikasi yang terinstall. HARUS sama dengan `version:` di
 /// pubspec.yaml (bagian sebelum '+') — perbarui keduanya di setiap rilis.
-const String kAppVersion = '1.3.6';
+const String kAppVersion = '1.3.7';
 
 /// Kunci SharedPreferences: versi terakhir yang sudah dinotifikasi
 /// (notifikasi update dikirim SEKALI per versi).
@@ -180,27 +180,57 @@ bool shouldNotifyForVersion({
 /// Hanya Super Admin yang boleh mengatur versi aplikasi (fungsi murni).
 bool canManageAppVersion(String role) => role == 'super_admin';
 
-/// Ubah tautan berbagi Google Drive (halaman view/open) menjadi tautan
-/// UNDUH LANGSUNG (uc?export=download). Tautan lain dikembalikan apa
-/// adanya. Fungsi murni.
+/// Ubah tautan Google Drive apa pun (halaman berbagi view/open, tautan
+/// unduh lama `uc?export=download`) menjadi tautan UNDUH LANGSUNG
+/// `drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`.
+/// PENTING (v1.3.7): bentuk lama `uc?export=download` TERBUKTI dibalas
+/// Drive dengan halaman HTML peringatan virus-scan untuk file APK
+/// (dicek langsung dengan curl 2026-12-11: `uc?export=download` dan
+/// `uc?export=download&confirm=t` sama-sama mengembalikan `text/html`;
+/// hanya bentuk usercontent + `confirm=t` yang mengembalikan biner APK
+/// `application/octet-stream`). Tautan lain dikembalikan apa adanya.
+/// Fungsi murni.
 String normalizeDownloadUrl(String url) {
   final u = url.trim();
+  // Sudah bentuk usercontent yang benar → idempotent (tambah confirm=t
+  // bila belum ada).
+  final usercontentMatch = RegExp(
+          r'drive\.usercontent\.google\.com/download\?id=([^&]+)')
+      .firstMatch(u);
+  if (usercontentMatch != null) {
+    return _driveUserContentUrl(usercontentMatch.group(1)!);
+  }
+  // Tautan unduh Drive lama (uc?export=download&id=...) → usercontent.
+  final ucMatch =
+      RegExp(r'drive\.google\.com/uc\?export=download&id=([^&]+)')
+          .firstMatch(u);
+  if (ucMatch != null) {
+    return _driveUserContentUrl(ucMatch.group(1)!);
+  }
+  // Tautan berbagi Drive (view / open) → usercontent.
   final fileMatch =
       RegExp(r'drive\.google\.com/file/d/([^/]+)').firstMatch(u);
   if (fileMatch != null) {
-    return 'https://drive.google.com/uc?export=download&id=${fileMatch.group(1)}';
+    return _driveUserContentUrl(fileMatch.group(1)!);
   }
   final openMatch =
       RegExp(r'drive\.google\.com/open\?id=([^&]+)').firstMatch(u);
   if (openMatch != null) {
-    return 'https://drive.google.com/uc?export=download&id=${openMatch.group(1)}';
+    return _driveUserContentUrl(openMatch.group(1)!);
   }
   return u;
 }
 
+/// Bentuk tautan unduh langsung Drive yang terbukti mengembalikan biner
+/// APK (bukan halaman HTML peringatan virus-scan): usercontent + `confirm=t`.
+String _driveUserContentUrl(String fileId) =>
+    'https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t';
+
 /// true bila tautan tampaknya mengarah LANGSUNG ke file APK (bukan halaman
-/// web): tautan unduh Drive (uc?export=download), path berakhiran .apk,
-/// asset GitHub Release (releases/download atau objects.githubusercontent).
+/// web): tautan unduh Drive (drive.usercontent.google.com/download; bentuk
+/// lama uc?export=download juga diterima — normalisasi mengubahnya sebelum
+/// diunduh), path berakhiran .apk, asset GitHub Release
+/// (releases/download atau objects.githubusercontent).
 /// Fungsi murni — dipakai peringatan di layar admin + pemeriksaan unduhan.
 bool isDirectDownloadUrl(String url) {
   final u = url.trim().toLowerCase();
@@ -211,6 +241,7 @@ bool isDirectDownloadUrl(String url) {
     return false;
   }
   if (u.contains('drive.google.com/uc?export=download')) return true;
+  if (u.contains('drive.usercontent.google.com/download')) return true;
   if (uri.path.endsWith('.apk')) return true;
   if (u.contains('objects.githubusercontent.com')) return true;
   if (u.contains('github.com') && u.contains('/releases/download/')) {
@@ -393,7 +424,7 @@ class AppUpdateDownloader {
       final contentType = response.headers['content-type'] ?? '';
       if (contentType.contains('text/html')) {
         throw AppUpdateDownloadError(
-            'Tautan mengarah ke halaman web, bukan file APK langsung. Minta Admin memakai tautan unduh langsung (Google Drive uc?export=download atau asset GitHub Release).');
+            'Tautan mengarah ke halaman web, bukan file APK langsung. Minta Admin memakai tautan unduh langsung Drive (drive.usercontent.google.com/download) atau asset GitHub Release.');
       }
       final total = response.contentLength;
       final file = File(targetPath);

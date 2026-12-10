@@ -146,9 +146,11 @@ sistem). Caranya:
    wajib, atau samakan dengan versi terbaru bila wajib), **Tautan
    unduh APK**, dan Pesan (opsional) → Simpan.
 3. **Tautan unduh HARUS tautan unduh langsung**, bukan halaman web:
-   - Google Drive: `https://drive.google.com/uc?export=download&id=<id_file>`
+   - Google Drive: `https://drive.usercontent.google.com/download?id=<id_file>&export=download&confirm=t`
      (tautan berbagi bentuk `/file/d/<id>/view` diubah otomatis
-     menjadi tautan unduh saat disimpan).
+     menjadi tautan unduh saat disimpan; bentuk lama
+     `uc?export=download` JANGAN dipakai — Drive membalasnya dengan
+     halaman peringatan virus-scan untuk APK, v1.3.7).
    - GitHub Release: tautan asset (mis.
      `https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.apk`).
 4. **Batasan jujur:** tanpa FCM, peringatan baru muncul setelah

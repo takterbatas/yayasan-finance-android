@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.6+25 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.7+26 (dulu: YaFi)
 
 Status per 2026-12-11. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,15 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.7+26 — Perbaiki tautan unduh Drive: normalisasi ke drive.usercontent (disetujui user 2026-12-11 06:24 WIB)
+
+- **PERMINTAAN.** User mengetuk "Update" di v1.3.6 → gagal: "Tautan mengarah ke halaman web, bukan file APK langsung" — padahal tautan yang dipakai adalah tautan berbagi Drive biasa (`https://drive.google.com/file/d/1QerWJXc5ElAitwt78UHmoSy8rHY-ex4P/view?usp=drivesdk`).
+- **AKAR MASALAH (TERBUKTI, bukan tebakan).** Aplikasi v1.3.6 memang sudah menormalisasi tautan berbagi itu menjadi `uc?export=download`, TAPI endpoint itu dibalas Google Drive dengan halaman HTML peringatan virus-scan untuk file APK. Dicek langsung dengan curl 2026-12-11: `uc?export=download` → `text/html` (2.556 byte); `uc?export=download&confirm=t` → tetap `text/html`. Hanya `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t` yang mengembalikan biner APK (`application/octet-stream`, 64.954.396 byte, diawali `PK\x03\x04`, APK Flutter asli 449 entri, 3 ABI, AGP 8.3.0). Jadi bentuk `uc?export=download` TIDAK BERFUNGSI untuk APK — semua petunjuk/error yang menyarankannya salah.
+- **PERBAIKAN.** `normalizeDownloadUrl` (`lib/data/app_update.dart`) sekarang mengubah SEMUA bentuk tautan Drive — berbagi `/file/d/<id>/view` (termasuk `?usp=drivesdk` dari aplikasi Drive), `open?id=<id>`, DAN `uc?export=download` yang sudah tersimpan dari v1.3.6 — menjadi `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`. Bentuk usercontent yang sudah benar dikembalikan apa adanya (idempotent; `confirm=t` ditambahkan bila belum ada). `isDirectDownloadUrl` menerima usercontent sebagai tautan langsung (uc lama tetap diterima — normalisasi mengubahnya sebelum diunduh). Semua teks petunjuk/error yang menyebut `uc?export=download` diperbarui (pesan error downloader, layar Versi Aplikasi, `supabase/migration.sql`, `supabase/SETUP.md`). Perilaku lain TIDAK berubah: penolakan Content-Type HTML tetap ada, pemeriksaan 4 byte awal "PK" tetap ada, verifikasi sidik jari native tetap ada, fail-soft cek versi tetap ada.
+- **FILE.** Diubah: `lib/data/app_update.dart` (normalisasi + deteksi + pesan error + `kAppVersion`), `lib/screens/app_version_screen.dart` (komentar + hint + teks petunjuk), `test/yafi_v136_test.dart` (ekspektasi lama uc → usercontent), `pubspec.yaml` (1.3.7+26), string versi (login/settings/home/form_pages), `supabase/migration.sql`, `supabase/SETUP.md`, `README.md`, `IMPLEMENTATION_STATUS.md`. Baru: `test/yafi_v137_test.dart` (11 test: /view?usp=drivesdk, /view?usp=sharing, /view, open?id=, uc lama, idempotent usercontent, tambah confirm=t, .apk/GitHub tidak berubah, deteksi usercontent vs halaman view).
+- **VERIFIKASI.** `flutter analyze` 0 error (124 info/warning lama); `flutter test` 315/315 hijau (304 + 11 baru di `test/yafi_v137_test.dart`).
+- **BATASAN JUJUR.** Unduhan nyata hanya bisa diuji di HP user (sandbox tidak bisa install APK). Sidik jari file APK di Drive belum bisa diverifikasi dari sandbox (tanpa apksigner, tanpa v1 signature) — verifikasi sidik jari di aplikasi akan menolaknya sendiri bila bukan APK resmi.
 
 ## ✅ BARU di v1.3.6+25 — Notifikasi update aplikasi (diminta user 2026-12-11 04:31 WIB + koreksi 04:32 WIB)
 

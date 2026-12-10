@@ -180,15 +180,15 @@ void main() {
       expect(
           normalizeDownloadUrl(
               'https://drive.google.com/file/d/abc123/view?usp=sharing'),
-          'https://drive.google.com/uc?export=download&id=abc123');
+          'https://drive.usercontent.google.com/download?id=abc123&export=download&confirm=t');
       expect(
           normalizeDownloadUrl(
               'https://drive.google.com/open?id=xyz789'),
-          'https://drive.google.com/uc?export=download&id=xyz789');
+          'https://drive.usercontent.google.com/download?id=xyz789&export=download&confirm=t');
       expect(
           normalizeDownloadUrl(
               'https://drive.google.com/uc?export=download&id=abc123'),
-          'https://drive.google.com/uc?export=download&id=abc123');
+          'https://drive.usercontent.google.com/download?id=abc123&export=download&confirm=t');
       expect(
           normalizeDownloadUrl('https://example.com/app.apk'),
           'https://example.com/app.apk');
