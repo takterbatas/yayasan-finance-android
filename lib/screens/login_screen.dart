@@ -137,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => showSnack(context, 'Hubungi admin yayasan untuk reset password.'), child: const Text('Lupa Password?')),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('DaFin v1.3.2 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('DaFin v1.3.3 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

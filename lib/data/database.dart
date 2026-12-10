@@ -19,6 +19,16 @@ const List<String> darulFiqhiUnits = [
   'MADIN',
 ];
 
+/// SQL migrasi v1.3.3 (DB versi 8): kolom foto profil per pengguna.
+/// Dipakai `AppDb._migrateToV8`; diekspos sebagai konstanta supaya test
+/// bisa menegaskan isi SQL-nya tanpa membuka database SQLite.
+const String photoPathMigrationSql = 'ALTER TABLE users ADD COLUMN photo_path TEXT';
+
+/// Cek kolom dari hasil `PRAGMA table_info(...)` — dipakai migrasi v8
+/// (dan bisa dipakai migrasi berikutnya): true bila kolom `name` ada.
+bool hasColumn(List<Map<String, Object?>> columns, String name) =>
+    columns.any((c) => c['name'] == name);
+
 /// Lapisan data SQLite lokal (Phase 1 — OFFLINE).
 /// Semua saldo/total dihitung dari tabel ini, bukan angka hardcode di UI.
 /// Struktur repository dibuat siap diganti implementasi Supabase di fase
@@ -36,7 +46,7 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 7, onCreate: (d, v) async {
+    return openDatabase(path, version: 8, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
       await _createV3Tables(d);
@@ -72,6 +82,10 @@ class AppDb {
         // v1.3.0: status keterhubungan Supabase Auth per pengguna.
         await _migrateToV7(d);
       }
+      if (oldV < 8) {
+        // v1.3.3: path foto profil per pengguna (kolom users.photo_path).
+        await _migrateToV8(d);
+      }
     });
   }
 
@@ -87,7 +101,7 @@ class AppDb {
         id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
         username TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL,
         unit TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
-        auth_status TEXT NOT NULL DEFAULT 'unregistered', auth_uid TEXT)''');
+        auth_status TEXT NOT NULL DEFAULT 'unregistered', auth_uid TEXT, photo_path TEXT)''');
       await d.execute('''CREATE TABLE cash_bank_accounts(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
         account_number TEXT, opening_balance INTEGER NOT NULL DEFAULT 0,
@@ -227,9 +241,28 @@ class AppDb {
     }
   }
 
-  /// Status keterhubungan Supabase Auth satu pengguna (v1.3.0).
-  Future<({String status, String? uid})> authState(String userId) async {
+  /// Migrasi v1.3.3 (DB versi 8): path foto profil per pengguna (kolom
+  /// users.photo_path). Cek PRAGMA dulu supaya migrasi aman dijalankan
+  /// ulang; pengguna lama mendapat NULL (belum ada foto → avatar tetap
+  /// inisial nama). Foto LOKAL SAJA — tidak disinkronkan ke Supabase.
+  Future<void> _migrateToV8(DatabaseExecutor d) async {
+    final cols = await d.rawQuery("PRAGMA table_info(users)");
+    if (!hasColumn(cols, 'photo_path')) {
+      await d.execute(photoPathMigrationSql);
+    }
+  }
+
+  /// Atur/hapus path foto profil pengguna (v1.3.3, DB v8). `null` = hapus
+  /// foto (kembali ke inisial). File fotonya sendiri dikelola
+  /// lib/data/profile_photo.dart; di sini hanya path-nya yang disimpan.
+  Future<void> setPhotoPath(String userId, String? photoPath, AppUser by) async {
     final d = await db;
+    await d.update('users', {'photo_path': photoPath}, where: 'id = ?', whereArgs: [userId]);
+    await audit(by.id, by.name, photoPath == null ? 'Hapus foto profil' : 'Ubah foto profil', 'Profil');
+  }
+
+  /// Status keterhubungan Supabase Auth satu pengguna (v1.3.0).
+  Future<({String status, String? uid})> authState(String userId) async {    final d = await db;
     final rows = await d.query('users',
         columns: ['auth_status', 'auth_uid'],
         where: 'id = ?', whereArgs: [userId]);
@@ -499,6 +532,7 @@ class AppDb {
         active: (r['active'] as num?)?.toInt() == 1,
         authStatus: (r['auth_status'] as String?) ?? 'unregistered',
         authUid: r['auth_uid'] as String?,
+        photoPath: r['photo_path'] as String?,
       );
 
   Future<List<AppUser>> listUsers() async {

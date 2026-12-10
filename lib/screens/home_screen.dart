@@ -96,10 +96,25 @@ class _AppDrawer extends StatelessWidget {
         DrawerHeader(
           decoration: const BoxDecoration(color: AppColors.navy),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const YayasanLogo(size: 56),
-            const SizedBox(height: 10),
-            const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.3.2 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Row(children: [
+              const YayasanLogo(size: 44),
+              const SizedBox(width: 10),
+              const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                const Text('v1.3.3 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              ])),
+            ]),
+            const SizedBox(height: 12),
+            // Foto profil pengguna (v1.3.3) + nama & peran — foto tampil
+            // bila ada, inisial bila tidak.
+            Row(children: [
+              UserAvatar(name: user.name, photoPath: user.photoPath, radius: 22),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(user.name, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(user.roleLabel, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ])),
+            ]),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -383,7 +398,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('DaFin v1.3.2 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.3 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

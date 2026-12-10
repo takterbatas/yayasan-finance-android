@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.2+21 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.3+22 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,49 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.3+22 — Foto profil pengguna (diminta user 2026-12-10 17:26 WIB)
+
+- **PERMINTAAN.** Siti Masruha (Bendahara, akun asli) ingin foto
+  profilnya tampil, bukan inisial "SM" saja. Data contoh dihapus
+  terpisah oleh user dari Pengaturan (tombol "Hapus Data Contoh" —
+  sudah ada sejak v1.2.4; penghapusan lokal, lihat catatan di bawah).
+- **PILIH FOTO.** Profil Saya → "Ganti Foto Profil" → pemilih gambar
+  sistem Android (`file_picker` yang SUDAH ada — tanpa dependensi
+  `image_picker` baru, supaya build tetap stabil). Opsi kamera tidak
+  ada (galeri saja). Membatalkan pilihan = tidak ada perubahan.
+- **SIMPAN LOKAL SAJA.** File disalin ke direktori dokumen aplikasi
+  (`profile_photos/<userId>.<ekstensi>`, satu file per pengguna —
+  foto lama dihapus dulu); path-nya di kolom baru `users.photo_path`
+  (DB v7→v8, migrasi idempotent cek PRAGMA; instalasi baru mendapat
+  kolomnya langsung dari CREATE TABLE). Foto TIDAK disinkronkan ke
+  Supabase — tabel `users` memang tidak ikut sinkron (hash kata sandi
+  + PIN juga tidak), dan `supabase/migration.sql` SENGAJA tidak
+  ditambah kolom photo_path. Bila file foto hilang, avatar kembali ke
+  inisial (dicek `usablePhotoPath`).
+- **TAMPIL DI:** layar kunci PIN (`pin_unlock_screen.dart`, radius
+  48), header drawer (`home_screen.dart`, radius 22, di samping nama
+  & peran), kartu pengguna di Pengaturan + Profil Saya
+  (`settings_screen.dart`, radius 28). Tanpa foto, avatar tetap
+  inisial nama (widget bersama `UserAvatar` di `lib/widgets/common.dart`).
+  "Hapus Foto" (konfirmasi Ya/Tidak) menghapus file + mengosongkan
+  kolom → kembali ke inisial. Tombol min 48dp; pengaturan foto di
+  halaman penuh Profil Saya (bukan dialog) — sesuai "Halaman semua".
+- **SESI.** `AppState.restoreSession` kini memuat ulang pengguna dari
+  DB lokal setelah pulihkan sesi tersimpan, supaya foto (dan status
+  Auth) tidak ketinggalan setelah aplikasi dibuka ulang; gagal baca
+  DB → pakai data sesi (foto tampil inisial), perilaku offline sama.
+- **VERSI.** pubspec `1.3.3+22`; string versi di login/pengaturan/
+  Beranda/Tentang/drawer → v1.3.3. Nama aplikasi tetap DaFin.
+- **VERIFIKASI.** `flutter analyze` 0 error; `flutter test` hijau
+  (213 lama + 19 baru `test/yafi_v133_test.dart`: inisial, path foto
+  bisa dipakai/hilang, nama file + ekstensi, SQL + keputusan migrasi
+  v8, AppUser.photoPath, widget UserAvatar foto/inisial).
+- **HARUS DICEK DI HP (di luar jangkauan test):** upgrade DB v7→v8
+  (kolom muncul, data lama utuh), pilih foto dari galeri lalu foto
+  tampil di layar kunci + drawer + Profil Saya, ganti foto (file lama
+  tertimpa), hapus foto (kembali ke inisial), buka-tutup aplikasi
+  (foto tetap tampil setelah restore sesi).
 
 ## ✅ BARU di v1.3.2+21 — Hapus kartu akun demo + pesan jelas saat provider Email dimatikan (disetujui user 2026-12-10 17:19 WIB)
 

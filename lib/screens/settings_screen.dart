@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/theme.dart';
 import '../data/database.dart';
 import '../data/pin_store.dart';
+import '../data/profile_photo.dart';
 import '../data/supabase_auth.dart';
 import '../data/supabase_sync.dart';
 import '../models/models.dart';
@@ -279,7 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(children: [
-              const CircleAvatar(radius: 28, backgroundColor: AppColors.primary, child: Icon(Icons.person, color: Colors.white, size: 30)),
+              UserAvatar(name: user.name, photoPath: user.photoPath, radius: 28),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
@@ -504,7 +505,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('DaFin v1.3.2 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('DaFin v1.3.3 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -540,6 +541,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _name;
   bool _saving = false;
+  bool _photoBusy = false;
 
   @override
   void initState() {
@@ -568,6 +570,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  /// Ganti foto profil (v1.3.3): pilih dari galeri → simpan salinan
+  /// lokal → simpan path di DB → muat ulang sesi supaya avatar di semua
+  /// tempat (drawer, layar kunci) ikut berubah. Foto TIDAK disinkronkan.
+  Future<void> _changePhoto() async {
+    final app = context.read<AppState>();
+    final user = app.user!;
+    setState(() => _photoBusy = true);
+    try {
+      final picked = await ProfilePhoto.pickFromGallery();
+      if (picked == null) return; // Pengguna membatalkan pilihan.
+      final path = await ProfilePhoto.saveForUser(user.id, picked);
+      await app.repo.setUserPhotoPath(user.id, path, user);
+      final fresh = await app.repo.getUserById(user.id);
+      if (fresh != null) await app.refreshUser(fresh);
+      if (mounted) showSnack(context, 'Foto profil diperbarui.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Gagal menyimpan foto: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  /// Hapus foto profil (v1.3.3): file dihapus, path di DB jadi null,
+  /// avatar kembali ke inisial nama. Konfirmasi Ya/Tidak dulu.
+  Future<void> _removePhoto() async {
+    final ok = await confirmDialog(context, 'Hapus foto profil?', 'Foto profil dihapus dan avatar kembali ke inisial nama.');
+    if (ok != true) return;
+    final app = context.read<AppState>();
+    final user = app.user!;
+    setState(() => _photoBusy = true);
+    try {
+      await ProfilePhoto.deleteForUser(user.id);
+      await app.repo.setUserPhotoPath(user.id, null, user);
+      final fresh = await app.repo.getUserById(user.id);
+      if (fresh != null) await app.refreshUser(fresh);
+      if (mounted) showSnack(context, 'Foto profil dihapus.');
+    } catch (e) {
+      if (mounted) showSnack(context, 'Gagal menghapus foto: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppState>().user!;
@@ -580,7 +625,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
-                const CircleAvatar(radius: 28, backgroundColor: AppColors.primary, child: Icon(Icons.person, color: Colors.white, size: 30)),
+                UserAvatar(name: user.name, photoPath: user.photoPath, radius: 28),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
@@ -591,6 +636,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ]),
             ),
           ),
+          const SizedBox(height: 12),
+          // Foto profil (v1.3.3): ganti dari galeri / hapus ke inisial.
+          // Tombol min 48dp (DESIGN_STANDARDS); halaman penuh, bukan dialog.
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _photoBusy ? null : _changePhoto,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(_photoBusy ? 'Memproses...' : 'Ganti Foto Profil'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              ),
+            ),
+            if (user.photoPath != null) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _photoBusy ? null : _removePhoto,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Hapus Foto'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: AppColors.error),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 4),
+          const Text('Foto hanya tersimpan di HP ini (tidak disinkronkan) dan tampil di layar kunci, drawer, dan profil.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 16),
           const Text('Nama Lengkap', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
           const SizedBox(height: 6),

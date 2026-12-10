@@ -77,6 +77,16 @@ class AppState extends ChangeNotifier {
       role: prefs.getString(_kUserRole) ?? 'auditor',
       unit: prefs.getString(_kUserUnit),
     );
+    // v1.3.3: ambil data terbaru dari DB lokal (foto profil, status Auth)
+    // supaya avatar & status tidak ketinggalan setelah aplikasi dibuka
+    // ulang. Gagal baca DB → pakai data sesi tersimpan (foto tampil
+    // inisial); perilaku offline tidak berubah.
+    try {
+      final fresh = await repo.getUserById(id);
+      if (fresh != null) _user = fresh;
+    } catch (_) {
+      // Abaikan — sesi tersimpan tetap dipakai.
+    }
     notifyListeners();
   }
 

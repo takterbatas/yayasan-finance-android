@@ -14,6 +14,8 @@ abstract class FinanceRepository {
   Future<String> createUser({required String name, required String username, required String email, required String password, required String role, String? unit, required AppUser by});
   Future<void> updateUser({required String id, required String name, required String username, required String email, required String role, String? unit, required bool active, required AppUser by});
   Future<void> updateOwnName(String userId, String name, AppUser by);
+  // Foto profil (v1.3.3): path file lokal per pengguna, null = hapus foto.
+  Future<void> setUserPhotoPath(String userId, String? photoPath, AppUser by);
   Future<void> changePassword(String userId, String oldPassword, String newPassword);
   Future<void> resetPassword(String userId, String newPassword, AppUser by);
   Future<({int income, int expense, int balance})> summary();
@@ -110,6 +112,7 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<void> updateUser({required String id, required String name, required String username, required String email, required String role, String? unit, required bool active, required AppUser by}) =>
       _db.updateUser(id: id, name: name, username: username, email: email, role: role, unit: unit, active: active, by: by);
   @override Future<void> updateOwnName(String userId, String name, AppUser by) => _db.updateOwnName(userId, name, by);
+  @override Future<void> setUserPhotoPath(String userId, String? photoPath, AppUser by) => _db.setPhotoPath(userId, photoPath, by);
   @override Future<void> changePassword(String userId, String oldPassword, String newPassword) => _db.changePassword(userId, oldPassword, newPassword);
   @override Future<void> resetPassword(String userId, String newPassword, AppUser by) => _db.resetPassword(userId, newPassword, by);
   @override Future<({int income, int expense, int balance})> summary() => _db.summary();

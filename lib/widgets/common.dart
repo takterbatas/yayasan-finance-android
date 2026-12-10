@@ -1,8 +1,42 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
+import '../data/profile_photo.dart';
 import '../data/report_pdf.dart';
 import '../models/models.dart';
+
+/// Avatar pengguna (v1.3.3): foto profil bila ada & filenya masih ada di
+/// HP, inisial nama bila tidak. Dipakai layar kunci, header drawer, dan
+/// kartu profil. `photoPath` diambil dari `AppUser.photoPath` (kolom
+/// users.photo_path, lokal saja).
+class UserAvatar extends StatelessWidget {
+  final String name;
+  final String? photoPath;
+  final double radius;
+  const UserAvatar({super.key, required this.name, this.photoPath, this.radius = 28});
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = usablePhotoPath(photoPath);
+    if (photo != null) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: AppColors.navy,
+        backgroundImage: FileImage(File(photo)),
+      );
+    }
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.navy,
+      child: Text(
+        initialsFor(name),
+        style: TextStyle(color: const Color(0xFFFFD166), fontSize: radius * 0.66, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
 
 /// Chip status transaksi (v1.1.0): hanya 'Tercatat' untuk transaksi baru.
 /// 'Ditolak'/'Dibatalkan' hanya untuk data lama / reversal. Nilai lama

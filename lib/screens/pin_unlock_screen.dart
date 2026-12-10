@@ -39,6 +39,8 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
   String _userName = '';
   String _userRole = '';
   String? _userId;
+  /// Path foto profil pengguna (v1.3.3) — null = tampil inisial nama.
+  String? _photoPath;
   DateTime? _lockedUntil;
   Timer? _lockTimer;
   /// Panjang PIN tersimpan (4–6). null = PIN lama tanpa panjang tersimpan
@@ -80,6 +82,7 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
       _userId = lastId;
       _userName = user.name;
       _userRole = user.roleLabel;
+      _photoPath = user.photoPath;
       _bioEnabled = bioEnabled;
       _bioAvailable = bioAvailable;
       _lockedUntil = lockedUntil;
@@ -109,13 +112,6 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
         });
       }
     });
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (parts.isEmpty) return 'Y';
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
   }
 
   Future<void> _tryBiometric() async {
@@ -231,12 +227,9 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
             const Text('DaFin', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const Text('Selamat datang kembali', style: TextStyle(fontSize: 16, color: AppColors.muted)),
             const SizedBox(height: 24),
-            // Avatar inisial + nama + peran (konsep layar 1). Diperbesar v1.2.2.
-            CircleAvatar(
-              radius: 48,
-              backgroundColor: AppColors.navy,
-              child: Text(_initials(_userName), style: const TextStyle(color: Color(0xFFFFD166), fontSize: 32, fontWeight: FontWeight.w800)),
-            ),
+            // Avatar: foto profil bila ada, inisial bila tidak (v1.3.3).
+            // Diperbesar v1.2.2 (radius 48).
+            UserAvatar(name: _userName, photoPath: _photoPath, radius: 48),
             const SizedBox(height: 12),
             Text(_userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy)),
             Text(_userRole, style: const TextStyle(fontSize: 16, color: AppColors.muted)),

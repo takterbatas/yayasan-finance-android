@@ -19,7 +19,11 @@ class AppUser {
   final String authStatus;
   /// Id Supabase Auth user bila sudah terdaftar (kolom `auth_uid`).
   final String? authUid;
-  const AppUser({required this.id, required this.name, required this.email, this.username = '', required this.role, this.unit, this.active = true, this.authStatus = 'unregistered', this.authUid});
+  /// Path file foto profil di HP (v1.3.3, DB v8, kolom `photo_path`).
+  /// LOKAL SAJA — tidak disinkronkan. Null = belum ada foto → avatar
+  /// menampilkan inisial nama.
+  final String? photoPath;
+  const AppUser({required this.id, required this.name, required this.email, this.username = '', required this.role, this.unit, this.active = true, this.authStatus = 'unregistered', this.authUid, this.photoPath});
 
   /// Akun Auth terdaftar & sesi sinkronisasi bisa dipakai.
   bool get isAuthRegistered => authStatus == 'registered';
