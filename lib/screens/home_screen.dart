@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 import 'app_update_screen.dart';
+import 'category_analysis_screen.dart';
 import 'transactions_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -110,7 +111,7 @@ class _AppDrawer extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                const Text('v1.3.7 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                const Text('v1.3.8 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
             ]),
             const SizedBox(height: 12),
@@ -296,6 +297,9 @@ class _DashboardTabState extends State<DashboardTab> {
             final extra = snap.data![4] as ({int receivable, int payable, int dueSoon});
             // Grafik: 6 bulan terakhir s.d. bulan berjalan di tahun ini.
             final now = DateTime.now();
+            // v1.3.8: baris bulan berjalan — dipakai kartu Pemasukan/
+            // Pengeluaran (total bulan berjalan, lihat komentar di kartu).
+            final monthRow = monthly[now.month - 1];
             final endIdx = now.month; // eksklusif: monthly[0..11] = Jan..Des
             final startIdx = (endIdx - 6).clamp(0, 12);
             final chartData = monthly.sublist(startIdx, endIdx);
@@ -331,11 +335,22 @@ class _DashboardTabState extends State<DashboardTab> {
               ),
               const SizedBox(height: 12),
               Row(children: [
-                // v1.2.0: kartu bisa diketuk → rincian transaksi jenis itu
-                // pada bulan berjalan (REQUIREMENTS_SPEC.md § Dashboard).
-                Expanded(child: _sumCard(context, 'Total Pemasukan', s.income, AppColors.teal, Icons.arrow_downward, true)),
+                // v1.3.8: kartu menampilkan total BULAN BERJALAN — dari
+                // data `monthly` yang sama dengan grafik — supaya angkanya
+                // SAMA dengan total di Analisis Kategori (default Bulanan
+                // bulan berjalan) dan Rincian (filter bulan berjalan)
+                // saat kartu diketuk. Dulu kartu memakai s.income /
+                // s.expense (summary() = sepanjang waktu) sementara
+                // ketukannya sudah memfilter bulan berjalan — angkanya
+                // bisa berbeda begitu ada data bulan lalu. Saldo
+                // (s.balance, kartu biru) tetap sepanjang waktu +
+                // saldo awal unit, karena saldo memang bukan total bulanan.
+                // Ketuk kartu → Analisis Kategori jenis itu dulu
+                // (alur Global → Kesimpulan → Rincian → Detail),
+                // bukan langsung ke Rincian Transaksi.
+                Expanded(child: _sumCard(context, 'Total Pemasukan', monthRow.income, AppColors.teal, Icons.arrow_downward, true)),
                 const SizedBox(width: 12),
-                Expanded(child: _sumCard(context, 'Total Pengeluaran', s.expense, AppColors.error, Icons.arrow_upward, false)),
+                Expanded(child: _sumCard(context, 'Total Pengeluaran', monthRow.expense, AppColors.error, Icons.arrow_upward, false)),
               ]),
               const SizedBox(height: 12),
               // v1.3.5: kartu biru Saldo Global bisa diketuk → halaman
@@ -414,7 +429,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('DaFin v1.3.7 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.8 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),
@@ -423,17 +438,15 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   Widget _sumCard(BuildContext context, String label, int value, Color color, IconData icon, bool income) {
-    final now = DateTime.now();
     return InkWell(
+      // v1.3.8: ketuk kartu → Analisis Kategori jenis itu dulu (semua
+      // unit, bulan berjalan = default halaman itu), bukan langsung ke
+      // Rincian Transaksi — alur konsisten Global → Kesimpulan →
+      // Rincian → Detail (permintaan user 2026-12-11).
       onTap: () => Navigator.pushNamed(
         context,
-        '/transactions',
-        arguments: TxFilter(
-          type: income ? 'pemasukan' : 'pengeluaran',
-          dateMode: 'bulan',
-          month: now.month,
-          year: now.year,
-        ),
+        '/category-analysis',
+        arguments: categoryAnalysisArgsForSumCard(income),
       ),
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -456,7 +469,7 @@ class _DashboardTabState extends State<DashboardTab> {
           ]),
           const SizedBox(height: 10),
           Text(formatRp(value), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.navy)),
-          const Text('Ketuk untuk rincian', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+          const Text('Ketuk untuk rincian per kategori', style: TextStyle(fontSize: 11, color: AppColors.muted)),
         ]),
       ),
     );

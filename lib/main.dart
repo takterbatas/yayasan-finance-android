@@ -100,8 +100,13 @@ class YayasanFinanceApp extends StatelessWidget {
           // — dipakai saat ketuk unit di halaman Unit/Lembaga (v1.3.5;
           // sebelumnya di section Saldo per Unit Beranda); tanpa argumen =
           // semua unit. Pola sama seperti '/transactions' di bawah.
-          final unit = categoryAnalysisUnitArg(settings.arguments);
-          return MaterialPageRoute(builder: (_) => CategoryAnalysisScreen(initialUnit: unit));
+          // v1.3.8: argumen bisa juga record ({unit, type}) — dipakai
+          // kartu Pemasukan/Pengeluaran Beranda (semua unit + jenis
+          // kartu); String polos tetap berarti nama unit.
+          final args = categoryAnalysisArgs(settings.arguments);
+          return MaterialPageRoute(
+              builder: (_) => CategoryAnalysisScreen(
+                  initialUnit: args.unit, initialType: args.type));
         }
         if (settings.name == '/transactions') {
           // v1.2.0: halaman Transaksi menerima filter awal (TxFilter) —

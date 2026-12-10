@@ -32,7 +32,10 @@ import 'dart:io';
 class CategoryAnalysisScreen extends StatefulWidget {
   /// Nama unit yang sedang dilihat; null = semua unit.
   final String? initialUnit;
-  const CategoryAnalysisScreen({super.key, this.initialUnit});
+  /// Jenis awal yang ditampilkan ('pemasukan'/'pengeluaran');
+  /// null = default 'pemasukan' (perilaku lama).
+  final String? initialType;
+  const CategoryAnalysisScreen({super.key, this.initialUnit, this.initialType});
   @override
   State<CategoryAnalysisScreen> createState() => _CategoryAnalysisScreenState();
 }
@@ -44,6 +47,31 @@ String? categoryAnalysisUnitArg(Object? arguments) {
   if (arguments is String && arguments.trim().isNotEmpty) return arguments;
   return null;
 }
+
+/// Argumen rute '/category-analysis' (v1.3.8): unit + jenis.
+/// Dipakai pemanggil baru (kartu Beranda) sekaligus pemanggil lama.
+typedef CategoryAnalysisArgs = ({String? unit, String? type});
+
+/// Parse arguments rute '/category-analysis' (v1.3.8) — kompatibel mundur:
+/// - String polos = nama unit (pemanggil lama v1.3.1/v1.3.5 dari halaman
+///   Unit/Lembaga — tetap jalan tanpa perubahan).
+/// - Record ({unit, type}) = unit + jenis (pemanggil baru v1.3.8).
+/// - Selain itu (null/bukan keduanya) = semua unit + jenis default.
+/// Fungsi murni supaya bisa diuji tanpa widget.
+CategoryAnalysisArgs categoryAnalysisArgs(Object? arguments) {
+  if (arguments is CategoryAnalysisArgs) return arguments;
+  return (unit: categoryAnalysisUnitArg(arguments), type: null);
+}
+
+/// Normalisasi jenis awal halaman (v1.3.8): hanya 'pengeluaran' yang
+/// lolos; null/asing menjadi 'pemasukan' (default lama).
+String categoryAnalysisInitialType(String? initialType) =>
+    initialType == 'pengeluaran' ? 'pengeluaran' : 'pemasukan';
+
+/// Argumen untuk kartu Pemasukan/Pengeluaran Beranda (v1.3.8): semua unit
+/// + jenis sesuai kartu. Fungsi murni supaya bisa diuji tanpa widget.
+CategoryAnalysisArgs categoryAnalysisArgsForSumCard(bool income) =>
+    (unit: null, type: income ? 'pemasukan' : 'pengeluaran');
 
 /// Bangun TxFilter Analisis Kategori dari state periode + jenis + unit.
 /// Fungsi murni (v1.3.1) supaya bisa diuji tanpa widget — dipakai getter
@@ -115,6 +143,9 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
   void initState() {
     super.initState();
     _unit = widget.initialUnit ?? 'Semua';
+    // v1.3.8: jenis awal dari pemanggil (kartu Beranda) — default
+    // 'pemasukan' bila tidak ada / tidak valid.
+    _type = categoryAnalysisInitialType(widget.initialType);
     _reload();
     _loadHistory();
     _searchFocus.addListener(() {
@@ -183,7 +214,15 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
       );
 
   void _reload() {
-    setState(() => _future = context.read<AppState>().repo.listTransactionsFiltered(_filter));
+    // v1.3.8: JANGAN `setState(() => _future = repo...)` — closure
+    // assignment mengembalikan Future sehingga assert debug
+    // "setState() callback argument returned a Future" meledak saat
+    // layar dipompa di test (di release tidak terasa, tapi ini bug).
+    final future =
+        context.read<AppState>().repo.listTransactionsFiltered(_filter);
+    setState(() {
+      _future = future;
+    });
   }
 
   Future<void> _openFilterSheet() async {
