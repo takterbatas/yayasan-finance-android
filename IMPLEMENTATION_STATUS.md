@@ -1,11 +1,114 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.6+18 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.3.0+19 (dulu: Yayasan Finance)
 
-Status per 2026-12-10. **Supabase kini AKTIF (v1.2.5): sinkronisasi
-offline-first — SQLite lokal tetap sumber kebenaran, Supabase proyek
-"yafi" sebagai cadangan/sinkronisasi.** Kebijakan anon permisif berlaku
-(lihat catatan keamanan di bawah); login per pengguna terikat Supabase
-Auth + RLS per pengguna disetujui user sebagai **v1.3.0 setelah v1.2.5
-terverifikasi**.
+Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
+memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
+bisa membaca tabel (RLS `member_all`, bagian 23 migration.sql).**
+SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
+cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
+HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
+dikerjakan.
+
+## ✅ BARU di v1.3.0+19 — Login per pengguna (Supabase Auth + RLS)
+
+- **TUJUAN (disetujui user 2026-12-10 08:05 WIB).** (1) Hanya akun
+  yang dibuat Admin yang bisa masuk; orang luar yang memegang APK
+  tidak bisa masuk sama sekali. (2) Tiap akun terikat ke satu orang
+  dan satu peran — Bendahara tidak bisa login sebagai Ketua, Ketua
+  tidak bisa sebagai Admin; tidak ada akun bersama. (3) Login aplikasi
+  TETAP pakai username (bukan email). (4) Login offline tetap jalan
+  (kata sandi/PIN lokal); sesi Supabase hanya untuk sinkronisasi saat
+  online.
+- **DESAIN — `lib/data/supabase_auth.dart` baru (GoTrue REST via paket
+  `http`, tanpa supabase_flutter; pola sama dengan sync).** Tiap
+  pengguna lokal dipetakan ke SATU Supabase Auth user dengan email
+  sintetis `<username>@yafi.local` (JANGAN pakai email asli pengguna —
+  email di profil hanya kontak). Sesi Auth (JWT) disimpan di
+  FlutterSecureStorage per pengguna (`yafi_sb_session_<userId>`),
+  di-refresh otomatis bila kedaluwarsa; token TIDAK PERNAH di
+  SharedPreferences. Status keterhubungan per pengguna di kolom baru
+  `users.auth_status` / `auth_uid` (DB v6→v7, migrasi idempotent):
+  `unregistered` / `registered` / `out_of_sync` / `pending`.
+- **SINKRONISASI MEMAKAI JWT (`lib/data/supabase_sync.dart`).**
+  Header `Authorization` kini JWT sesi Auth pengguna yang login —
+  anon key hanya tersisa sebagai header `apikey` yang wajib ada.
+  Tanpa sesi Auth yang berlaku → status baru
+  `SyncStatus.notAuthenticated`, NOL request HTTP dikirim ("Belum
+  masuk dengan akun sinkronisasi..."). `testConnection()` juga memakai
+  JWT. Satu pengguna TIDAK BISA memakai JWT pengguna lain (di-test:
+  semua request memakai JWT A, bukan JWT B / anon key).
+- **ALUR PENGHUBUNGAN (`SupabaseAuthLink`).** Login online pertama:
+  coba sign-in dulu (akun mungkin sudah dibuat dari HP lain), gagal →
+  sign-up dengan kata sandi itu → `registered`. Admin buat pengguna
+  baru (Kelola Pengguna) → coba daftarkan Auth saat itu juga; offline
+  → `pending`, didaftarkan saat pengguna login online. Admin reset
+  kata sandi → karena aplikasi TANPA service_role TIDAK BISA mengubah
+  kata sandi Auth pengguna lain, status jadi `out_of_sync` dan
+  pengguna menghubungkan ulang sekali: masuk Auth dengan kata sandi
+  sinkronisasi LAMA, lalu kata sandi Auth diubah menjadi kata sandi
+  lokal saat ini (halaman penuh baru `RelinkAuthPage`, rute
+  `/relink-auth`; muncul otomatis setelah login bila perlu, atau dari
+  Pengaturan → Supabase → "Hubungkan ulang sinkronisasi"). Ubah
+  password sendiri → otomatis coba relink dengan kata sandi lama.
+  Ganti username → keterhubungan Auth direset (email sintetis ikut
+  berubah). Logout → sesi Auth pengguna itu dihapus (PIN/biometrik/
+  lastUser TETAP dipertahankan seperti v1.2.1); buka kunci PIN setelah
+  logout tetap jalan, sinkronisasi ditunda sampai login kata sandi
+  berikutnya.
+- **MIGRASI AKUN LAMA — tidak perlu langkah khusus.** Kata sandi lokal
+  hanya tersimpan sebagai hash dan tidak bisa dipulihkan, jadi akun
+  Auth dibuat OTOMATIS saat pengguna login online pertama kali setelah
+  v1.3.0, dengan kata sandi yang dipakai saat itu (demo admin/
+  bendahara/ketua/auditor + akun buatan Admin — semuanya). Alternatif:
+  Admin mengatur ulang kata sandi pengguna saat online → akun Auth
+  dibuat saat itu juga. Tabel `users` (hash + PIN) TETAP tidak
+  disinkronkan.
+- **RLS — `supabase/migration.sql` BAGIAN 23 (idempotent).**
+  Mencabut kebijakan permisif `anon_all` (bagian 22) dari semua tabel
+  + `REVOKE ALL ... FROM anon`, dan membuat kebijakan `member_all`
+  (`FOR ALL TO authenticated USING (true) WITH CHECK (true)`) +
+  `GRANT ... TO authenticated`. Semua anggota berbagi data yayasan
+  yang sama — batasnya "hanya anggota yang login", bukan per-baris.
+  Aplikasi LAMA (v1.2.6 ke bawah) TIDAK BISA lagi sinkron setelah
+  bagian 23 dijalankan — pastikan semua HP sudah v1.3.0+19 dulu.
+- **PRASYARAT DASHBOARD (langkah user, lihat supabase/SETUP.md).**
+  (1) Jalankan BAGIAN 23 migration.sql di SQL Editor (atau jalankan
+  ulang seluruh file). (2) Matikan "Confirm email" (Authentication →
+  Providers → Email) — WAJIB: email `@yafi.local` tidak bisa menerima
+  email konfirmasi, DAN validator email Supabase menolak domain
+  `.local` saat hendak mengirim email (`email_address_invalid`).
+  Dengan "Confirm email" mati, sign-up tidak mengirim email sehingga
+  validator tidak berjalan dan `@yafi.local` diterima.
+- **PROBE LIVE 2026-12-10 (jujur — sebagian TERBLOKIR).** Baseline:
+  anon GET `master_units` → HTTP 200 (bagian 23 memang belum
+  dijalankan — wajar). Sign-up `probe-v130@yafi.local` → HTTP 400
+  `email_address_invalid` ("Email address ... is invalid") —
+  MEMBUKTIKAN "Confirm email" masih AKTIF di proyek 'yafi' (validator
+  menolak `.local` saat hendak mengirim konfirmasi). Probe lanjutan
+  (4 domain alternatif) → HTTP 429 `over_email_send_rate_limit`
+  (batas kirim email proyek). **Jadi verifikasi JWT anggota
+  (GET master_units dengan JWT harus berhasil; dengan anon key harus
+  ditolak) BELUM BISA dilakukan sampai user mematikan "Confirm email"
+  + menjalankan bagian 23.** Akun probe TIDAK JADI dibuat (sign-up
+  yang ditolak tidak menyimpan user) — tidak ada yang perlu dihapus.
+  Setelah kedua langkah dashboard itu selesai, probe ulang akan
+  dilakukan (atau user menguji dari HP: login Bendahara → Sinkronkan
+  sekarang harus berhasil).
+- **TEST.** `test/yafi_v130_test.dart` baru (26 test) + helper
+  `test/test_auth_helper.dart` (sesi Auth palsu untuk test lama):
+  email sintetis, parse/kedaluwarsa sesi, sign-up/sign-in/refresh
+  GoTrue + pemetaan error (kredensial salah, sudah terdaftar, confirm
+  email, `email_address_invalid`, jaringan), alur link (pertama,
+  terdaftar, reset→out_of_sync, relink, offline→pending), sync tanpa
+  sesi → notAuthenticated NOL request, JWT per pengguna, testConnection
+  tanpa sesi, dan isi migration.sql bagian 23. Test lama v1.2.5/v1.2.6
+  diperbarui memakai sesi palsu (Authorization kini JWT, bukan anon
+  key). Verifikasi lokal: `flutter analyze` 0 error,
+  `flutter test` 193/193 hijau.
+- **BELUM TERBUKTI (butuh user + HP nyata):** baca sidik jari APK dari
+  log run (harus `42:D9:F0:55:...:E7`); install v1.3.0 menimpa tanpa
+  uninstall; login Bendahara online pertama (akun Auth dibuat
+  otomatis) → "Sinkronkan sekarang" berhasil; anon key ditolak setelah
+  bagian 23; hubungkan ulang setelah reset Admin.
 
 ## ✅ BARU di v1.2.6+18 — Akar sinkron gagal + UX sinkronisasi
 

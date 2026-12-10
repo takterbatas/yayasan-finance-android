@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yayasan_finance/data/supabase_sync.dart';
 
+import 'test_auth_helper.dart';
+
 /// Test v1.2.6 — UX sinkronisasi Supabase.
 ///
 /// Yang diuji:
@@ -143,7 +145,7 @@ void main() {
   group('terakhir sinkron hanya berubah bila berhasil', () {
     test('gagal setelah sukses → lastSyncAt tetap, lastErrorAt terisi', () async {
       final store = _FakeStore();
-      final syncOk = SupabaseSync(
+      final syncOk = syncWithFakeSession(
           client: _mockClient(), store: store, config: _fakeConfig);
       final ok = await syncOk.syncNow();
       expect(ok.isSuccess, isTrue);
@@ -154,7 +156,7 @@ void main() {
       store.seed('master_categories', [
         {'id': 'cat-1', 'type': 'pemasukan', 'name': 'Donasi', 'active': 1, 'sort_order': 1, 'created_at': '2026-12-10T08:00:00.000'},
       ]);
-      final syncFail = SupabaseSync(
+      final syncFail = syncWithFakeSession(
           client: _mockClient(throwDns: true), store: store, config: _fakeConfig);
       final fail = await syncFail.syncNow();
       expect(fail.isError, isTrue);
@@ -178,7 +180,7 @@ void main() {
       store.seed('master_categories', [
         {'id': 'cat-1', 'type': 'pemasukan', 'name': 'Donasi', 'active': 1, 'sort_order': 1, 'created_at': '2026-12-10T08:00:00.000'},
       ]);
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(throwDns: true), store: store, config: _fakeConfig);
       final result = await sync.syncNow();
       expect(result.isError, isTrue);
@@ -193,14 +195,14 @@ void main() {
       store.seed('master_categories', [
         {'id': 'cat-1', 'type': 'pemasukan', 'name': 'Donasi', 'active': 1, 'sort_order': 1, 'created_at': '2026-12-10T08:00:00.000'},
       ]);
-      final fail = SupabaseSync(
+      final fail = syncWithFakeSession(
           client: _mockClient(throwOnRequest: true),
           store: store,
           config: _fakeConfig);
       expect((await fail.syncNow()).isError, isTrue);
       expect((await fail.lastStatus()).lastError, isNotNull);
 
-      final ok = SupabaseSync(
+      final ok = syncWithFakeSession(
           client: _mockClient(), store: store, config: _fakeConfig);
       expect((await ok.syncNow()).isSuccess, isTrue);
       final status = await ok.lastStatus();
@@ -213,7 +215,7 @@ void main() {
 
   group('testConnection', () {
     test('server menjawab 200 → Server terjangkau', () async {
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(), store: _FakeStore(), config: _fakeConfig);
       final result = await sync.testConnection();
       expect(result.success, isTrue);
@@ -221,7 +223,7 @@ void main() {
     });
 
     test('DNS gagal → tidak terjangkau + saran data seluler', () async {
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(throwDns: true),
           store: _FakeStore(),
           config: _fakeConfig);
@@ -234,7 +236,7 @@ void main() {
     });
 
     test('HTTP 500 → tidak terjangkau + kode disebut', () async {
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(getStatus: 500),
           store: _FakeStore(),
           config: _fakeConfig);
@@ -247,7 +249,7 @@ void main() {
       // PENTING: const SupabaseConfig() TANPA argumen justru berisi
       // konfigurasi produksi (default = nilai statis) — jadi untuk
       // menguji jalur notConfigured harus dioper URL/key kosong.
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(),
           store: _FakeStore(),
           config: const SupabaseConfig(url: '', anonKey: ''));

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/repository.dart';
+import '../data/supabase_auth.dart';
 import '../models/models.dart';
 
 /// State global (Provider) — pengganti Riverpod di Phase 1 demi build stabil.
@@ -85,7 +86,12 @@ class AppState extends ChangeNotifier {
   /// aplikasi dibuka lagi bila PIN sudah diatur. Dulu `prefs.clear()`
   /// menghapus semuanya, sehingga layar kunci tidak pernah muncul
   /// setelah logout dan pengguna selalu dilempar ke form login.
+  /// v1.3.0: keluar JUGA menghapus sesi Supabase Auth pengguna ini
+  /// (sinkronisasi berhenti memakai JWT-nya) — login berikutnya (kata
+  /// sandi) membuat sesi baru. Buka kunci PIN setelah logout tetap
+  /// jalan, tapi sinkronisasi ditunda sampai login kata sandi berikutnya.
   Future<void> logout() async {
+    final userId = _user?.id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kUserId);
     await prefs.remove(_kUserName);
@@ -93,6 +99,10 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kUsername);
     await prefs.remove(_kUserRole);
     await prefs.remove(_kUserUnit);
+    if (userId != null) {
+      await SupabaseAuth().clearSession(userId);
+    }
+    await SupabaseAuth.clearCurrentUserId();
     _user = null;
     notifyListeners();
   }

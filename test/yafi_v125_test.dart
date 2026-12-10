@@ -6,6 +6,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yayasan_finance/data/supabase_sync.dart';
 
+import 'test_auth_helper.dart';
+
 /// Test v1.2.5 — Mesin sinkronisasi Supabase (REST via paket http).
 ///
 /// Pure Dart: sqflite TIDAK bisa dibuka di `flutter test` (lihat header
@@ -143,7 +145,7 @@ void main() {
       ]);
       final before = store.snapshot();
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
         client: _mockClient(requests),
         store: store,
         // Konfigurasi kosong/invalid (seam test) — produksi memakai
@@ -171,7 +173,7 @@ void main() {
       ]);
       store.seed('transactions', [_txRow(id: 'tx-1', amount: 5000000, updatedAt: '2026-12-10T08:00:00.000')..['is_seed'] = 1]);
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(requests), store: store, config: _fakeConfig);
       final result = await sync.syncNow();
 
@@ -186,7 +188,11 @@ void main() {
       for (final post in posts) {
         expect(post.url.queryParameters['on_conflict'], 'id');
         expect(post.headers['apikey'], _fakeAnonKey);
-        expect(post.headers['Authorization'], 'Bearer $_fakeAnonKey');
+        // v1.3.0: Authorization memakai JWT SESI AUTH pengguna, BUKAN
+        // anon key (anon key hanya tersisa sebagai header apikey).
+        expect(post.headers['Authorization'], 'Bearer $kFakeJwt');
+        expect(post.headers['Authorization'],
+            isNot('Bearer $_fakeAnonKey'));
         expect(post.headers['Content-Type'], contains('application/json'));
         expect(post.headers['Prefer'], contains('resolution=merge-duplicates'));
         expect(post.headers['Prefer'], contains('return=minimal'));
@@ -217,7 +223,7 @@ void main() {
         {'id': 'cat-1', 'type': 'pemasukan', 'name': 'Donasi', 'active': 1, 'sort_order': 1, 'created_at': '2026-12-10T08:00:00.000'},
       ]);
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(requests, postStatus: 500),
           store: store,
           config: _fakeConfig);
@@ -233,7 +239,7 @@ void main() {
     test('baris remote baru masuk; bool true/false → 1/0; tanggal apa adanya', () async {
       final store = _FakeStore();
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
         client: _mockClient(requests, remote: {
           'master_units': [
             {'id': 'mu-9', 'name': 'Unit Baru', 'active': true, 'sort_order': 9, 'opening_balance': 1000, 'created_at': '2026-12-10T08:00:00.000'},
@@ -285,7 +291,7 @@ void main() {
       final remoteTxTanpaUpdated = _txRow(id: 'tx-tanpa-updated-remote', amount: 888000, updatedAt: '2026-12-11T10:00:00.000')
         ..remove('updated_at');
       final remoteTxBaruSekali = _txRow(id: 'tx-baru', amount: 111000, updatedAt: '2026-12-10T09:00:00.000');
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
         client: _mockClient(requests, remote: {
           'transactions': [remoteTxLama, remoteTxBaru, remoteTxTanpaUpdated, remoteTxBaruSekali],
           'master_units': [
@@ -322,7 +328,7 @@ void main() {
       store.seed('transactions', [_txRow(id: 'tx-1', amount: 5000000, updatedAt: '2026-12-10T08:00:00.000')]);
       final before = store.snapshot();
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(requests, throwOnRequest: true),
           store: store,
           config: _fakeConfig);
@@ -340,7 +346,7 @@ void main() {
       final store = _FakeStore();
       final before = store.snapshot();
       final requests = <http.Request>[];
-      final sync = SupabaseSync(
+      final sync = syncWithFakeSession(
           client: _mockClient(requests, throwOnGet: true),
           store: store,
           config: _fakeConfig);

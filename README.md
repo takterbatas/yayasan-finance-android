@@ -9,15 +9,23 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 > Kecamatan Deket, Kabupaten Lamongan 62991, Telp (0322) 317328).
 
 > **Keputusan user (2026-12-08): OFFLINE DULU, Supabase menyusul — kini
-> AKTIF sejak v1.2.5 (2026-12-10).** Aplikasi ini memakai **SQLite lokal**
-> sebagai sumber data utama (offline-first). Supabase proyek "yafi"
+> AKTIF sejak v1.2.5 (2026-12-10), dan sejak v1.3.0 (2026-12-10) memakai
+> login per pengguna.** Aplikasi ini memakai **SQLite lokal** sebagai
+> sumber data utama (offline-first). Supabase proyek "yafi"
 > (`https://sqdrswfteyxdzawylpxm.supabase.co`) dipakai untuk sinkronisasi:
 > data bisnis disinkronkan otomatis saat aplikasi dibuka (bila ada
-> internet) dan manual lewat Pengaturan → Sinkronkan sekarang. Tabel
-> pengguna (hash kata sandi + PIN) TIDAK disinkronkan — tetap lokal saja.
+> internet) dan manual lewat Pengaturan → Sinkronkan sekarang. Login
+> aplikasi TETAP pakai **USERNAME**; di bawahnya tiap pengguna dipetakan
+> ke satu Supabase Auth user (`<username>@yafi.local`) dan sinkronisasi
+> memakai JWT sesi Auth itu — hanya anggota yang login yang bisa
+> membaca/menulis data (RLS `member_all`). Tabel pengguna (hash kata
+> sandi + PIN) TIDAK disinkronkan — tetap lokal saja. **Langkah
+> dashboard yang harus dilakukan user:** jalankan BAGIAN 23
+> `supabase/migration.sql` di SQL Editor + matikan "Confirm email"
+> (Authentication → Providers → Email) — lihat `supabase/SETUP.md`.
 
 ## Yang bisa dilakukan aplikasi ini (nyata, bukan prototipe)
-- Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin.
+- Login lokal + sesi tersimpan (4 akun demo di bawah: Super Admin, Bendahara, Ketua, Auditor) — login memakai **USERNAME** (bukan email), diatur admin. Sejak v1.3.0, tiap pengguna terikat ke satu Supabase Auth user (`<username>@yafi.local`) untuk sinkronisasi — akun Auth dibuat otomatis saat login online pertama kali; bila Admin mengatur ulang kata sandi, pengguna menghubungkan ulang sekali dengan kata sandi sinkronisasi lama. Login offline tetap jalan (kata sandi/PIN lokal).
 - **Layar kunci (v1.2.0, DIPERBAIKI v1.2.1, v1.2.2, v1.2.3):** bila PIN/sidik jari sudah diatur, setiap buka aplikasi hanya tampil layar kunci (avatar + nama, titik PIN, keypad, sidik jari) — termasuk setelah Keluar/tutup aplikasi. Login username + kata sandi hanya saat login pertama kali atau lewat tautan "Masuk dengan kata sandi". PIN salah 5x → kunci 5 menit + wajib kata sandi. v1.2.2: PIN 4–6 digit konsisten (verifikasi hanya saat digit == panjang PIN), layar kunci diperbesar, sidik jari dicoba mode ketat lalu longgar (biometrik lemah + kunci perangkat) dengan pesan penyebab persis + kartu diagnostik di Keamanan. v1.2.3: akar sidik jari ketemu — MainActivity dulu FlutterActivity (bukan FlutterFragmentActivity) sehingga BiometricPrompt tidak pernah bisa tampil (kode no_fragment_activity); kini MainActivity : FlutterFragmentActivity.
 - Dashboard: total pemasukan, total pengeluaran, saldo, grafik Jan–Jun,
   transaksi terbaru — **semuanya dihitung dari database**, bukan angka hardcode. Kartu Pemasukan/Pengeluaran bisa diketuk → rincian transaksi berfilter.
@@ -49,8 +57,11 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 | Ketua Yayasan | ketua | ketua123 |
 | Auditor (read-only) | auditor | auditor123 |
 
-> Password di atas adalah password demo. Ganti setelah login pertama saat
-> pindah ke Supabase Auth.
+> Password di atas adalah password demo. Ganti setelah login pertama.
+> Sejak v1.3.0, kata sandi yang dipakai saat login online pertama kali
+> menjadi kata sandi sinkronisasi (Supabase Auth) pengguna itu — bila
+> diubah Admin, pengguna menghubungkan ulang sekali dengan kata sandi
+> sinkronisasi lama.
 
 ## Data contoh
 Aplikasi dimuat dengan data contoh (ditandai, bisa dihapus dari

@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import 'database.dart';
+import 'supabase_auth.dart';
 import 'supabase_config.dart';
 
 export 'supabase_config.dart';
@@ -14,11 +16,16 @@ export 'supabase_config.dart';
 /// Mesin sinkronisasi Supabase v1.2.5 (offline-first, REST langsung via
 /// paket `http` — TANPA supabase_flutter).
 ///
-/// v1.2.6 (UX): pesan error SELALU ramah (mentahan exception/URI hanya
-/// masuk detail teknis); "Terakhir sinkron" hanya berubah bila BERHASIL
-/// (gagal hanya mencatat "Terakhir gagal" + waktunya); tambah
-/// [SupabaseSync.testConnection] (ping ringan GET master_units limit 1)
-/// untuk diagnosis tanpa sinkronisasi penuh.
+/// v1.3.0 (login per pengguna): sinkronisasi memakai JWT SESI SUPABASE
+/// AUTH pengguna yang sedang login (header Authorization), BUKAN lagi
+/// anon key. Anon key hanya tersisa sebagai header `apikey` yang wajib
+/// ada di setiap request PostgREST. Tanpa sesi Auth yang berlaku,
+/// sinkronisasi DITOLAK (status [SyncStatus.notAuthenticated]) — orang
+/// luar yang memegang APK tidak bisa membaca/menulis data walau anon key
+/// ada di aplikasi, karena RLS (bagian 23 migration.sql) hanya
+/// mengizinkan peran `authenticated`. Login offline tetap jalan (kata
+/// sandi/PIN lokal); sesi tersimpan dipakai + di-refresh bila perlu,
+/// dan sinkronisasi ditunda bila belum ada sesi.
 ///
 /// SQLite lokal TETAP sumber kebenaran: semua pencatatan, saldo, dan
 /// laporan berjalan seperti biasa tanpa Supabase. Mesin ini hanya
@@ -67,6 +74,12 @@ enum SyncStatus {
   /// Belum ada konfigurasi valid — sinkronisasi tidak dijalankan.
   notConfigured,
 
+  /// v1.3.0: tidak ada sesi Supabase Auth yang berlaku untuk pengguna
+  /// saat ini — sinkronisasi ditolak (bukan error jaringan): pengguna
+  /// harus login online sekali (atau menghubungkan ulang) supaya sesi
+  /// Auth terbentuk. Pesan ada di [SyncResult.message].
+  notAuthenticated,
+
   /// Sinkronisasi berhasil.
   success,
 
@@ -98,6 +111,7 @@ class SyncResult {
   });
 
   bool get isNotConfigured => status == SyncStatus.notConfigured;
+  bool get isNotAuthenticated => status == SyncStatus.notAuthenticated;
   bool get isSuccess => status == SyncStatus.success;
   bool get isError => status == SyncStatus.error;
 }
@@ -328,26 +342,53 @@ DateTime? _parseDateTime(Object? value) {
 /// Sinkronisasi offline-first ke Supabase.
 ///
 /// - [syncNow] tidak pernah throw: tanpa konfigurasi valid → notConfigured
-///   TANPA menyentuh jaringan; kegagalan apa pun → error dengan pesan yang
+///   TANPA menyentuh jaringan; tanpa sesi Auth → notAuthenticated TANPA
+///   menyentuh jaringan; kegagalan apa pun → error dengan pesan yang
 ///   menyebut tabel + alasannya.
 /// - [syncInBackground] tidak pernah throw; dipakai auto-sync saat
 ///   aplikasi dibuka (wiring oleh agen lain).
-/// - Parameter `config` HANYA seam untuk test (default = konfigurasi
-///   hardcode [SupabaseConfig]): test mengoper instance berisi URL/key
-///   PALSU supaya tidak pernah menyentuh proyek nyata.
+/// - Parameter `config`/`auth`/`sessionStore` HANYA seam untuk test
+///   (default = konfigurasi hardcode [SupabaseConfig] + [SupabaseAuth]):
+///   test mengoper instance berisi URL/key PALSU supaya tidak pernah
+///   menyentuh proyek nyata.
 class SupabaseSync {
   final http.Client _client;
   final SyncLocalStore? _store;
   final SupabaseConfig _config;
+  final SupabaseAuth _auth;
+  final String? _userId;
 
-  SupabaseSync({http.Client? client, SyncLocalStore? store, SupabaseConfig? config})
+  /// [userId] = pengguna lokal yang sedang login; sesi Auth-nya dipakai
+  /// untuk JWT. Bila null, dipakai pengguna terakhir yang menyimpan sesi
+  /// Auth ([SupabaseAuth.currentUserId]) — dipakai auto-sync saat splash.
+  SupabaseSync(
+      {http.Client? client,
+      SyncLocalStore? store,
+      SupabaseConfig? config,
+      SupabaseAuth? auth,
+      String? userId})
       : _client = client ?? http.Client(),
         _store = store,
-        _config = config ?? const SupabaseConfig();
+        _config = config ?? const SupabaseConfig(),
+        _auth = auth ?? SupabaseAuth(),
+        _userId = userId;
 
   SyncLocalStore get _localStore => _store ?? SqliteSyncStore();
 
-  Map<String, String> get _headers => {
+  /// v1.3.0: header PostgREST memakai JWT SESI AUTH pengguna (bukan
+  /// lagi anon key). `apikey` (anon key) tetap wajib ada — PostgREST
+  /// membutuhkannya untuk menentukan proyek — tapi otorisasi RLS
+  /// berasal dari JWT (`authenticated`).
+  Map<String, String> _headersFor(String jwt) => {
+        'apikey': _config.endpointKey,
+        'Authorization': 'Bearer $jwt',
+        'Content-Type': 'application/json',
+      };
+
+  /// v1.3.0 (COMPAT — dipakai test lama): header dengan anon key.
+  /// JANGAN dipakai di jalur sinkronisasi: RLS menolak anon.
+  @visibleForTesting
+  Map<String, String> get anonymousHeaders => {
         'apikey': _config.endpointKey,
         'Authorization': 'Bearer ${_config.endpointKey}',
         'Content-Type': 'application/json',
@@ -355,6 +396,15 @@ class SupabaseSync {
 
   /// true bila ada konfigurasi valid (URL + anon key lolos validasi).
   Future<bool> isConfigured() async => _config.isValid;
+
+  /// Sesi Auth yang berlaku untuk pengguna saat ini (di-refresh bila
+  /// perlu). null bila tidak ada sesi / refresh gagal — TIDAK PERNAH
+  /// throw.
+  Future<AuthSession?> _validSession() async {
+    final id = _userId ?? await SupabaseAuth.currentUserId();
+    if (id == null) return null;
+    return _auth.validSession(id);
+  }
 
   /// Jalankan sinkronisasi sekarang (push semua tabel, lalu pull semua
   /// tabel). Tidak pernah throw.
@@ -366,15 +416,30 @@ class SupabaseSync {
             'Supabase belum dikonfigurasi. Aplikasi tetap berjalan offline seperti biasa.',
       );
     }
+    // v1.3.0: TANPA SESI AUTH → DITOLAK, jangan kirim request apa pun
+    // dengan anon key (RLS menolaknya, dan itu bukan "error jaringan").
+    final session = await _validSession();
+    if (session == null) {
+      final result = const SyncResult(
+        status: SyncStatus.notAuthenticated,
+        message:
+            'Belum masuk dengan akun sinkronisasi. Masuk (online) sekali sebagai pengguna, lalu coba sinkron lagi.',
+      );
+      await _saveStatus(result,
+          error: result.message,
+          detail: 'Tidak ada sesi Supabase Auth yang berlaku.');
+      return result;
+    }
+    final headers = _headersFor(session.accessToken);
     var pushed = 0;
     var pulled = 0;
     try {
       final store = _localStore;
       for (final table in _syncTables) {
-        pushed += await _pushTable(store, table);
+        pushed += await _pushTable(store, table, headers);
       }
       for (final table in _syncTables) {
-        pulled += await _pullTable(store, table);
+        pulled += await _pullTable(store, table, headers);
       }
     } on _SyncFailure catch (e) {
       final result = SyncResult(
@@ -415,6 +480,9 @@ class SupabaseSync {
 
   /// Tes koneksi ringan ke Supabase (v1.2.6): GET satu baris
   /// master_units — untuk diagnosis tanpa menjalankan sinkronisasi penuh.
+  /// v1.3.0: memakai JWT sesi Auth (bukan anon key) — jadi tes ini juga
+  /// membuktikan RLS mengizinkan pengguna ini. Tanpa sesi → hasil
+  /// "Belum masuk dengan akun sinkronisasi" (bukan error jaringan).
   /// Tidak pernah throw.
   Future<ConnectionTestResult> testConnection() async {
     if (!_config.isValid) {
@@ -423,12 +491,22 @@ class SupabaseSync {
         message: 'Supabase belum dikonfigurasi.',
       );
     }
+    final session = await _validSession();
+    if (session == null) {
+      return const ConnectionTestResult(
+        success: false,
+        message:
+            'Belum masuk dengan akun sinkronisasi. Masuk (online) sekali sebagai pengguna, lalu coba lagi.',
+        detail: 'Tidak ada sesi Supabase Auth yang berlaku.',
+      );
+    }
+    final headers = _headersFor(session.accessToken);
     try {
       final response = await _client
           .get(
             Uri.parse(
                 '${_config.restUrlFor('master_units')}?select=id&limit=1'),
-            headers: _headers,
+            headers: headers,
           )
           .timeout(const Duration(seconds: 10));
       if (response.statusCode < 400) {
@@ -525,7 +603,8 @@ class SupabaseSync {
   /// Push satu tabel: POST .../rest/v1/<tabel>?on_conflict=id dengan
   /// Prefer resolution=merge-duplicates (upsert). Tabel kosong dilewati
   /// tanpa request. Mengembalikan jumlah baris terkirim.
-  Future<int> _pushTable(SyncLocalStore store, _SyncTable table) async {
+  Future<int> _pushTable(
+      SyncLocalStore store, _SyncTable table, Map<String, String> headers) async {
     final rows = await store.readTable(table.name);
     if (rows.isEmpty) return 0;
     final payload =
@@ -537,7 +616,7 @@ class SupabaseSync {
             Uri.parse(
                 '${_config.restUrlFor(table.name)}?on_conflict=id'),
             headers: {
-              ..._headers,
+              ...headers,
               'Prefer': 'resolution=merge-duplicates,return=minimal',
             },
             body: jsonEncode(payload),
@@ -567,14 +646,15 @@ class SupabaseSync {
   /// Baris remote diterapkan hanya setelah GET sukses; aturan konflik
   /// lihat [shouldApplyRemote]. Mengembalikan jumlah baris yang
   /// diterapkan ke lokal.
-  Future<int> _pullTable(SyncLocalStore store, _SyncTable table) async {
+  Future<int> _pullTable(
+      SyncLocalStore store, _SyncTable table, Map<String, String> headers) async {
     http.Response response;
     try {
       response = await _client
           .get(
             Uri.parse(
                 '${_config.restUrlFor(table.name)}?select=*&limit=$kSyncPullLimit'),
-            headers: _headers,
+            headers: headers,
           )
           .timeout(kSyncRequestTimeout);
     } on TimeoutException catch (e) {

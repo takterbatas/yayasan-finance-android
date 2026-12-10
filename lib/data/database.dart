@@ -36,7 +36,7 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 6, onCreate: (d, v) async {
+    return openDatabase(path, version: 7, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
       await _createV3Tables(d);
@@ -68,6 +68,10 @@ class AppDb {
         // v1.2.4: saldo awal per unit (kolom master_units.opening_balance).
         await _migrateToV6(d);
       }
+      if (oldV < 7) {
+        // v1.3.0: status keterhubungan Supabase Auth per pengguna.
+        await _migrateToV7(d);
+      }
     });
   }
 
@@ -82,7 +86,8 @@ class AppDb {
       await d.execute('''CREATE TABLE users(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
         username TEXT NOT NULL DEFAULT '', password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL,
-        unit TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)''');
+        unit TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+        auth_status TEXT NOT NULL DEFAULT 'unregistered', auth_uid TEXT)''');
       await d.execute('''CREATE TABLE cash_bank_accounts(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL,
         account_number TEXT, opening_balance INTEGER NOT NULL DEFAULT 0,
@@ -202,6 +207,53 @@ class AppDb {
     if (!hasOpening) {
       await d.execute('ALTER TABLE master_units ADD COLUMN opening_balance INTEGER NOT NULL DEFAULT 0');
     }
+  }
+
+  /// Migrasi v1.3.0 (DB versi 7): status keterhubungan Supabase Auth
+  /// per pengguna (kolom users.auth_status + auth_uid). Cek PRAGMA dulu
+  /// supaya migrasi aman dijalankan ulang; pengguna lama mendapat
+  /// 'unregistered' (DEFAULT) — akun Auth mereka dibuat otomatis saat
+  /// login online pertama kali setelah v1.3.0 (lihat
+  /// lib/data/supabase_auth.dart).
+  Future<void> _migrateToV7(DatabaseExecutor d) async {
+    final cols = await d.rawQuery("PRAGMA table_info(users)");
+    final hasStatus = cols.any((c) => c['name'] == 'auth_status');
+    if (!hasStatus) {
+      await d.execute("ALTER TABLE users ADD COLUMN auth_status TEXT NOT NULL DEFAULT 'unregistered'");
+    }
+    final hasUid = cols.any((c) => c['name'] == 'auth_uid');
+    if (!hasUid) {
+      await d.execute('ALTER TABLE users ADD COLUMN auth_uid TEXT');
+    }
+  }
+
+  /// Status keterhubungan Supabase Auth satu pengguna (v1.3.0).
+  Future<({String status, String? uid})> authState(String userId) async {
+    final d = await db;
+    final rows = await d.query('users',
+        columns: ['auth_status', 'auth_uid'],
+        where: 'id = ?', whereArgs: [userId]);
+    if (rows.isEmpty) return (status: 'unregistered', uid: null);
+    return (
+      status: (rows.first['auth_status'] as String?) ?? 'unregistered',
+      uid: rows.first['auth_uid'] as String?,
+    );
+  }
+
+  /// Atur status keterhubungan Supabase Auth satu pengguna (v1.3.0).
+  /// `uid` null = hapus id Auth (dipakai saat status kembali
+  /// 'unregistered'); bila `uid` tidak diberikan, id Auth lama
+  /// dipertahankan.
+  Future<void> setAuthState(String userId,
+      {required String status, String? uid, bool clearUid = false}) async {
+    final d = await db;
+    final values = <String, Object?>{'auth_status': status};
+    if (clearUid) {
+      values['auth_uid'] = null;
+    } else if (uid != null) {
+      values['auth_uid'] = uid;
+    }
+    await d.update('users', values, where: 'id = ?', whereArgs: [userId]);
   }
 
   /// Tabel v1.2.0 (DB versi 5): permintaan perubahan transaksi.
@@ -445,6 +497,8 @@ class AppDb {
         role: r['role'] as String,
         unit: r['unit'] as String?,
         active: (r['active'] as num?)?.toInt() == 1,
+        authStatus: (r['auth_status'] as String?) ?? 'unregistered',
+        authUid: r['auth_uid'] as String?,
       );
 
   Future<List<AppUser>> listUsers() async {
@@ -522,6 +576,14 @@ class AppDb {
       'name': cleanName, 'username': cleanUsername, 'email': cleanEmail,
       'role': role, 'unit': unit, 'active': active ? 1 : 0,
     }, where: 'id = ?', whereArgs: [id]);
+    // v1.3.0: username berubah → email sintetis Auth ikut berubah
+    // (akun Auth lama terikat username lama), jadi keterhubungan Auth
+    // direset — pengguna didaftarkan ulang otomatis saat login online
+    // berikutnya dengan username baru.
+    final oldUsername = (cur.first['username'] as String?) ?? '';
+    if (oldUsername.toLowerCase() != cleanUsername) {
+      await setAuthState(id, status: 'unregistered', clearUid: true);
+    }
     await audit(by.id, by.name, 'Ubah pengguna $cleanName (@$cleanUsername, $role)', 'Pengguna', recordId: id);
   }
 
@@ -535,6 +597,11 @@ class AppDb {
   }
 
   /// Ubah password sendiri: password lama harus benar, password baru kuat.
+  /// v1.3.0: bila akun Auth pengguna ini sudah terdaftar, kata sandi Auth
+  /// (yang lama) kini berbeda dengan kata sandi lokal → status menjadi
+  /// 'out_of_sync'; UI (Ubah Password) mencoba menghubungkan ulang
+  /// langsung dengan kata sandi lama, atau pengguna menghubungkan ulang
+  /// di login berikutnya.
   Future<void> changePassword(String userId, String oldPassword, String newPassword) async {
     if (!isStrongPassword(newPassword)) throw StateError('Password baru minimal 8 karakter dan mengandung huruf + angka.');
     final d = await db;
@@ -545,16 +612,28 @@ class AppDb {
       throw StateError('Password lama salah.');
     }
     await d.update('users', {'password_hash': hashPassword(newPassword, r['salt'] as String)}, where: 'id = ?', whereArgs: [userId]);
+    if ((r['auth_status'] as String?) == 'registered') {
+      await setAuthState(userId, status: 'out_of_sync');
+    }
     await audit(userId, r['name'] as String, 'Ubah password sendiri', 'Profil', recordId: userId);
   }
 
   /// Reset password pengguna (hanya Super Admin). Password baru kuat.
+  /// v1.3.0: bila akun Auth pengguna ini sudah terdaftar, status menjadi
+  /// 'out_of_sync' (aplikasi tanpa service_role TIDAK BISA mengubah kata
+  /// sandi Auth pengguna lain) — pengguna menghubungkan ulang di login
+  /// berikutnya dengan kata sandi sinkronisasi lama. Bila belum
+  /// terdaftar, UI (Kelola Pengguna) mencoba mendaftarkan dengan kata
+  /// sandi baru saat online.
   Future<void> resetPassword(String userId, String newPassword, AppUser by) async {
     if (!isStrongPassword(newPassword)) throw StateError('Password baru minimal 8 karakter dan mengandung huruf + angka.');
     final d = await db;
     final rows = await d.query('users', where: 'id = ?', whereArgs: [userId]);
     if (rows.isEmpty) throw StateError('Pengguna tidak ditemukan.');
     await d.update('users', {'password_hash': hashPassword(newPassword, rows.first['salt'] as String)}, where: 'id = ?', whereArgs: [userId]);
+    if ((rows.first['auth_status'] as String?) == 'registered') {
+      await setAuthState(userId, status: 'out_of_sync');
+    }
     await audit(by.id, by.name, 'Reset password pengguna ${rows.first['name']}', 'Pengguna', recordId: userId);
   }
 

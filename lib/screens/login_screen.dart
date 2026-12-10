@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
 import '../data/pin_store.dart';
+import '../data/supabase_auth.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
 
@@ -47,8 +50,38 @@ class _LoginScreenState extends State<LoginScreen> {
       await PinStore().setLastUserId(user.id);
       // Login kata sandi berhasil → hapus kunci sementara PIN (bila ada).
       await PinStore().clearLockout(user.id);
+      // v1.3.0: hubungkan akun Supabase Auth (online) dengan kata sandi
+      // yang baru dipakai — login lokal TETAP jalan bila offline.
+      // Dibatasi 8 detik supaya login tidak tertahan jaringan yang
+      // menggantung; percobaan yang terpotong tidak mengubah apa pun
+      // (sesi/status hanya ditulis bila percobaan selesai).
+      LinkResult linkResult;
+      try {
+        linkResult = await SupabaseAuthLink()
+            .linkOnLogin(user: user, password: _pass.text)
+            .timeout(const Duration(seconds: 8));
+      } on TimeoutException {
+        linkResult = const LinkResult(
+            LinkOutcome.offline, 'Tidak ada internet — sinkronisasi ditunda.');
+      } catch (_) {
+        linkResult = const LinkResult(
+            LinkOutcome.offline, 'Tidak ada internet — sinkronisasi ditunda.');
+      }
+      if (!mounted) return;
+      if (linkResult.outcome == LinkOutcome.needsRelink) {
+        // Kata sandi sinkronisasi tidak cocok (mis. setelah reset
+        // Admin) → halaman hubungkan ulang (bukan Beranda).
+        Navigator.pushReplacementNamed(context, '/relink-auth',
+            arguments: {'user': user, 'newPassword': _pass.text});
+        return;
+      }
       if (mounted) {
-        showSnack(context, 'Selamat datang, ${user.name}.');
+        showSnack(
+          context,
+          linkResult.isLinked
+              ? 'Selamat datang, ${user.name}.'
+              : 'Selamat datang, ${user.name}. ${linkResult.message}',
+        );
         Navigator.pushReplacementNamed(context, '/home');
       }
     } else {
@@ -141,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('v1.2.6 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.3.0 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

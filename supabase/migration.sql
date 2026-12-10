@@ -1,16 +1,16 @@
 -- ============================================================================
 -- YaFi — Migrasi awal Supabase (PostgreSQL)
 -- Proyek baru: "yafi" (dibuat di supabase.com)
--- Versi aplikasi: v1.2.5+17 — sinkronisasi aktif (offline-first)
+-- Versi aplikasi: v1.3.0+19 — login per pengguna (Supabase Auth + RLS)
 --
 -- CARA PAKAI: salin seluruh isi file ini, tempel di SQL Editor Supabase
 -- (Dashboard → SQL Editor → New query), lalu jalankan SEKALI.
--- Bila file versi lama SUDAH pernah dijalankan, cukup jalankan BAGIAN 22
--- saja (kebijakan akses anon + kolom updated_at) — seluruh file ini aman
+-- Bila file versi lama SUDAH pernah dijalankan, cukup jalankan BAGIAN 23
+-- saja (RLS hanya untuk anggota yang login) — seluruh file ini aman
 -- dijalankan ulang.
 --
 -- Skema ini mencerminkan skema SQLite lokal aplikasi (lib/data/database.dart,
--- DB versi 6). SQLite TETAP sumber kebenaran di perangkat; tabel-tabel di
+-- DB versi 7). SQLite TETAP sumber kebenaran di perangkat; tabel-tabel di
 -- sini disiapkan untuk sinkronisasi di fase berikutnya.
 --
 -- Pemetaan tipe SQLite → PostgreSQL:
@@ -21,17 +21,21 @@
 --   TEXT tanggal    → DATE untuk tanggal transaksi/jatuh tempo,
 --                      TIMESTAMPTZ untuk stempel waktu (created_at, dsb.)
 --
--- PENTING — MODEL AKSES (RLS & Auth, v1.2.5):
---   Aplikasi memakai login SENDIRI (username + kata sandi lokal, PIN,
---   sidik jari) — BUKAN Supabase Auth. Karena itu bagian 22 di akhir
---   file ini mengaktifkan RLS di semua tabel + satu kebijakan permisif
---   "anon_all" (FOR ALL TO anon) supaya aplikasi bisa membaca/menulis
---   lewat anon key. Ini adalah MODEL YANG DISETUJUI user.
---   Konsekuensinya: siapa pun yang memegang APK YaFi memakai database
---   Supabase yang sama dan bisa melihat/mengubah semua data — belum ada
---   pemisahan per pengguna. Bagikan APK hanya ke orang yayasan yang
---   berhak. Pemisahan per pengguna (Supabase Auth + RLS per pengguna)
---   adalah opsi berikutnya yang BELUM disetujui.
+-- PENTING — MODEL AKSES (RLS & Auth, v1.3.0):
+--   Sejak v1.3.0 aplikasi memakai login per pengguna: tiap pengguna lokal
+--   dipetakan ke SATU Supabase Auth user (email sintetis
+--   <username>@yafi.local) dan sinkronisasi memakai JWT sesi Auth itu
+--   (bukan lagi anon key). Bagian 23 di akhir file ini MENCABUT kebijakan
+--   permisif "anon_all" (FOR ALL TO anon, bagian 22) dan menggantinya
+--   dengan kebijakan "member_all" (FOR ALL TO authenticated): hanya
+--   anggota yayasan yang login yang bisa membaca/menulis data. Semua
+--   anggota berbagi data yayasan yang sama — batasnya adalah "hanya
+--   anggota yang login", bukan per-baris.
+--   Konsekuensinya: siapa pun yang memegang APK TETAPI BUKAN anggota
+--   tidak bisa masuk sama sekali (login aplikasi tetap username +
+--   kata sandi lokal; akun hanya bisa dibuat Admin). Anon key TIDAK
+--   LAGI bisa membaca tabel — bila GET master_units dengan anon key
+--   masih mengembalikan data, bagian 23 BELUM dijalankan.
 --   JANGAN PERNAH memasukkan service_role key ke aplikasi — key itu
 --   hanya untuk server dan tidak boleh dibagikan.
 -- ============================================================================
@@ -394,9 +398,13 @@ CREATE INDEX IF NOT EXISTS idx_cr_tx ON change_requests (tx_id);
 -- 22. Kebijakan akses anon + kolom updated_at (v1.2.5)
 --     Seluruh bagian ini IDEMPOTEN — aman dijalankan ulang, dan boleh
 --     dijalankan SENDIRI bila file versi lama sudah pernah dijalankan.
---     Model akses yang disetujui: aplikasi memakai login sendiri (bukan
---     Supabase Auth), jadi peran anon diberi kebijakan permisif "anon_all"
---     di semua tabel. Lihat catatan PENTING di header file ini.
+--     Model akses yang disetujui SAAT ITU: aplikasi memakai login sendiri
+--     (bukan Supabase Auth), jadi peran anon diberi kebijakan permisif
+--     "anon_all" di semua tabel. Lihat catatan PENTING di header file ini.
+--     CATATAN v1.3.0: model ini DIGANTI oleh BAGIAN 23 (kebijakan
+--     "member_all" untuk peran authenticated; "anon_all" dicabut).
+--     Jalankan SELURUH file (atau bagian 22 lalu bagian 23) supaya hasil
+--     akhirnya adalah model v1.3.0.
 -- ============================================================================
 
 -- Hak akses peran anon (dipakai aplikasi lewat anon key).
@@ -476,12 +484,76 @@ BEGIN
 END $$;
 
 -- ============================================================================
--- SELESAI (v1.2.5). Yang sudah termasuk di file ini:
+-- 23. RLS hanya untuk anggota yang login (v1.3.0 — LOGIN PER PENGGUNA)
+--     Seluruh bagian ini IDEMPOTEN — aman dijalankan ulang, dan boleh
+--     dijalankan SENDIRI bila file versi lama sudah pernah dijalankan.
+--     MENGGANTIKAN model akses bagian 22: kebijakan permisif "anon_all"
+--     (FOR ALL TO anon) DICABUT dari semua tabel, dan diganti kebijakan
+--     "member_all" (FOR ALL TO authenticated USING (true) WITH CHECK
+--     (true)) — hanya pengguna Supabase Auth yang login (anggota yayasan)
+--     yang bisa membaca/menulis data. Semua anggota berbagi data yayasan
+--     yang sama, jadi batasnya adalah "hanya anggota yang login", bukan
+--     per-baris.
+--     EFEK: setelah bagian ini dijalankan, anon key TIDAK LAGI bisa
+--     membaca tabel (GET master_units dengan anon key → 0 baris karena
+--     RLS / 401). Aplikasi v1.3.0 memakai JWT sesi Auth untuk
+--     sinkronisasi; aplikasi LAMA (v1.2.6 ke bawah) TIDAK BISA lagi
+--     sinkron — pastikan semua HP sudah memakai v1.3.0+19 sebelum
+--     menjalankan bagian ini.
+--     PRASYARAT: di Dashboard Supabase → Authentication → Providers →
+--     Email, MATIKAN "Confirm email" — WAJIB, bukan opsional:
+--     (a) email sintetis @yafi.local tidak bisa menerima email
+--         konfirmasi, jadi sign-up harus langsung mengembalikan sesi;
+--     (b) validator email Supabase MENOLAK domain `.local` saat Auth
+--         hendak mengirim email (error `email_address_invalid`).
+--         Dengan "Confirm email" mati, sign-up tidak mengirim email
+--         sehingga validator tidak berjalan dan @yafi.local diterima.
+-- ============================================================================
+
+-- Cabut hak akses peran anon di semua tabel (RLS tetap aktif dari
+-- bagian 22; anon tetap punya USAGE pada schema supaya PostgREST
+-- menjawab, tapi tanpa policy anon tidak melihat baris apa pun).
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+
+-- Hak akses peran authenticated (dipakai aplikasi lewat JWT sesi Auth).
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+
+-- Cabut "anon_all", buat "member_all" di SEMUA tabel public.
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS "anon_all" ON public.%I', t);
+    EXECUTE format('DROP POLICY IF EXISTS "member_all" ON public.%I', t);
+    EXECUTE format(
+      'CREATE POLICY "member_all" ON public.%I FOR ALL TO authenticated USING (true) WITH CHECK (true)',
+      t
+    );
+  END LOOP;
+END $$;
+
+-- ============================================================================
+-- SELESAI (v1.3.0). Yang sudah termasuk di file ini:
 --   - 21 tabel + index (bagian 1–21).
---   - RLS + kebijakan permisif "anon_all" untuk peran anon (bagian 22).
+--   - RLS + kebijakan permisif "anon_all" untuk peran anon (bagian 22)
+--     — DICABUT oleh bagian 23; jangan jalankan ulang bagian 22 saja
+--     tanpa bagian 23, karena itu mengembalikan akses anon.
 --   - Kolom updated_at + trigger pengisi otomatis (bagian 22).
+--   - RLS hanya untuk anggota yang login, kebijakan "member_all" untuk
+--     peran authenticated (bagian 23).
 -- Langkah berikut (di aplikasi, bukan di SQL Editor):
 --   - Sinkronisasi di lib/data/supabase_sync.dart (offline-first,
 --     SQLite tetap sumber kebenaran; otomatis saat aplikasi dibuka,
---     tombol manual di Pengaturan → Supabase).
+--     tombol manual di Pengaturan → Supabase). Sejak v1.3.0 memakai
+--     JWT sesi Supabase Auth pengguna yang login (lib/data/supabase_auth.dart).
+--   - Migrasi akun: pengguna login online sekali setelah v1.3.0 —
+--     akun Auth dibuat otomatis dengan kata sandi yang dipakai saat
+--     itu. Bila Admin mengatur ulang kata sandi, pengguna menghubungkan
+--     ulang sekali dengan kata sandi sinkronisasi lama (Pengaturan →
+--     Supabase → Hubungkan ulang sinkronisasi).
 -- ============================================================================

@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../core/theme.dart';
+import '../data/database.dart';
 import '../data/pin_store.dart';
+import '../data/supabase_auth.dart';
 import '../data/supabase_sync.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
@@ -28,6 +30,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _syncLoading = true;
   bool _syncing = false;
 
+  /// Status keterhubungan Supabase Auth pengguna saat ini (v1.3.0).
+  String _authStatus = AuthLinkStatus.unregistered;
+
   /// Hasil tes koneksi terakhir (v1.2.6).
   bool _testingConn = false;
   String? _connTestMessage;
@@ -39,20 +44,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadSyncStatus();
   }
 
-  /// Muat status sinkronisasi terakhir dari SupabaseSync.
+  /// Muat status sinkronisasi terakhir dari SupabaseSync + status
+  /// keterhubungan Auth pengguna saat ini (v1.3.0).
   Future<void> _loadSyncStatus() async {
     try {
       final sync = SupabaseSync();
       final configured = await sync.isConfigured();
       final info = await sync.lastStatus();
+      var authStatus = AuthLinkStatus.unregistered;
+      final me = context.read<AppState>().user;
+      if (me != null) {
+        authStatus = (await AppDb.instance.authState(me.id)).status;
+      }
       if (mounted) setState(() {
         _syncConfigured = configured;
         _syncInfo = info;
+        _authStatus = authStatus;
         _syncLoading = false;
       });
     } catch (_) {
       if (mounted) setState(() => _syncLoading = false);
     }
+  }
+
+  /// Label ramah status Auth (v1.3.0).
+  String _authStatusLabel(String status) {
+    switch (status) {
+      case AuthLinkStatus.registered:
+        return 'Terhubung';
+      case AuthLinkStatus.outOfSync:
+        return 'Perlu dihubungkan ulang';
+      case AuthLinkStatus.pending:
+        return 'Menunggu online';
+      case AuthLinkStatus.unregistered:
+      default:
+        return 'Belum terdaftar';
+    }
+  }
+
+  /// Buka halaman hubungkan ulang sinkronisasi (v1.3.0), lalu muat
+  /// ulang status saat kembali.
+  Future<void> _openRelink() async {
+    final me = context.read<AppState>().user;
+    if (me == null) return;
+    await Navigator.pushNamed(
+      context,
+      '/relink-auth',
+      arguments: {'user': me, 'newPassword': null},
+    );
+    await _loadSyncStatus();
   }
 
   /// Sinkronisasi manual: jalankan sekarang, beri kabar lewat SnackBar,
@@ -64,7 +104,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_syncing) return;
     setState(() => _syncing = true);
     try {
-      final result = await SupabaseSync().syncNow();
+      // v1.3.0: sinkronisasi memakai sesi Auth pengguna yang login.
+      final result = await SupabaseSync(
+        userId: context.read<AppState>().user?.id,
+      ).syncNow();
       if (mounted) {
         showSnack(
           context,
@@ -100,7 +143,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _connTestOk = null;
     });
     try {
-      final result = await SupabaseSync().testConnection();
+      // v1.3.0: tes koneksi memakai sesi Auth pengguna yang login.
+      final result = await SupabaseSync(
+        userId: context.read<AppState>().user?.id,
+      ).testConnection();
       if (mounted) {
         setState(() {
           _connTestMessage = result.message;
@@ -357,6 +403,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 )
               else ...[
                 _syncRow('Status', _syncConfigured ? 'Terhubung' : 'Belum dikonfigurasi'),
+                // v1.3.0: status akun sinkronisasi pengguna yang login.
+                _syncRow('Akun sinkronisasi', _authStatusLabel(_authStatus)),
+                if (_authStatus == AuthLinkStatus.outOfSync) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Kata sandi sinkronisasi tidak cocok dengan kata sandi saat ini (mis. setelah reset oleh Admin). Hubungkan ulang dengan kata sandi sinkronisasi lama.',
+                    style: TextStyle(fontSize: 14, color: AppColors.error),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _openRelink,
+                      icon: const Icon(Icons.link_outlined),
+                      label: const Text('Hubungkan ulang sinkronisasi'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    ),
+                  ),
+                ],
                 // v1.2.6: "Terakhir sinkron" HANYA menunjukkan
                 // keberhasilan terakhir (atau 'Belum pernah') — kegagalan
                 // tidak lagi memperbaruinya.
@@ -434,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.2.6 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }
@@ -584,9 +649,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (!isStrongPassword(_new.text)) { showSnack(context, 'Password baru minimal 8 karakter dan mengandung huruf + angka.', error: true); return; }
     setState(() => _saving = true);
     try {
-      await context.read<AppState>().repo.changePassword(context.read<AppState>().user!.id, _old.text, _new.text);
+      final me = context.read<AppState>().user!;
+      // v1.3.0: bila akun Auth pengguna ini sudah terdaftar, kata sandi
+      // Auth (lama) kini berbeda dengan kata sandi lokal → coba
+      // hubungkan ulang langsung dengan kata sandi lama (online).
+      final before = await AppDb.instance.authState(me.id);
+      await context.read<AppState>().repo.changePassword(me.id, _old.text, _new.text);
+      var extra = '';
+      if (before.status == AuthLinkStatus.registered) {
+        final link = await SupabaseAuthLink().relink(
+          user: me,
+          oldPassword: _old.text,
+          newPassword: _new.text,
+        );
+        extra = link.isLinked
+            ? ' Sinkronisasi terhubung kembali.'
+            : ' ${link.message}';
+      }
       if (mounted) {
-        showSnack(context, 'Password berhasil diubah. Silakan login kembali bila diminta.');
+        showSnack(context, 'Password berhasil diubah.$extra');
         Navigator.pop(context);
       }
     } catch (e) {
@@ -945,7 +1026,15 @@ class _UsersScreenState extends State<UsersScreen> {
     if (pass == null || pass.isEmpty) return;
     try {
       await repo.resetPassword(u.id, pass, me);
-      if (mounted) showSnack(context, 'Password ${u.name} direset. Beritahukan password baru kepadanya.');
+      // v1.3.0: tanpa service_role, aplikasi TIDAK BISA mengubah kata
+      // sandi Auth pengguna lain — bila akun Auth-nya sudah terdaftar,
+      // ia perlu menghubungkan ulang di login berikutnya (lihat
+      // SupabaseAuthLink.onAdminResetPassword). Bila belum terdaftar,
+      // coba daftarkan sekarang dengan kata sandi baru (online).
+      final link = await SupabaseAuthLink().onAdminResetPassword(user: u, newPassword: pass);
+      if (mounted) {
+        showSnack(context, 'Password ${u.name} direset. Beritahukan password baru kepadanya. ${link.message}');
+      }
     } catch (e) {
       if (mounted) showSnack(context, '$e', error: true);
     }
