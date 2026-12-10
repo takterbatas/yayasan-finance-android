@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.5+17 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.6+18 (dulu: Yayasan Finance)
 
 Status per 2026-12-10. **Supabase kini AKTIF (v1.2.5): sinkronisasi
 offline-first — SQLite lokal tetap sumber kebenaran, Supabase proyek
@@ -6,6 +6,64 @@ offline-first — SQLite lokal tetap sumber kebenaran, Supabase proyek
 (lihat catatan keamanan di bawah); login per pengguna terikat Supabase
 Auth + RLS per pengguna disetujui user sebagai **v1.3.0 setelah v1.2.5
 terverifikasi**.
+
+## ✅ BARU di v1.2.6+18 — Akar sinkron gagal + UX sinkronisasi
+
+- **AKAR SINKRON GAGAL (prioritas utama).** `AndroidManifest.xml`
+  TIDAK PUNYA izin `android.permission.INTERNET` sama sekali (hanya
+  `USE_BIOMETRIC` + `USE_FINGERPRINT`) — Android memblokir DNS aplikasi
+  ("Failed host lookup / No address associated with hostname") sementara
+  browser HP bisa mencapai server. Gotcha Flutter: izin internet hanya
+  ada di manifest debug, bukan release; YaFi tidak pernah butuh internet
+  sebelum sinkron v1.2.5, jadi baru ketahuan sekarang. v1.2.6 menambah
+  `INTERNET` + `ACCESS_NETWORK_STATE` ke manifest. Terverifikasi:
+  `flutter create --platforms=android .` TIDAK menghapus izin baru
+  (SHA256 manifest identik sebelum/sesudah). Bukti akhir: sinkron dari
+  HP user berhasil setelah install v1.2.6 (masih menunggu user).
+- **PESAN ERROR RAMAH.** `friendlySyncErrorBody` / `friendlyHttpErrorBody`
+  (murni, di-test): SocketException DNS/timeout → "Tidak dapat menemukan
+  server Supabase (masalah DNS). Coba pakai data seluler (matikan WiFi)
+  atau periksa pengaturan DNS HP." / "Waktu habis..."; HTTP 401/403/404/
+  429/5xx → pesan singkat + saran sesuai kode. Mentahan exception/URI
+  TIDAK PERNAH tampil sebagai teks utama/SnackBar — hanya tersimpan di
+  `SyncResult.technicalDetail` / `SyncStatusInfo.lastErrorDetail` dan
+  ditampilkan lewat dialog "Lihat detail teknis" di kartu Supabase.
+- **"TERAKHIR SINKRON" HANYA BILA BERHASIL.** `_saveStatus` v1.2.6:
+  sukses → perbarui lastSyncAt + terkirim/diterima + hapus catatan error;
+  gagal → lastSyncAt/terkirim/diterima TIDAK disentuh (tetap keberhasilan
+  terakhir), hanya catat pesan ramah + `lastErrorAt` + detail teknis.
+  Kartu menampilkan "Terakhir gagal: <waktu>" + pesan ramah.
+- **FAB TIDAK LAGI MENUTUPI TOMBOL.** Akar: SnackBar fixed membuat FAB
+  naik setinggi SnackBar (terverifikasi dari sumber SDK: hanya SnackBar
+  fixed yang menggeser FAB; floating diposisikan DI ATAS FAB). `showSnack`
+  kini `SnackBarBehavior.floating` (global — semua SnackBar aplikasi).
+  Padding bawah Pengaturan memakai `scrollBottomPadding(context,
+  base: 112)` supaya inset navigasi sistem ikut dihitung.
+- **TOMBOL "TES KONEKSI".** Kartu Supabase punya tombol "Tes koneksi":
+  `SupabaseSync.testConnection()` (GET master_units limit 1, timeout
+  10 dtk) → inline "Server terjangkau." (hijau) atau "Server tidak
+  terjangkau — ..." (merah, pesan DNS/HTTP yang sama). Diagnosis tanpa
+  sinkronisasi penuh.
+- **RETRY.** Tombol "Sinkronkan sekarang" tetap tersedia; tidak ada
+  auto-retry berulang (sekali percobaan per ketukan + pesan jelas).
+- **IZIN NOTIFIKASI (permintaan user 2026-12-10 10:00).**
+  `AndroidManifest.xml` tambah `POST_NOTIFICATIONS` (Android 13+ wajib
+  minta saat runtime). `lib/data/notification_permission.dart` baru
+  (paket `permission_handler`): diminta HANYA saat pengguna mengetuk
+  "Aktifkan notifikasi" di layar Notifikasi (dengan penjelasan) — TIDAK
+  pernah di splash / sebelum login / otomatis. Layar Notifikasi
+  menampilkan kartu status: aktif / minta izin / ditolak permanen
+  (tombol "Buka Pengaturan HP"). Penolakan ditangani: notifikasi dalam
+  aplikasi tetap jalan, tidak ada permintaan ulang otomatis (ditandai
+  `yafi_notif_perm_asked`). Pemanggilan plugin dibungkus try/catch —
+  tidak pernah crash bila plugin tidak tersedia.
+- **TEST.** `test/yafi_v126_test.dart` baru (13 test: pesan ramah
+  DNS/timeout/HTTP, lastSyncAt tidak berubah saat gagal, hapus catatan
+  gagal saat sukses kedua, testConnection 200/DNS/500/tanpa konfigurasi)
+  + `test/yafi_v126_notif_test.dart` baru (pemetaan status izin, tombol
+  minta izin hanya bila denied, flag sudah-diminta, tanpa plugin →
+  notApplicable tanpa throw).
+  `flutter analyze`: 0 error; `flutter test`: 159/159 hijau.
 
 ## ✅ BARU di v1.2.5+17 — Sinkronisasi Supabase aktif
 

@@ -138,6 +138,11 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - Jalankan `supabase/migration.sql` (bagian 22: kebijakan anon + kolom
   `updated_at` + trigger) sekali di SQL Editor bila belum.
 - Jangan pernah memasukkan service-role key ke aplikasi.
+- Sejak v1.2.6: `AndroidManifest.xml` wajib punya izin `INTERNET` +
+  `ACCESS_NETWORK_STATE` (tanpa INTERNET, sinkron gagal "Failed host
+  lookup"); pesan error sinkronisasi selalu ramah (detail teknis hanya di
+  dialog "Lihat detail teknis"); "Terakhir sinkron" hanya berubah bila
+  berhasil; ada tombol "Tes koneksi" di kartu Supabase.
 - Lihat `DATABASE_SCHEMA.md` dan `IMPLEMENTATION_STATUS.md`.
 
 ## Dokumen
@@ -149,6 +154,20 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.2.6 (build 18)** — `id.takterbatas.yayasanfinance`. Akar sinkron
+gagal: `AndroidManifest.xml` kini punya izin `INTERNET` +
+`ACCESS_NETWORK_STATE` (tanpa INTERNET, Android memblokir DNS aplikasi —
+"Failed host lookup" — sejak v1.2.5); UX sinkronisasi: pesan error selalu
+ramah (DNS/timeout/HTTP + saran data seluler/DNS; detail teknis hanya di
+dialog "Lihat detail teknis"), "Terakhir sinkron" hanya berubah bila
+berhasil ("Terakhir gagal" + waktu bila gagal), SnackBar mengambang
+supaya FAB tidak menutupi tombol "Sinkronkan sekarang", tombol "Tes
+koneksi" di kartu Supabase. Izin notifikasi: `POST_NOTIFICATIONS` di
+manifest + permintaan runtime hanya lewat tombol di layar Notifikasi
+(dengan penjelasan; penolakan ditangani, tidak ditanya berulang).
+Belum terverifikasi di perangkat nyata (sinkronisasi pertama dari HP
+masih menunggu user).
+
 **v1.2.5 (build 17)** — `id.takterbatas.yayasanfinance`. Sinkronisasi
 Supabase AKTIF (proyek "yafi"): URL + anon key di
 `lib/data/supabase_config.dart`; mesin sinkronisasi offline-first

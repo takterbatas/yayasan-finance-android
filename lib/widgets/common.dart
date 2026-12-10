@@ -60,9 +60,15 @@ class EmptyState extends StatelessWidget {
 }
 
 void showSnack(BuildContext context, String msg, {bool error = false}) {
+  // v1.2.6: SnackBar MENGAMBANG (floating). SnackBar fixed membuat FAB
+  // naik ke atas setinggi SnackBar — di layar Pengaturan FAB yang naik
+  // itu menutupi tombol "Sinkronkan sekarang" (2026-12-10). SnackBar
+  // floating diposisikan DI ATAS FAB oleh framework, jadi FAB tetap
+  // menempel di tempatnya.
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(msg),
     backgroundColor: error ? AppColors.error : AppColors.navy,
+    behavior: SnackBarBehavior.floating,
   ));
 }
 

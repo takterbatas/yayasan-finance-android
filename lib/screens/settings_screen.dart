@@ -28,6 +28,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _syncLoading = true;
   bool _syncing = false;
 
+  /// Hasil tes koneksi terakhir (v1.2.6).
+  bool _testingConn = false;
+  String? _connTestMessage;
+  bool? _connTestOk;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +57,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Sinkronisasi manual: jalankan sekarang, beri kabar lewat SnackBar,
   /// lalu muat ulang status dari SupabaseSync().lastStatus().
+  /// v1.2.6: SnackBar memakai pesan ramah dari [SyncResult.message] —
+  /// tidak pernah mentahan exception/URI. Detail teknis hanya ada di
+  /// kartu (dialog "Lihat detail teknis").
   Future<void> _syncNow() async {
     if (_syncing) return;
     setState(() => _syncing = true);
@@ -66,12 +74,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
           error: result.isError,
         );
       }
-    } catch (e) {
-      if (mounted) showSnack(context, 'Sinkronisasi gagal: $e', error: true);
+    } catch (_) {
+      // syncNow() sendiri tidak pernah throw; pengaman terakhir dengan
+      // pesan ramah (tanpa mentahan exception).
+      if (mounted) {
+        showSnack(
+            context,
+            'Sinkronisasi gagal: tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.',
+            error: true);
+      }
     } finally {
       if (mounted) setState(() => _syncing = false);
       await _loadSyncStatus();
     }
+  }
+
+  /// Tes koneksi ringan ke Supabase (v1.2.6): ping GET master_units
+  /// limit 1 — diagnosis tanpa menjalankan sinkronisasi penuh. Hasil
+  /// tampil inline di kartu (bukan SnackBar).
+  Future<void> _testConnection() async {
+    if (_testingConn) return;
+    setState(() {
+      _testingConn = true;
+      _connTestMessage = null;
+      _connTestOk = null;
+    });
+    try {
+      final result = await SupabaseSync().testConnection();
+      if (mounted) {
+        setState(() {
+          _connTestMessage = result.message;
+          _connTestOk = result.success;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _connTestMessage =
+              'Tes koneksi gagal: tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
+          _connTestOk = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _testingConn = false);
+    }
+  }
+
+  /// Dialog detail teknis kegagalan sinkronisasi terakhir (v1.2.6):
+  /// mentahan exception/URI hanya tampil di sini, bukan di teks utama.
+  Future<void> _showSyncErrorDetail(String detail) async {
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Detail teknis'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            detail,
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c), child: const Text('Tutup')),
+        ],
+      ),
+    );
   }
 
   /// Waktu sinkron terakhir dalam waktu lokal HP, atau 'Belum pernah'.
@@ -156,8 +223,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final user = app.user!;
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
-      // Padding bawah 112px: konten terakhir tidak tertutup FAB (+) / bar bawah.
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 112), children: [
+      // Padding bawah 112px + inset sistem (v1.2.6): konten terakhir
+      // tidak tertutup FAB (+) / bar bawah. Dipakai scrollBottomPadding()
+      // supaya inset navigasi sistem ikut dihitung — padding 112 mentah
+      // saja tidak cukup di perangkat dengan navigation bar sistem.
+      body: ListView(padding: scrollBottomPadding(context, base: 112), children: [
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -287,6 +357,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 )
               else ...[
                 _syncRow('Status', _syncConfigured ? 'Terhubung' : 'Belum dikonfigurasi'),
+                // v1.2.6: "Terakhir sinkron" HANYA menunjukkan
+                // keberhasilan terakhir (atau 'Belum pernah') — kegagalan
+                // tidak lagi memperbaruinya.
                 _syncRow('Terakhir sinkron', _formatSyncTime(_syncInfo?.lastSyncAt)),
                 Text(
                   'Terkirim: ${_syncInfo?.lastPushed ?? 0} • Diterima: ${_syncInfo?.lastPulled ?? 0}',
@@ -294,10 +367,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 if (_syncInfo?.lastError != null) ...[
                   const SizedBox(height: 6),
+                  // v1.2.6: "Terakhir gagal" + waktunya, dengan pesan
+                  // ramah (bukan mentahan exception/URI).
+                  _syncRow('Terakhir gagal', _formatSyncTime(_syncInfo?.lastErrorAt)),
                   Text(
-                    'Terakhir gagal: ${_syncInfo!.lastError}',
+                    _syncInfo!.lastError!,
                     style: const TextStyle(fontSize: 14, color: AppColors.error),
                   ),
+                  if (_syncInfo?.lastErrorDetail != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => _showSyncErrorDetail(_syncInfo!.lastErrorDetail!),
+                        child: const Text('Lihat detail teknis'),
+                      ),
+                    ),
                 ],
               ],
               const SizedBox(height: 12),
@@ -312,11 +396,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 ),
               ),
+              // v1.2.6: tes koneksi ringan — diagnosis tanpa sinkronisasi
+              // penuh (mis. membedakan DNS mati vs server mati).
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _testingConn ? null : _testConnection,
+                  icon: _testingConn
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wifi_find_outlined),
+                  label: Text(_testingConn ? 'Menguji koneksi...' : 'Tes koneksi'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                ),
+              ),
+              if (_connTestMessage != null) ...[
+                const SizedBox(height: 8),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(
+                    _connTestOk == true ? Icons.check_circle_outline : Icons.error_outline,
+                    color: _connTestOk == true ? AppColors.success : AppColors.error,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _connTestMessage!,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: _connTestOk == true ? AppColors.success : AppColors.error,
+                      ),
+                    ),
+                  ),
+                ]),
+              ],
             ]),
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.2.5 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.2.6 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }

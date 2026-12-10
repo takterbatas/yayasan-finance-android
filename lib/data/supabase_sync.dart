@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,12 @@ export 'supabase_config.dart';
 
 /// Mesin sinkronisasi Supabase v1.2.5 (offline-first, REST langsung via
 /// paket `http` — TANPA supabase_flutter).
+///
+/// v1.2.6 (UX): pesan error SELALU ramah (mentahan exception/URI hanya
+/// masuk detail teknis); "Terakhir sinkron" hanya berubah bila BERHASIL
+/// (gagal hanya mencatat "Terakhir gagal" + waktunya); tambah
+/// [SupabaseSync.testConnection] (ping ringan GET master_units limit 1)
+/// untuk diagnosis tanpa sinkronisasi penuh.
 ///
 /// SQLite lokal TETAP sumber kebenaran: semua pencatatan, saldo, dan
 /// laporan berjalan seperti biasa tanpa Supabase. Mesin ini hanya
@@ -43,6 +50,12 @@ const String kSyncPushedKey = 'yafi_sync_pushed';
 const String kSyncPulledKey = 'yafi_sync_pulled';
 const String kSyncErrorKey = 'yafi_sync_error';
 
+/// v1.2.6: kapan kegagalan terakhir terjadi + detail teknis mentahnya
+/// (untuk dialog "Lihat detail teknis" — TIDAK ditampilkan sebagai teks
+/// utama/SnackBar).
+const String kSyncLastErrorAtKey = 'yafi_sync_last_error_at';
+const String kSyncLastErrorDetailKey = 'yafi_sync_last_error_detail';
+
 /// Batas waktu satu request HTTP.
 const Duration kSyncRequestTimeout = Duration(seconds: 15);
 
@@ -62,12 +75,18 @@ enum SyncStatus {
 }
 
 /// Hasil satu percobaan sinkronisasi.
+///
+/// [message] SELALU pesan ramah untuk pengguna (tidak pernah mentahan
+/// exception/URI). [technicalDetail] menyimpan mentahan teknis (kode,
+/// URI, teks exception) untuk diagnostik — ditampilkan hanya lewat dialog
+/// "Lihat detail teknis", bukan sebagai teks utama/SnackBar.
 class SyncResult {
   final SyncStatus status;
   final String message;
   final int pushed;
   final int pulled;
   final DateTime? lastSyncAt;
+  final String? technicalDetail;
 
   const SyncResult({
     required this.status,
@@ -75,6 +94,7 @@ class SyncResult {
     this.pushed = 0,
     this.pulled = 0,
     this.lastSyncAt,
+    this.technicalDetail,
   });
 
   bool get isNotConfigured => status == SyncStatus.notConfigured;
@@ -83,17 +103,94 @@ class SyncResult {
 }
 
 /// Ringkasan status sinkronisasi terakhir yang tersimpan.
+///
+/// v1.2.6: [lastSyncAt] HANYA berubah bila sinkronisasi BERHASIL.
+/// [lastErrorAt] mencatat kapan kegagalan terakhir terjadi (tanpa
+/// mengubah lastSyncAt); [lastErrorDetail] menyimpan mentahan teknis
+/// kegagalan terakhir untuk diagnostik.
 class SyncStatusInfo {
   final DateTime? lastSyncAt;
   final int lastPushed;
   final int lastPulled;
   final String? lastError;
+  final DateTime? lastErrorAt;
+  final String? lastErrorDetail;
 
   const SyncStatusInfo({
     this.lastSyncAt,
     this.lastPushed = 0,
     this.lastPulled = 0,
     this.lastError,
+    this.lastErrorAt,
+    this.lastErrorDetail,
+  });
+}
+
+/// true bila kegagalan ini adalah kegagalan DNS/host lookup (v1.2.6).
+///
+/// Tanda-tandanya: teks "Failed host lookup" / "No address associated
+/// with hostname" (SocketException dari `http`, sering terbungkus
+/// ClientException), atau SocketException dengan osError errorCode 7
+/// (EAI_NONAME). Dipakai supaya pesan untuk DNS bisa menyarankan data
+/// seluler / pengaturan DNS, bukan sekadar "periksa internet".
+bool isDnsFailure(Object error) {
+  final text = error.toString().toLowerCase();
+  if (text.contains('failed host lookup') ||
+      text.contains('no address associated with hostname')) {
+    return true;
+  }
+  if (error is SocketException) {
+    return error.osError?.errorCode == 7;
+  }
+  return false;
+}
+
+/// Tubuh pesan ramah (tanpa awalan tabel/aksi) untuk satu kegagalan
+/// jaringan (v1.2.6). Fungsi murni — bisa di-test tanpa jaringan.
+/// Pemanggil menambahkan awalan ("Gagal mengirim tabel X: ...") atau
+/// memakainya langsung (tes koneksi).
+String friendlySyncErrorBody(Object error) {
+  if (error is TimeoutException) {
+    return 'Waktu habis saat menghubungi server. Periksa koneksi internet, lalu coba lagi.';
+  }
+  if (isDnsFailure(error)) {
+    return 'Tidak dapat menemukan server Supabase (masalah DNS). Coba pakai data seluler (matikan WiFi) atau periksa pengaturan DNS HP.';
+  }
+  return 'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.';
+}
+
+/// Tubuh pesan ramah untuk jawaban HTTP >= 400 (v1.2.6). Fungsi murni.
+String friendlyHttpErrorBody(int statusCode) {
+  if (statusCode == 401 || statusCode == 403) {
+    return 'Server menolak akses (HTTP $statusCode). Periksa pengaturan Supabase.';
+  }
+  if (statusCode == 404) {
+    return 'Tabel tidak ditemukan di Supabase (HTTP 404). Jalankan migration.sql di SQL Editor Supabase.';
+  }
+  if (statusCode == 429) {
+    return 'Terlalu banyak permintaan (HTTP 429). Coba lagi sebentar lagi.';
+  }
+  if (statusCode >= 500) {
+    return 'Server Supabase sedang bermasalah (HTTP $statusCode). Coba lagi nanti.';
+  }
+  return 'Server menjawab HTTP $statusCode.';
+}
+
+/// Hasil tes koneksi ringan ke Supabase (v1.2.6).
+class ConnectionTestResult {
+  /// true bila server menjawab HTTP < 400.
+  final bool success;
+
+  /// Pesan ramah untuk pengguna.
+  final String message;
+
+  /// Detail teknis mentah (untuk diagnostik), atau null.
+  final String? detail;
+
+  const ConnectionTestResult({
+    required this.success,
+    required this.message,
+    this.detail,
   });
 }
 
@@ -283,20 +380,25 @@ class SupabaseSync {
       final result = SyncResult(
         status: SyncStatus.error,
         message: e.message,
+        technicalDetail: e.detail,
         pushed: pushed,
         pulled: pulled,
       );
-      await _saveStatus(result, e.message);
+      await _saveStatus(result, error: e.message, detail: e.detail);
       return result;
     } catch (e) {
       // Pengaman terakhir: syncNow() tidak pernah throw apa pun.
+      // Pesan tetap ramah; mentahan exception hanya masuk detail teknis.
+      final message =
+          'Sinkronisasi gagal: ${friendlySyncErrorBody(e)}';
       final result = SyncResult(
         status: SyncStatus.error,
-        message: 'Sinkronisasi gagal: $e',
+        message: message,
+        technicalDetail: e.toString(),
         pushed: pushed,
         pulled: pulled,
       );
-      await _saveStatus(result, result.message);
+      await _saveStatus(result, error: message, detail: e.toString());
       return result;
     }
     final result = SyncResult(
@@ -307,8 +409,53 @@ class SupabaseSync {
       pulled: pulled,
       lastSyncAt: DateTime.now(),
     );
-    await _saveStatus(result, null);
+    await _saveStatus(result);
     return result;
+  }
+
+  /// Tes koneksi ringan ke Supabase (v1.2.6): GET satu baris
+  /// master_units — untuk diagnosis tanpa menjalankan sinkronisasi penuh.
+  /// Tidak pernah throw.
+  Future<ConnectionTestResult> testConnection() async {
+    if (!_config.isValid) {
+      return const ConnectionTestResult(
+        success: false,
+        message: 'Supabase belum dikonfigurasi.',
+      );
+    }
+    try {
+      final response = await _client
+          .get(
+            Uri.parse(
+                '${_config.restUrlFor('master_units')}?select=id&limit=1'),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode < 400) {
+        return const ConnectionTestResult(
+          success: true,
+          message: 'Server terjangkau.',
+        );
+      }
+      return ConnectionTestResult(
+        success: false,
+        message:
+            'Server tidak terjangkau — ${friendlyHttpErrorBody(response.statusCode)}',
+        detail: 'HTTP ${response.statusCode}',
+      );
+    } on TimeoutException catch (e) {
+      return ConnectionTestResult(
+        success: false,
+        message: 'Server tidak terjangkau — ${friendlySyncErrorBody(e)}',
+        detail: e.toString(),
+      );
+    } catch (e) {
+      return ConnectionTestResult(
+        success: false,
+        message: 'Server tidak terjangkau — ${friendlySyncErrorBody(e)}',
+        detail: e.toString(),
+      );
+    }
   }
 
   /// Jalankan sinkronisasi di latar belakang; tidak pernah throw.
@@ -327,25 +474,47 @@ class SupabaseSync {
   Future<SyncStatusInfo> lastStatus() async {
     final prefs = await SharedPreferences.getInstance();
     final atRaw = prefs.getString(kSyncLastAtKey);
+    final errAtRaw = prefs.getString(kSyncLastErrorAtKey);
     return SyncStatusInfo(
       lastSyncAt: atRaw == null ? null : DateTime.tryParse(atRaw),
       lastPushed: prefs.getInt(kSyncPushedKey) ?? 0,
       lastPulled: prefs.getInt(kSyncPulledKey) ?? 0,
       lastError: prefs.getString(kSyncErrorKey),
+      lastErrorAt: errAtRaw == null ? null : DateTime.tryParse(errAtRaw),
+      lastErrorDetail: prefs.getString(kSyncLastErrorDetailKey),
     );
   }
 
-  Future<void> _saveStatus(SyncResult result, String? error) async {
+  /// Simpan status terakhir (v1.2.6 — perbaikan "Terakhir sinkron"
+  /// tercatat walaupun gagal):
+  /// - SUKSES: perbarui lastSyncAt + terkirim/diterima, HAPUS catatan
+  ///   error (pesan, waktu, detail).
+  /// - GAGAL: JANGAN sentuh lastSyncAt / terkirim / diterima — tetap
+  ///   menunjukkan keberhasilan terakhir; hanya catat pesan ramah,
+  ///   waktu gagal, dan detail teknis.
+  Future<void> _saveStatus(SyncResult result,
+      {String? error, String? detail}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          kSyncLastAtKey, (result.lastSyncAt ?? DateTime.now()).toIso8601String());
-      await prefs.setInt(kSyncPushedKey, result.pushed);
-      await prefs.setInt(kSyncPulledKey, result.pulled);
-      if (error == null) {
+      if (result.isSuccess) {
+        await prefs.setString(kSyncLastAtKey,
+            (result.lastSyncAt ?? DateTime.now()).toIso8601String());
+        await prefs.setInt(kSyncPushedKey, result.pushed);
+        await prefs.setInt(kSyncPulledKey, result.pulled);
         await prefs.remove(kSyncErrorKey);
+        await prefs.remove(kSyncLastErrorAtKey);
+        await prefs.remove(kSyncLastErrorDetailKey);
       } else {
-        await prefs.setString(kSyncErrorKey, error);
+        if (error != null) {
+          await prefs.setString(kSyncErrorKey, error);
+          await prefs.setString(
+              kSyncLastErrorAtKey, DateTime.now().toIso8601String());
+        }
+        if (detail != null) {
+          await prefs.setString(kSyncLastErrorDetailKey, detail);
+        } else {
+          await prefs.remove(kSyncLastErrorDetailKey);
+        }
       }
     } catch (_) {
       // Status terakhir hanya catatan — kegagalan menyimpannya tidak boleh
@@ -374,15 +543,22 @@ class SupabaseSync {
             body: jsonEncode(payload),
           )
           .timeout(kSyncRequestTimeout);
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
       throw _SyncFailure(
-          'Gagal mengirim tabel ${table.name}: waktu habis (timeout ${kSyncRequestTimeout.inSeconds} detik).');
+        'Gagal mengirim tabel ${table.name}: ${friendlySyncErrorBody(e)}',
+        e.toString(),
+      );
     } catch (e) {
-      throw _SyncFailure('Gagal mengirim tabel ${table.name}: $e.');
+      throw _SyncFailure(
+        'Gagal mengirim tabel ${table.name}: ${friendlySyncErrorBody(e)}',
+        e.toString(),
+      );
     }
     if (response.statusCode >= 400) {
       throw _SyncFailure(
-          'Gagal mengirim tabel ${table.name}: server menjawab HTTP ${response.statusCode}.');
+        'Gagal mengirim tabel ${table.name}: ${friendlyHttpErrorBody(response.statusCode)}',
+        'HTTP ${response.statusCode}: ${_truncate(response.body)}',
+      );
     }
     return rows.length;
   }
@@ -401,15 +577,22 @@ class SupabaseSync {
             headers: _headers,
           )
           .timeout(kSyncRequestTimeout);
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
       throw _SyncFailure(
-          'Gagal mengambil tabel ${table.name}: waktu habis (timeout ${kSyncRequestTimeout.inSeconds} detik).');
+        'Gagal mengambil tabel ${table.name}: ${friendlySyncErrorBody(e)}',
+        e.toString(),
+      );
     } catch (e) {
-      throw _SyncFailure('Gagal mengambil tabel ${table.name}: $e.');
+      throw _SyncFailure(
+        'Gagal mengambil tabel ${table.name}: ${friendlySyncErrorBody(e)}',
+        e.toString(),
+      );
     }
     if (response.statusCode >= 400) {
       throw _SyncFailure(
-          'Gagal mengambil tabel ${table.name}: server menjawab HTTP ${response.statusCode}.');
+        'Gagal mengambil tabel ${table.name}: ${friendlyHttpErrorBody(response.statusCode)}',
+        'HTTP ${response.statusCode}: ${_truncate(response.body)}',
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! List) {
@@ -436,12 +619,19 @@ class SupabaseSync {
 
 /// Kegagalan sinkronisasi pada satu tabel (internal — diterjemahkan
 /// menjadi [SyncResult] error oleh [SupabaseSync.syncNow]).
+/// [message] = pesan ramah untuk pengguna; [detail] = mentahan teknis
+/// (exception/HTTP body, dipotong) untuk dialog diagnostik.
 class _SyncFailure implements Exception {
   final String message;
-  _SyncFailure(this.message);
+  final String? detail;
+  _SyncFailure(this.message, [this.detail]);
   @override
   String toString() => message;
 }
+
+/// Potong teks teknis untuk disimpan sebagai detail diagnostik.
+String _truncate(String text, [int max = 300]) =>
+    text.length <= max ? text : '${text.substring(0, max)}…';
 
 /// Petakan satu transaksi lokal ([Tx]) ke map JSON sesuai kolom tabel
 /// `transactions` di supabase/migration.sql — dipakai saat pengiriman ke

@@ -1,7 +1,7 @@
 name: yayasan_finance
 description: "YaFi — Sistem Keuangan Yayasan (offline dulu, SQLite lokal). Transparan, Akuntabel, Profesional."
 publish_to: "none"
-version: 1.2.5+17
+version: 1.2.6+18
 
 environment:
   sdk: ^3.5.0
@@ -29,6 +29,7 @@ dependencies:
   # Dart >=3.12 dan TIDAK cocok dengan Flutter 3.35.7 (Dart 3.9).
   pdf: 3.11.1
   excel: ^4.0.6
+  permission_handler: ^13.0.2
 
 dev_dependencies:
   flutter_test:
