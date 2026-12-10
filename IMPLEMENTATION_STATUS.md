@@ -5,24 +5,28 @@ SQLite lokal adalah sumber data utama Phase 1.
 
 ## ✅ BARU di v1.2.4+16 — Logo YaFi, data contoh + saldo awal, persiapan Supabase
 
-- **LOGO YaFi (varian FLAT aktif).** Ikon launcher kini adaptive icon:
-  `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` +
-  `ic_launcher_round.xml`, foreground
-  `res/drawable/ic_launcher_foreground.xml` (vector: Y biru `#0078DF` + F
-  hijau `#24BB38` berbagi satu batang vertikal + titik kuning `#FECB1A` —
-  warna disampling dari file webp flat), background putih
-  (`res/values/ic_launcher_background.xml`). PNG `ic_launcher.png` bawaan
-  Flutter di mipmap-* tetap ada untuk API < 26; AndroidManifest tidak
-  diubah. **Varian EMBLEM disiapkan:** file cadangan
-  `res/drawable/ic_launcher_foreground_emblem.xml` (lingkaran emas + Y/F);
-  cara ganti: salin isi file emblem ke `ic_launcher_foreground.xml`, lalu
-  build ulang — tidak perlu mengganti file lain. Logo di aplikasi
-  (splash/login/drawer) kini memakai logo YaFi flat yang di-embed base64 di
-  `lib/data/yafi_logo_asset.dart` (pola yang sama seperti logo yayasan di
-  `lib/data/logo_asset.dart`); widget baru `YaFiLogo` di `lib/core/logo.dart`.
-  Logo yayasan (`YayasanLogo`) TIDAK dihapus — tetap dipakai di kop PDF dan
-  Dashboard. File `assets/yafi_logo.webp` (v2 yang ditolak user) TIDAK
-  disentuh.
+- **LOGO — "Logo Darul Fiqhi saja" (keputusan user 2026-12-10).** Logo
+  YaFi YF (flat/emblem v3) TIDAK dipakai — file-file logo YaFi yang sempat
+  dibuat di commit sebelumnya dihapus dari repo (widget `YaFiLogo`,
+  `lib/data/yafi_logo_asset.dart`, vector foreground flat + emblem,
+  adaptive icon XML). Logo aplikasi adalah **logo Yayasan Darul Fiqhi
+  Abadi** (`assets/logo.png`, PNG 300×300 kiriman user): di aplikasi
+  (splash/login/drawer/Dashboard/kop PDF) dipakai lewat `YayasanLogo`
+  (base64 di `lib/data/logo_asset.dart`, sudah ada sejak v1.0.7). **Ikon
+  launcher = logo yayasan juga:** file PNG biner tidak bisa di-push lewat
+  connector, jadi logo disimpan sebagai base64 teks di
+  `android/yayasan_logo.b64` (187.992 byte, round-trip SHA256 identik
+  dengan `assets/logo.png`), lalu di-decode di runner menimpa
+  `ic_launcher.png` bawaan Flutter di tiap folder mipmap. **Perlu langkah
+  manual user (SATU KALI):** tempel blok YAML decode ke
+  `.github/workflows/build-apk.yml` lewat GitHub web (lihat blok di bawah
+  bagian ini) — file workflow TIDAK bisa ditulis lewat connector, dan
+  `build.gradle.kts` TIDAK disentuh. Tanpa langkah itu build tetap
+  berhasil (ikon bawaan Flutter); dengan langkah itu ikon launcher adalah
+  logo yayasan. Adaptive icon XML yang sempat dibuat dihapus — `flutter
+  create` TIDAK membuatnya lagi (diuji di proyek scratch), jadi launcher
+  memakai PNG `ic_launcher.png` apa adanya (tanpa risiko terpotong
+  masking lingkaran).
 - **DATA CONTOH — "Hapus data contoh" sudah ada, kini dirapikan.** Fitur
   Pengaturan → "Hapus data contoh" (confirmDialog Ya/Tidak →
   `clearSeedData`) sudah ada sejak lama: hanya menghapus baris `is_seed=1`
@@ -73,11 +77,39 @@ SQLite lokal adalah sumber data utama Phase 1.
   rumus saldo awal, instalasi baru kosong) dan
   `test/yafi_v124_supabase_test.dart` (validasi config, restUrl, payload,
   sync tanpa config → notConfigured).
-- **BUILD APK run #__ (diisi koordinator setelah verifikasi).**
-- **BELUM TERBUKTI (menunggu user):** ikon launcher baru tampil di HP
-  (launcher Android bisa memakai cache ikon lama — bila ikon tidak berubah,
-  hapus cache launcher / restart HP); "Hapus data contoh" + saldo awal di
-  perangkat nyata; Supabase menunggu URL + anon key dari user.
+- **BUILD APK run #95: completed success** (head `ba7327ec`, 00:20:01–
+  00:24:32 UTC 2026-12-10, ±4,5 menit), artifact `yayasan-finance-apk`
+  28.420.352 byte (27,1 MB), aktif. Link:
+  https://github.com/takterbatas/yayasan-finance-android/actions/runs/48438761476
+  — PERHATIAN: run ini membangun commit `ba7327ec` yang masih memakai
+  logo YaFi flat (sebelum koreksi pilihan logo user); build koreksi logo
+  menyusul sebagai run berikutnya. 6 commit hapus file logo YaFi
+  (`b0b91ab`…`92f36f9`) sudah masuk; commit koreksi logo + b64 yayasan
+  menyusul di bawah run berikutnya.
+- **BELUM TERBUKTI (menunggu user):** ikon launcher logo yayasan tampil
+  di HP — HANYA setelah user menempel langkah decode YAML di bawah ke
+  workflow (build berikutnya memakai logo yayasan; launcher Android bisa
+  memakai cache ikon lama — bila ikon tidak berubah, hapus cache launcher
+  / restart HP); "Hapus data contoh" + saldo awal di perangkat nyata;
+  Supabase menunggu URL + anon key dari user.
+
+### Langkah manual user — tempel ke `.github/workflows/build-apk.yml`
+
+Tempel blok ini **tepat sebelum** komentar `# Build dengan retry` (langkah
+build APK), lewat GitHub web → repo → `.github/workflows/build-apk.yml` →
+Edit (tombol pensil) → Commit changes:
+
+```yaml
+      # Ikon launcher logo Yayasan Darul Fiqhi Abadi (v1.2.4): file PNG
+      # biner tidak bisa di-push lewat GitHub — logo disimpan sebagai
+      # base64 teks di android/yayasan_logo.b64, lalu di-decode di runner
+      # menimpa ikon bawaan Flutter di tiap folder mipmap. Tanpa langkah
+      # ini build tetap berhasil (ikon bawaan Flutter); dengan langkah ini
+      # ikon launcher adalah logo yayasan.
+      - run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do base64 -d android/yayasan_logo.b64 > android/app/src/main/res/mipmap-$d/ic_launcher.png; done
+          ls -l android/app/src/main/res/mipmap-*/ic_launcher.png
+```
 
 ## ✅ v1.2.3+15 — Sidik jari: MainActivity jadi FlutterFragmentActivity
 

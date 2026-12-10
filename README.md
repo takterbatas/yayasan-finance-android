@@ -137,9 +137,13 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
-**v1.2.4 (build 16)** — `id.takterbatas.yayasanfinance`. Logo YaFi flat jadi
-ikon launcher (adaptive icon) + logo splash/login/drawer (emblem disiapkan
-sebagai cadangan); "Hapus data contoh" dirapikan (bug hapus jurnal reversal
+**v1.2.4 (build 16)** — `id.takterbatas.yayasanfinance`. Logo aplikasi =
+logo Yayasan Darul Fiqhi Abadi ("Logo Darul Fiqhi saja", keputusan user
+2026-12-10 — logo YaFi YF tidak dipakai): splash/login/drawer memakai
+logo yayasan, dan ikon launcher memakai logo yayasan lewat file
+`android/yayasan_logo.b64` + langkah decode di workflow yang ditempel
+manual oleh user (tanpa langkah itu build tetap berhasil dengan ikon
+bawaan); "Hapus data contoh" dirapikan (bug hapus jurnal reversal
 user diperbaiki); saldo awal per unit (DB v6) — saldo unit = saldo awal +
 pemasukan − pengeluaran, global kini sama dengan Saldo Dashboard; seeding
 transaksi contoh dihentikan untuk instalasi baru (database baru mulai

@@ -95,7 +95,7 @@ class _AppDrawer extends StatelessWidget {
         DrawerHeader(
           decoration: const BoxDecoration(color: AppColors.navy),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const YaFiLogo(size: 56),
+            const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
             Text('v1.2.4 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
