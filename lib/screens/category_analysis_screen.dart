@@ -19,7 +19,7 @@ import 'dart:io';
 /// Export PDF.
 ///
 /// v1.3.1 — LAPORAN PER UNIT (drill-down, diminta user 2026-12-10):
-/// Beranda → Saldo per Unit → ketuk unit → halaman ini dengan unit itu
+/// halaman Unit/Lembaga → ketuk unit → halaman ini dengan unit itu
 /// (`initialUnit`); ketuk kategori → Rincian Transaksi unit + kategori itu.
 /// Unit bisa diganti dari panel Filter atau dihapus (chip ✕) ke semua unit.
 ///
@@ -92,8 +92,8 @@ class _CategoryAnalysisScreenState extends State<CategoryAnalysisScreen> {
   int _semester = 1;
   String _type = 'pemasukan';
   /// Unit yang sedang dilihat (v1.3.1): 'Semua' = semua unit; selain itu
-  /// nama unit persis — dari `initialUnit` (ketuk unit di Saldo per Unit)
-  /// atau dari panel Filter.
+  /// nama unit persis — dari `initialUnit` (ketuk unit di halaman
+  /// Unit/Lembaga) atau dari panel Filter.
   late String _unit;
   /// Urutan: 'nominal-desc' | 'nominal-asc' | 'nama-az' (koreksi desain
   /// urutkan 2026-12-09: satu tombol ⇅ Urutkan + menu dropdown).

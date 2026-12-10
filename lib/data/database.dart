@@ -694,7 +694,7 @@ class AppDb {
     // v1.2.4: saldo global = saldo rekening + saldo awal unit. Saldo awal
     // unit adalah dana yang sudah dimiliki unit sebelum pencatatan di
     // aplikasi (belum tercermin di saldo rekening) — tanpa ini, Saldo
-    // Dashboard tidak sama dengan Global di Saldo per Unit begitu saldo
+    // Dashboard tidak sama dengan Global di halaman Unit/Lembaga begitu saldo
     // awal unit diisi. JANGAN mencatat dana yang sama juga sebagai saldo
     // awal rekening (akan terhitung ganda).
     final unitOpen = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM master_units WHERE active=1');

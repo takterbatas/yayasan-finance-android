@@ -1,7 +1,7 @@
 name: yayasan_finance
 description: "DaFin — Sistem Informasi Manajemen Keuangan Yayasan Darul Fiqhi Abadi (offline dulu, SQLite lokal). Transparan, Akuntabel, Profesional."
 publish_to: "none"
-version: 1.3.4+23
+version: 1.3.5+24
 
 environment:
   sdk: ^3.5.0
@@ -39,7 +39,7 @@ dependencies:
   flutter_local_notifications: 20.1.0
   # Pengingat harian v1.3.4 (zonedSchedule): zona waktu perangkat.
   # HANYA paket `timezone` (pure Dart, tanpa kode Android) — paket
-  # `flutter_timezone` SENGAJA TIDAK dipakai: buildscript Android-nya
+  # pembaca zona perangkat SENGAJA TIDAK dipakai: buildscript Android-nya
   # masih AGP 7.3.0 + Kotlin 1.7.10 dan dicurigai merusak Build APK di
   # Gradle 8.7 (run pertama v1.3.4 gagal di langkah build). Zona
   # penjadwalan di-hardcode Asia/Jakarta (WIB) — sesuai permintaan user

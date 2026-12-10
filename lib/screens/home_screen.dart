@@ -104,7 +104,7 @@ class _AppDrawer extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                const Text('v1.3.4 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                const Text('v1.3.5 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
             ]),
             const SizedBox(height: 12),
@@ -182,7 +182,6 @@ class _DashboardTabState extends State<DashboardTab> {
   late Future<List<Tx>> _latest;
   late Future<String> _org;
   late Future<({int receivable, int payable, int dueSoon})> _extra;
-  late Future<({List<UnitBalance> units, int total, int opening, int global})> _unitBalances;
 
   @override
   void initState() {
@@ -213,7 +212,6 @@ class _DashboardTabState extends State<DashboardTab> {
     _latest = repo.listTransactions();
     _org = repo.orgName();
     _extra = repo.summaryExtra();
-    _unitBalances = repo.unitBalances();
   }
 
   Future<void> _refresh() async {
@@ -237,7 +235,7 @@ class _DashboardTabState extends State<DashboardTab> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder(
-          future: Future.wait([_summary, _monthly, _latest, _org, _extra, _unitBalances]),
+          future: Future.wait([_summary, _monthly, _latest, _org, _extra]),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
               return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 112), children: const [
@@ -247,8 +245,6 @@ class _DashboardTabState extends State<DashboardTab> {
                 SizedBox(height: 12),
                 SkeletonBox(width: double.infinity, height: 80, radius: 14),
                 SizedBox(height: 16),
-                SkeletonBox(width: double.infinity, height: 200, radius: 14),
-                SizedBox(height: 12),
                 SkeletonList(rows: 3),
               ]);
             }
@@ -271,9 +267,6 @@ class _DashboardTabState extends State<DashboardTab> {
             final latest = (snap.data![2] as List<Tx>).take(5).toList();
             final org = snap.data![3] as String;
             final extra = snap.data![4] as ({int receivable, int payable, int dueSoon});
-            final ub = snap.data![5] as ({List<UnitBalance> units, int total, int opening, int global});
-            // v1.3.3: baris unit diurutkan saldo terbesar → terkecil.
-            final sortedUnits = sortUnitsByBalanceDesc(ub.units);
             // Grafik: 6 bulan terakhir s.d. bulan berjalan di tahun ini.
             final now = DateTime.now();
             final endIdx = now.month; // eksklusif: monthly[0..11] = Jan..Des
@@ -306,92 +299,30 @@ class _DashboardTabState extends State<DashboardTab> {
                 Expanded(child: _sumCard(context, 'Total Pengeluaran', s.expense, AppColors.error, Icons.arrow_upward, false)),
               ]),
               const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(14)),
-                child: Row(children: [
-                  const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 30),
-                  const SizedBox(width: 12),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(formatRp(s.balance), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                    const Text('Saldo Saat Ini', style: TextStyle(color: Colors.white70)),
-                  ]),
-                  const Spacer(),
-                ]),
-              ),
-              const SizedBox(height: 16),
-              // Saldo per Unit (v1.0.9): pemasukan − pengeluaran yang sudah
-              // tercatat, per lembaga. Unit bersaldo 0 tetap tampil.
-              // Saldo Global = jumlah saldo semua unit (+ saldo awal rekening)
-              // dan SAMA dengan 'Saldo Saat Ini' di atas — keduanya dari
-              // transaksi Tercatat yang sama.
-              // v1.1.0: daftar unit DILIPAT (ExpansionTile) supaya Dashboard
-              // tidak jadi satu scroll panjang — total global tetap terlihat.
-              Card(
-                child: ExpansionTile(
-                  leading: const Icon(Icons.account_balance_outlined, color: AppColors.primary, size: 20),
-                  title: const Text('Saldo per Unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  subtitle: const Text('Ketuk unit untuk melihat pemasukan & pengeluaran per kategori.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                  trailing: Text('Global: ${formatRp(ub.global)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                      child: Column(children: [
-                        // v1.3.1 — LAPORAN PER UNIT: ketuk unit → Analisis
-                        // Kategori unit itu (pemasukan/pengeluaran per
-                        // kategori). Touch target min 48dp (DESIGN_STANDARDS).
-                        // v1.3.3 — BAR + PERSENTASE: tiap baris punya bar
-                        // horizontal (panjang = pangsa terhadap Saldo Global)
-                        // + persen di samping nominal; urut terbesar → terkecil.
-                        ...sortedUnits.map((u) {
-                          final share = unitShare(u.balance, ub.global);
-                          return Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () => Navigator.pushNamed(context, '/category-analysis', arguments: u.unit),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Row(children: [
-                                    Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 14))),
-                                    Text(formatRp(u.balance),
-                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
-                                            color: u.balance < 0 ? AppColors.error : AppColors.ink)),
-                                    const SizedBox(width: 8),
-                                    SizedBox(
-                                      width: 52,
-                                      child: Text(formatSharePercent(share),
-                                          textAlign: TextAlign.right,
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
-                                  ]),
-                                  const SizedBox(height: 6),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(3),
-                                    child: LinearProgressIndicator(
-                                      value: share,
-                                      minHeight: 6,
-                                      backgroundColor: AppColors.border,
-                                      valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-                                    ),
-                                  ),
-                                ]),
-                              ),
-                            ),
-                          );
-                        }),
-                        const Divider(height: 16),
-                        Row(children: [
-                          const Expanded(child: Text('Saldo Global Yayasan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
-                          Text(formatRp(ub.global), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary)),
-                        ]),
-                      ]),
-                    ),
-                  ],
+              // v1.3.5: kartu biru Saldo Global bisa diketuk → halaman
+              // Unit/Lembaga (ganti section "Saldo per Unit" di Beranda
+              // yang dihapus — Beranda jadi lebih ringkas). Ink dipakai
+              // supaya ripple terlihat di atas latar biru.
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => Navigator.pushNamed(context, '/units'),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Ink(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(14)),
+                    child: Row(children: [
+                      const Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(formatRp(s.balance), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                        const Text('Saldo Saat Ini', style: TextStyle(color: Colors.white70)),
+                        const Text('Ketuk untuk rincian per unit', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      ])),
+                      const Icon(Icons.chevron_right, color: Colors.white, size: 24),
+                    ]),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -444,7 +375,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('DaFin v1.3.3 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.5 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

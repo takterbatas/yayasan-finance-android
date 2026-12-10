@@ -25,6 +25,7 @@ import 'screens/payables_screen.dart';
 import 'screens/receivables_screen.dart';
 import 'screens/relink_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/units_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,7 @@ class YayasanFinanceApp extends StatelessWidget {
         '/audit-log': (_) => const AuditLogScreen(),
         '/notifications': (_) => const NotificationsScreen(),
         '/users': (_) => const UsersScreen(),
+        '/units': (_) => const UnitsScreen(),
         '/profile': (_) => const ProfileScreen(),
         '/change-password': (_) => const ChangePasswordScreen(),
         '/security': (_) => const SecurityScreen(),
@@ -81,7 +83,8 @@ class YayasanFinanceApp extends StatelessWidget {
       onGenerateRoute: (settings) {
         if (settings.name == '/category-analysis') {
           // v1.3.1: halaman Analisis Kategori menerima nama unit (String)
-          // — dipakai saat ketuk unit di Saldo per Unit; tanpa argumen =
+          // — dipakai saat ketuk unit di halaman Unit/Lembaga (v1.3.5;
+          // sebelumnya di section Saldo per Unit Beranda); tanpa argumen =
           // semua unit. Pola sama seperti '/transactions' di bawah.
           final unit = categoryAnalysisUnitArg(settings.arguments);
           return MaterialPageRoute(builder: (_) => CategoryAnalysisScreen(initialUnit: unit));

@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.4+23 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.5+24 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,13 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.5+24 — Beranda ringkas: kartu Saldo Global → halaman Unit/Lembaga (ide user 2026-12-10 18:45 WIB, agar lebih efektif dan efisien)
+
+- **PERMINTAAN.** "Nggak perlu ada lagi [section Saldo per Unit] cukup klik card biru Saldo Global saat ini.. Maka diarahkan ke halaman Unit/Lembaga."
+- **PERUBAHAN.** (1) Section "Saldo per Unit" (ExpansionTile + daftar unit) DIHAPUS dari Beranda — Beranda jadi lebih ringkas. (2) Kartu biru "Saldo Saat Ini" (Saldo Global) bisa diketuk (InkWell, petunjuk "Ketuk untuk rincian per unit" + chevron; desain biru tetap sama) → halaman baru "Unit / Lembaga" (route '/units', halaman penuh + AppBar). (3) Halaman Unit/Lembaga memakai ulang desain v1.3.3: Saldo Global di atas, daftar semua unit dengan saldo + bar horizontal + % pangsa Global, urut terbesar → terkecil (helper `unitShare`/`formatSharePercent`/`sortUnitsByBalanceDesc`); ketuk unit → Analisis Kategori unit itu (drill-down v1.3.1); Global 0 → semua 0%, saldo negatif → bar 0. (4) Alur lain tidak berubah: kartu Pemasukan/Pengeluaran → Rincian tetap; drill-down unit → kategori → transaksi tetap jalan.
+- **FILE.** Baru: `lib/screens/units_screen.dart` (+ fungsi murni `unitsPageRows` untuk test). Diubah: `lib/screens/home_screen.dart` (hapus section + `_unitBalances`; kartu biru jadi InkWell), `lib/main.dart` (route '/units'), `pubspec.yaml` (1.3.5+24), string versi (login/pengaturan/Beranda/drawer/Tentang), `README.md`, `IMPLEMENTATION_STATUS.md`. Test baru: `test/yafi_v135_test.dart`.
+- **VERIFIKASI.** `flutter analyze` 0 error (120 info/warning yang sudah ada sebelumnya); `flutter test` 271/271 hijau (265 lama + 6 baru di `test/yafi_v135_test.dart`: `unitsPageRows` urut/pangsa/kasus tepi + widget halaman Unit/Lembaga + widget Beranda tanpa section). **REBASE + PUSH (2026-12-10):** kode dibuat di atas d90612c7, lalu di-rebase ke atas c69d8d74 (v1.3.4+23, Build APK HIJAU run 48553198972) — desugaring 2.1.5 + tanpa flutter_timezone dipertahankan; komentar usang soal desugar 2.0.4 di build.gradle.kts diperbaiki. Belum diuji live di HP (cek: Beranda tanpa section; ketuk kartu biru → halaman Unit/Lembaga; ketuk unit → Analisis Kategori).
 
 ## ✅ BARU di v1.3.4+23 — Notifikasi lokal sistem + pengingat harian Bendahara (diminta user 2026-12-10 18:04 + 18:10 WIB)
 
@@ -37,7 +44,12 @@ dikerjakan.
   Versi 2.0.4 dipilih (bukan 2.1.5): 2.1.x butuh R8 yang lebih baru
   (AGP 8.4+, gagal di AGP <=8.2 menurut Issue Tracker Google) sementara
   proyek memakai AGP 8.3.0; dokumentasi resmi Android merekomendasikan
-  lini 2.0.x untuk AGP 7.4+.
+  lini 2.0.x untuk AGP 7.4+. **Koreksi run #118 (commit 97d26ccf):**
+  build gagal lagi karena plugin menuntut desugar_jdk_libs >= 2.1.4
+  ("requires desugar_jdk_libs version to be 2.1.4 or above... currently
+  2.0.4") — versi dinaikkan ke 2.1.5 (commit c69d8d74), Build APK run
+  48553198972 HIJAU. Komentar usang soal 2.0.4 di build.gradle.kts
+  diperbaiki di v1.3.5.
 - **PEMICU (semua juga dicatat ke tabel notifications dalam aplikasi).**
   Hasil sinkronisasi: berhasil ("Terkirim: n • Diterima: n") dan gagal
   (alasan singkat) — sistem selalu; dalam aplikasi hanya bila manual

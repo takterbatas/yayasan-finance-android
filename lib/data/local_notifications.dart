@@ -366,7 +366,7 @@ class LocalNotifications {
   /// Siapkan zona waktu lokal untuk penjadwalan (pengingat harian).
   /// Zona di-hardcode Asia/Jakarta (WIB) — sesuai permintaan user
   /// ("default 08:00 WIB") dan lokasi yayasan di Lamongan. Alasan
-  /// teknis: paket `flutter_timezone` (pembaca zona HP) SENGAJA tidak
+  /// teknis: paket pembaca zona HP SENGAJA tidak
   /// dipakai karena buildscript Android-nya masih AGP 7.3.0 + Kotlin
   /// 1.7.10 dan dicurigai merusak Build APK di Gradle 8.7 (run pertama
   /// v1.3.4 gagal di langkah build). Konsekuensi jujur: bila HP dipakai

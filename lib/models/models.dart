@@ -341,7 +341,8 @@ List<UnitBalance> unitBalancesFromRows(
 }
 
 /// Urutkan saldo per unit dari TERBESAR ke terkecil (v1.3.3, tampilan
-/// "Saldo per Unit" di Beranda): unit bersaldo 0 ke bawah. Mengembalikan
+/// halaman "Unit / Lembaga" — dulu "Saldo per Unit" di Beranda sampai
+/// v1.3.4): unit bersaldo 0 ke bawah. Mengembalikan
 /// salinan baru — daftar asal tidak diubah.
 List<UnitBalance> sortUnitsByBalanceDesc(List<UnitBalance> units) {
   final sorted = [...units];
