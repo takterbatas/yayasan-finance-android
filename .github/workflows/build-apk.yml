@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Izin untuk membuat GitHub Release (v1.3.9).
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -46,6 +50,18 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
+      # Ikon launcher logo Yayasan Darul Fiqhi Abadi (v1.2.4, diperbaiki
+      # v1.3.9): file PNG biner tidak bisa di-push lewat GitHub — logo
+      # disimpan sebagai base64 teks di android/yayasan_logo.b64, lalu
+      # di-decode di runner menimpa ikon bawaan Flutter di tiap folder
+      # mipmap. Hapus juga ikon adaptif (mipmap-anydpi-v26): di API 26+
+      # file itu menimpa PNG, dan `flutter create` membuatnya ulang tiap
+      # build — tanpa file itu launcher memakai PNG logo yayasan di
+      # semua versi Android.
+      - run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do base64 -d android/yayasan_logo.b64 > android/app/src/main/res/mipmap-$d/ic_launcher.png; done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          ls -l android/app/src/main/res/mipmap-*/ic_launcher.png
       # Build dengan retry: kalau Maven Central 429, tunggu 60 detik
       # lalu coba lagi, sampai 3 kali.
       - run: |
@@ -56,6 +72,23 @@ jobs:
             sleep 60
           done
           test -f build/app/outputs/flutter-apk/app-release.apk
+      # Terbitkan APK ke GitHub Release (v1.3.9): supaya aplikasi bisa
+      # mengunduh update langsung dari GitHub, tanpa upload manual ke
+      # Google Drive. Tag = versi pubspec (v1.3.8, v1.3.9, ...). Bila
+      # Release untuk versi itu sudah ada (push perbaikan), asset lama
+      # ditimpa (--clobber).
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | sed 's/^version: *//;s/+.*//')
+          TAG="v$VER"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" --title "DaFin v$VER" --notes "APK DaFin v$VER — unduh langsung dari aplikasi (Pengaturan → Versi Aplikasi)." "$APK"
+          fi
       - uses: actions/upload-artifact@v5
         with:
           name: yayasan-finance-apk
