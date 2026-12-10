@@ -504,7 +504,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('DaFin v1.3.1 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('DaFin v1.3.2 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }

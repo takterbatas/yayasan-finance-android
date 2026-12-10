@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.1+20 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.2+21 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,44 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.2+21 — Hapus kartu akun demo + pesan jelas saat provider Email dimatikan (disetujui user 2026-12-10 17:19 WIB)
+
+- **KARTU DEMO DIHAPUS.** `lib/screens/login_screen.dart`: kartu
+  "Akun demo — ketuk untuk mengisi" beserta daftar admin/admin123,
+  bendahara/bendahara123, ketua/ketua123, auditor/auditor123 dan logika
+  ketuk-untuk-mengisi (`demoAccounts`, `_fillDemo`) dihapus — kata sandi
+  tidak lagi terpampang di layar login. Akun demo-nya SENDIRI tetap ada
+  di database (hanya tampilannya yang dihapus). Pesan error login
+  menjadi 'Username atau password salah.' (tanpa "Coba akun demo di
+  bawah"). Layar login tetap rapi: tombol Masuk → "Lupa Password?" →
+  footer.
+- **PESAN JELAS `email_provider_disabled`.** Diagnosis 2026-12-10:
+  GoTrue mengembalikan `email_provider_disabled` ("Email signups are
+  disabled" HTTP 400 / "Email logins are disabled" HTTP 422) saat
+  provider Email di Supabase Auth dimatikan, tapi pemetaan error tidak
+  mengenalinya — jatuh ke pesan generik "Gagal menghubungi layanan
+  login Supabase (HTTP 400)". `lib/data/supabase_auth.dart`: outcome
+  baru `AuthOutcome.emailProviderDisabled` + pemetaan di
+  `_resultFromAuthResponse` (cocok `error_code` ATAU pesan, status
+  400/401/422) dengan pesan: 'Layanan login email dimatikan di
+  Supabase: nyalakan provider Email di Authentication → Providers →
+  Email (dan pastikan "Confirm email" tetap mati), lalu masuk lagi.'
+  Alur `linkOnLogin`/`registerUser`/`relink` short-circuit ke pesan
+  itu (tidak ada percobaan sign-up sia-sia setelah sign-in gagal).
+- **VERSI.** pubspec `1.3.2+21`; string versi di login/pengaturan/
+  Beranda/Tentang → v1.3.2. Nama aplikasi tetap DaFin.
+- **VERIFIKASI.** `flutter analyze` 0 error; `flutter test` hijau
+  (208 lama + 5 baru `test/yafi_v132_test.dart`: sign-up 400, sign-in
+  422, pemetaan via pesan tanpa error_code, linkOnLogin failed +
+  status tetap unregistered, registerUser failed).
+- **SUDAH SELESAI OLEH USER (2026-12-10 17:23 WIB, sebelum v1.3.2
+  ter-push):** provider Email DINYALAKAN lagi (Confirm email tetap
+  mati), login kata sandi online, akun Auth terdaftar, sinkron
+  berhasil ("Ok sudah sinkron"). Migrasi v1.3.0 kini TERVERIFIKASI
+  LIVE: akun Auth per pengguna + sinkron JWT + anon diblokir bagian
+  23 + Confirm email off. Setelah install v1.3.2, sinkron tinggal
+  jalan seperti biasa — tidak ada lagi langkah dashboard.
 
 ## ✅ BARU di v1.3.1+20 — Laporan per Unit (drill-down, diminta user 2026-12-10 16:42 WIB)
 

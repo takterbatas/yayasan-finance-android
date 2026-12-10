@@ -29,13 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   String? _error;
 
-  static const demoAccounts = [
-    ('Super Admin', 'admin', 'admin123'),
-    ('Bendahara', 'bendahara', 'bendahara123'),
-    ('Ketua Yayasan', 'ketua', 'ketua123'),
-    ('Auditor (read-only)', 'auditor', 'auditor123'),
-  ];
-
   Future<void> _submit() async {
     if (_username.text.trim().isEmpty || _pass.text.isEmpty) {
       setState(() => _error = 'Username dan password wajib diisi.');
@@ -85,12 +78,8 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.pushReplacementNamed(context, '/home');
       }
     } else {
-      setState(() => _error = 'Username atau password salah. Coba akun demo di bawah.');
+      setState(() => _error = 'Username atau password salah.');
     }
-  }
-
-  void _fillDemo(String username, String pass) {
-    setState(() { _username.text = username; _pass.text = pass; _error = null; });
   }
 
   @override
@@ -146,35 +135,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             TextButton(style: TextButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => showSnack(context, 'Hubungi admin yayasan untuk reset password.'), child: const Text('Lupa Password?')),
-            Row(children: const [
-              Expanded(child: Divider()),
-              Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('atau', style: TextStyle(color: AppColors.muted))),
-              Expanded(child: Divider()),
-            ]),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Akun demo — ketuk untuk mengisi', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy)),
-                const SizedBox(height: 8),
-                for (final a in demoAccounts)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: InkWell(
-                      onTap: () => _fillDemo(a.$2, a.$3),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Text('${a.$1}: ${a.$2} / ${a.$3}', style: const TextStyle(fontSize: 14)),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('DaFin v1.3.1 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('DaFin v1.3.2 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

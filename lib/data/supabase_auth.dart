@@ -48,6 +48,10 @@ import 'supabase_config.dart';
 ///       (error `email_address_invalid`) — dengan "Confirm email" mati,
 ///       sign-up tidak mengirim email sehingga validator tidak berjalan
 ///       dan `@yafi.local` diterima.
+/// - Provider Email itu sendiri harus NYALA (toggle yang sama).
+///   Bila provider dimatikan, GoTrue menolak sign-up (HTTP 400) dan
+///   sign-in (HTTP 422) dengan `error_code: email_provider_disabled`
+///   — dipetakan ke pesan jelas di [_resultFromAuthResponse] (v1.3.2).
 
 /// Domain email sintetis untuk akun Auth (bukan domain nyata).
 const String kAuthEmailDomain = 'yafi.local';
@@ -166,6 +170,14 @@ enum AuthOutcome {
   /// Sign-up berhasil tapi TIDAK mengembalikan sesi — "Confirm email"
   /// masih aktif di dashboard Supabase (lihat header file ini).
   emailConfirmationRequired,
+
+  /// Provider Email DIMATIKAN di dashboard Supabase — GoTrue menolak
+  /// sign-up (HTTP 400 "Email signups are disabled") maupun sign-in
+  /// (HTTP 422 "Email logins are disabled") dengan
+  /// `error_code: email_provider_disabled`. Bukan salah kredensial dan
+  /// bukan soal "Confirm email" — providernya sendiri harus dinyalakan
+  /// (Authentication → Providers → Email).
+  emailProviderDisabled,
 
   /// Gagal jaringan / timeout — bukan salah kredensial; coba lagi nanti.
   networkError,
@@ -540,6 +552,27 @@ class SupabaseAuth {
         ),
       );
     }
+    if (response.statusCode == 400 ||
+        response.statusCode == 401 ||
+        response.statusCode == 422) {
+      if (code == 'email_provider_disabled' ||
+          msgLower.contains('email_provider_disabled') ||
+          msgLower.contains('email signups are disabled') ||
+          msgLower.contains('email logins are disabled')) {
+        // v1.3.2 — provider Email DIMATIKAN di dashboard Supabase
+        // (bukan "Confirm email" yang aktif): sign-up ditolak HTTP 400
+        // "Email signups are disabled", sign-in ditolak HTTP 422
+        // "Email logins are disabled". Tanpa pemetaan ini, jawaban
+        // jatuh ke pesan generik "Gagal menghubungi layanan login
+        // Supabase (HTTP 400)" dan penyebabnya tidak ketahuan.
+        return const AuthResult(
+          outcome: AuthOutcome.emailProviderDisabled,
+          message:
+              'Layanan login email dimatikan di Supabase: nyalakan provider Email di Authentication → Providers → Email (dan pastikan "Confirm email" tetap mati), lalu masuk lagi.',
+          code: 'email_provider_disabled',
+        );
+      }
+    }
     if (response.statusCode == 400 || response.statusCode == 401) {
       if (code == 'invalid_grant' ||
           msgLower.contains('invalid login credentials')) {
@@ -691,6 +724,11 @@ class SupabaseAuthLink {
           LinkOutcome.failed,
           'Akun sinkronisasi belum aktif: matikan "Confirm email" di pengaturan Auth Supabase.');
     }
+    if (signIn.outcome == AuthOutcome.emailProviderDisabled) {
+      // v1.3.2 — provider Email dimatikan: percobaan sign-up di bawah
+      // pasti gagal juga; langsung sampaikan penyebabnya.
+      return LinkResult(LinkOutcome.failed, signIn.message);
+    }
     // 2) Sign-in gagal karena kredensial.
     if (status == AuthLinkStatus.registered ||
         status == AuthLinkStatus.outOfSync) {
@@ -729,6 +767,9 @@ class SupabaseAuthLink {
           LinkOutcome.failed,
           'Akun sinkronisasi belum aktif: matikan "Confirm email" di pengaturan Auth Supabase.');
     }
+    if (signUp.outcome == AuthOutcome.emailProviderDisabled) {
+      return LinkResult(LinkOutcome.failed, signUp.message);
+    }
     return LinkResult(
         LinkOutcome.failed, signUp.message.isNotEmpty ? signUp.message : 'Gagal menghubungkan akun sinkronisasi.');
   }
@@ -763,6 +804,9 @@ class SupabaseAuthLink {
       return const LinkResult(
           LinkOutcome.failed,
           'Akun Supabase belum aktif: matikan "Confirm email" di pengaturan Auth Supabase.');
+    }
+    if (signUp.outcome == AuthOutcome.emailProviderDisabled) {
+      return LinkResult(LinkOutcome.failed, signUp.message);
     }
     return LinkResult(
         LinkOutcome.failed, signUp.message.isNotEmpty ? signUp.message : 'Gagal mendaftarkan akun Supabase.');
@@ -809,6 +853,9 @@ class SupabaseAuthLink {
         return const LinkResult(
             LinkOutcome.failed,
             'Akun sinkronisasi belum aktif: matikan "Confirm email" di pengaturan Auth Supabase.');
+      }
+      if (signIn.outcome == AuthOutcome.emailProviderDisabled) {
+        return LinkResult(LinkOutcome.failed, signIn.message);
       }
       return const LinkResult(
           LinkOutcome.failed, 'Kata sandi sinkronisasi lama salah.');
