@@ -86,6 +86,15 @@ terverifikasi**.
   bila denied, flag sudah-diminta, channel di-mock, tanpa channel →
   notApplicable tanpa throw).
   `flutter analyze`: 0 error; `flutter test`: 166/166 hijau.
+- **BUILD APK run #106: completed success** (head `3b181ff9`,
+  04:53:58–04:59:35 UTC 2026-12-10, ±5 mnt 37 dtk), artifact
+  `yayasan-finance-apk` 28.899.621 byte (27,6 MB), aktif. Push perbaikan:
+  commit `3b181ff9` (6 file: pubspec tanpa `permission_handler`,
+  `MainActivity.kt` MethodChannel `yafi/notification_permission`).
+  Sidik jari APK dari log run #106 harus
+  `42:D9:F0:55:2F:AF:9E:E4:60:1D:26:99:2A:38:59:B9:D1:5D:18:23:65:BB:57:14:A2:32:65:B5:2E:E1:DD:E7`;
+  install v1.2.6 menimpa tanpa uninstall; uji: "Tes koneksi" →
+  "Server terjangkau", "Sinkronkan sekarang" berhasil.
 
 ## ✅ BARU di v1.2.5+17 — Sinkronisasi Supabase aktif
 
