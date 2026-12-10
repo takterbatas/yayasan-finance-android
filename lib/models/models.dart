@@ -340,6 +340,34 @@ List<UnitBalance> unitBalancesFromRows(
   return out;
 }
 
+/// Urutkan saldo per unit dari TERBESAR ke terkecil (v1.3.3, tampilan
+/// "Saldo per Unit" di Beranda): unit bersaldo 0 ke bawah. Mengembalikan
+/// salinan baru — daftar asal tidak diubah.
+List<UnitBalance> sortUnitsByBalanceDesc(List<UnitBalance> units) {
+  final sorted = [...units];
+  sorted.sort((a, b) => b.balance.compareTo(a.balance));
+  return sorted;
+}
+
+/// Pangsa saldo satu unit terhadap Saldo Global (v1.3.3), 0.0–1.0.
+/// Dipakai panjang bar + persentase tiap baris unit — keduanya SELARAS
+/// (bar sepanjang pangsa, persen menampilkan pangsa yang sama).
+/// - Saldo Global <= 0 → 0.0 (tidak ada pembagian nol; bila global
+///   negatif, pangsa tidak bermakna).
+/// - Saldo unit <= 0 → 0.0 (bar kosong; persen tampil 0,0% — konsisten
+///   dengan bar, tidak menampilkan persen negatif yang membingungkan).
+/// - Selain itu saldo/global, dijepit maks 1.0 (bila unit lain negatif,
+///   satu unit bisa melebihi global).
+double unitShare(int unitBalance, int globalBalance) {
+  if (globalBalance <= 0 || unitBalance <= 0) return 0.0;
+  return (unitBalance / globalBalance).clamp(0.0, 1.0);
+}
+
+/// Label persentase pangsa (v1.3.3): 0.70747 → "70,7%" (koma desimal
+/// Indonesia, 1 angka desimal).
+String formatSharePercent(double share) =>
+    '${(share * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
+
 /// Validasi jurnal double-entry: total debit HARUS sama dengan total kredit.
 bool isJournalBalanced(List<({int debit, int credit})> lines) {
   var d = 0, c = 0;

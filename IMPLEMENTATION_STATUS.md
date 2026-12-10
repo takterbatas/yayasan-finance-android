@@ -45,15 +45,33 @@ dikerjakan.
   DB → pakai data sesi (foto tampil inisial), perilaku offline sama.
 - **VERSI.** pubspec `1.3.3+22`; string versi di login/pengaturan/
   Beranda/Tentang/drawer → v1.3.3. Nama aplikasi tetap DaFin.
+- **BAR + PERSEN + URUTAN DI SALDO PER UNIT (tambahan 2026-12-10
+  17:58 WIB).** Tiap baris unit di Beranda kini punya bar horizontal
+  tipis (biru primer, `LinearProgressIndicator`) di bawah nama/saldo
+  + persentase pangsa terhadap Saldo Global di samping nominal
+  (mis. Putra Rp 6.892.000 ≈ 70,7%, Putri Rp 2.850.000 ≈ 29,3% dari
+  Global Rp 9.742.000) — panjang bar SELARAS dengan persennya
+  (`unitShare` dipakai keduanya). Baris diurutkan saldo TERBESAR →
+  TERKECIL (saldo 0 ke bawah). Baris tetap bisa diketuk (InkWell +
+  chevron → drill-down Analisis Kategori unit itu, v1.3.1); baris
+  "Saldo Global Yayasan" tetap sebagai total di bawah. Kasus tepi:
+  Global 0/negatif → semua 0,0% + bar kosong (tanpa bagi nol); saldo
+  unit negatif → bar 0 + persen 0,0% (konsisten, bukan persen
+  negatif); satu unit melebihi global (unit lain negatif) → pangsa
+  dijepit 1,0. Logika murni di `models.dart`
+  (`sortUnitsByBalanceDesc`, `unitShare`, `formatSharePercent`).
 - **VERIFIKASI.** `flutter analyze` 0 error; `flutter test` hijau
-  (213 lama + 19 baru `test/yafi_v133_test.dart`: inisial, path foto
+  (213 lama + 27 baru `test/yafi_v133_test.dart`: inisial, path foto
   bisa dipakai/hilang, nama file + ekstensi, SQL + keputusan migrasi
-  v8, AppUser.photoPath, widget UserAvatar foto/inisial).
+  v8, AppUser.photoPath, widget UserAvatar foto/inisial, urut menurun,
+  pangsa + kasus tepi + label persen).
 - **HARUS DICEK DI HP (di luar jangkauan test):** upgrade DB v7→v8
   (kolom muncul, data lama utuh), pilih foto dari galeri lalu foto
   tampil di layar kunci + drawer + Profil Saya, ganti foto (file lama
   tertimpa), hapus foto (kembali ke inisial), buka-tutup aplikasi
-  (foto tetap tampil setelah restore sesi).
+  (foto tetap tampil setelah restore sesi), Saldo per Unit: baris
+  terurut besar → kecil, bar + persen selaras (Putra paling panjang),
+  ketuk unit tetap membuka Analisis Kategori unit itu.
 
 ## ✅ BARU di v1.3.2+21 — Hapus kartu akun demo + pesan jelas saat provider Email dimatikan (disetujui user 2026-12-10 17:19 WIB)
 

@@ -136,6 +136,72 @@ void main() {
     });
   });
 
+  group('Saldo per Unit — urut menurun + bar/persen (v1.3.3)', () {
+    UnitBalance row(String unit, int balance) =>
+        (unit: unit, income: 0, expense: 0, balance: balance);
+
+    test('urut terbesar → terkecil, saldo 0 ke bawah', () {
+      final sorted = sortUnitsByBalanceDesc([
+        row('MADIN', 0),
+        row('Pondok Pesantren Putra', 6892000),
+        row('MTs Al-Ihsan', 0),
+        row('Pondok Pesantren Putri', 2850000),
+      ]);
+      expect(
+        sorted.map((u) => u.unit).toList(),
+        ['Pondok Pesantren Putra', 'Pondok Pesantren Putri', 'MADIN', 'MTs Al-Ihsan'],
+      );
+      expect(sorted.map((u) => u.balance).toList(), [6892000, 2850000, 0, 0]);
+    });
+
+    test('daftar asal tidak diubah (salinan baru)', () {
+      final units = [row('A', 100), row('B', 500)];
+      final sorted = sortUnitsByBalanceDesc(units);
+      expect(sorted.first.unit, 'B');
+      expect(units.first.unit, 'A');
+    });
+
+    test('saldo negatif paling bawah', () {
+      final sorted = sortUnitsByBalanceDesc([row('A', -50000), row('B', 0), row('C', 1000)]);
+      expect(sorted.map((u) => u.unit).toList(), ['C', 'B', 'A']);
+    });
+
+    test('unitShare — pangsa terhadap Saldo Global', () {
+      // Data user: Putra 6.892.000 & Putri 2.850.000 dari Global 9.742.000.
+      expect(unitShare(6892000, 9742000), closeTo(0.7075, 0.0001));
+      expect(unitShare(2850000, 9742000), closeTo(0.2925, 0.0001));
+      expect(unitShare(9742000, 9742000), 1.0);
+      expect(unitShare(0, 9742000), 0.0);
+    });
+
+    test('unitShare — kasus tepi: global 0/negatif & saldo negatif → 0', () {
+      expect(unitShare(5000, 0), 0.0);
+      expect(unitShare(5000, -1000), 0.0);
+      expect(unitShare(-50000, 9742000), 0.0);
+      expect(unitShare(0, 0), 0.0);
+    });
+
+    test('unitShare — dijepit maks 1.0 bila satu unit melebihi global', () {
+      // Putra 10 jt, Putri -2 jt → global 8 jt; pangsa Putra 1,25 → 1,0.
+      expect(unitShare(10000000, 8000000), 1.0);
+    });
+
+    test('formatSharePercent — koma desimal Indonesia, 1 angka desimal', () {
+      expect(formatSharePercent(0.70747), '70,7%');
+      expect(formatSharePercent(0.29253), '29,3%');
+      expect(formatSharePercent(0.0), '0,0%');
+      expect(formatSharePercent(1.0), '100,0%');
+    });
+
+    test('bar selaras persen: pangsa Putra + Putri ≈ 100%', () {
+      final putra = unitShare(6892000, 9742000);
+      final putri = unitShare(2850000, 9742000);
+      expect(putra + putri, closeTo(1.0, 0.0001));
+      expect(formatSharePercent(putra), '70,7%');
+      expect(formatSharePercent(putri), '29,3%');
+    });
+  });
+
   group('UserAvatar — foto bila ada, inisial bila tidak', () {
     // PNG 1x1 transparan (valid, bisa di-decode FileImage).
     const png1x1Base64 =
