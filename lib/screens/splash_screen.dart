@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
+import '../data/database.dart';
+import '../data/local_notifications.dart';
 import '../data/pin_store.dart';
 import '../data/supabase_sync.dart';
 import '../providers/app_state.dart';
@@ -63,6 +65,19 @@ class _SplashScreenState extends State<SplashScreen> {
     // Fire-and-forget: tidak di-await (tidak menunda navigasi) dan
     // syncInBackground() tidak pernah throw.
     unawaited(SupabaseSync().syncInBackground());
+    // v1.3.4: pengingat laporan bulanan (minggu pertama bulan, sekali
+    // sebulan). Fire-and-forget; bila notifikasi sistem terkirim, catat
+    // juga ke tabel notifications dalam aplikasi.
+    unawaited(LocalNotifications.maybeShowMonthlyReportReminder()
+        .then((shown) async {
+      if (!shown) return;
+      try {
+        final c = monthlyReminderContent(now: DateTime.now());
+        await AppDb.instance.notify(c.title, c.body);
+      } catch (_) {
+        // Pencatatan dalam aplikasi gagal — notifikasi sistem sudah tampil.
+      }
+    }));
     await Future.delayed(const Duration(milliseconds: 1400));
     if (!mounted) return;
     final route = await resolveStartRoute(

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/logo.dart';
 import '../core/theme.dart';
+import '../data/local_notifications.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
@@ -101,7 +104,7 @@ class _AppDrawer extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                const Text('v1.3.3 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                const Text('v1.3.4 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
             ]),
             const SizedBox(height: 12),
@@ -185,6 +188,22 @@ class _DashboardTabState extends State<DashboardTab> {
   void initState() {
     super.initState();
     _load();
+    // v1.3.4: jadwalkan ulang pengingat harian Bendahara setiap kali
+    // aplikasi dibuka (Android menghapus jadwal saat HP restart).
+    // Hanya dijadwalkan bila peran pengguna adalah Bendahara; diam bila
+    // bukan / fitur dimatikan / izin belum diberikan.
+    unawaited(LocalNotifications.scheduleDailyReminder(
+      role: context.read<AppState>().user?.role,
+    ));
+    // v1.3.4: bila aplikasi dibuka lewat ketukan notifikasi sistem saat
+    // sesi masih terkunci, payload tersimpan sebagai pendingRoute — buka
+    // rute itu sekarang (pengguna sudah lolos kunci karena sudah di Beranda).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final route = LocalNotifications.consumePendingRoute();
+      if (route != null && mounted) {
+        Navigator.pushNamed(context, route);
+      }
+    });
   }
 
   void _load() {

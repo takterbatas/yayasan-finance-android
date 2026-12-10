@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/theme.dart';
+import 'data/local_notifications.dart';
 import 'models/models.dart';
 import 'providers/app_state.dart';
 import 'screens/audit_log_screen.dart';
@@ -25,8 +26,13 @@ import 'screens/receivables_screen.dart';
 import 'screens/relink_screen.dart';
 import 'screens/settings_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // v1.3.4: inisialisasi notifikasi lokal sistem (tidak meminta izin —
+  // izin tetap hanya lewat tombol "Aktifkan notifikasi"). init() tidak
+  // pernah throw; gagal inisialisasi = notifikasi sistem mati diam-diam,
+  // aplikasi tetap jalan.
+  await LocalNotifications.init();
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppState(),
@@ -44,6 +50,10 @@ class YayasanFinanceApp extends StatelessWidget {
       title: 'DaFin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      // v1.3.4: navigatorKey + observer untuk notifikasi lokal — ketukan
+      // notifikasi membuka rute tujuan (lihat local_notifications.dart).
+      navigatorKey: LocalNotifications.navigatorKey,
+      navigatorObservers: [LocalNotifications.routeObserver],
       initialRoute: '/',
       routes: {
         '/': (_) => const SplashScreen(),

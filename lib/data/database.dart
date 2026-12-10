@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import 'local_notifications.dart';
 
 /// 10 lembaga/unit Yayasan Darul Fiqhi Abadi (master data, v1.0.7).
 /// Dipakai seed master_units + tabel legacy organizational_units.
@@ -1551,6 +1553,14 @@ class AppDb {
         'Permintaan Perubahan', recordId: id, detail: txId);
     await notify('Permintaan ${action == 'edit' ? 'perubahan' : 'penghapusan'} ${tx.number}',
         '${by.name} mengajukan ${action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${tx.number}. Alasan: $cleanReason', txId: txId);
+    // v1.3.4: notifikasi SISTEM juga (muncul di bilah status; diam bila
+    // izin belum diberikan). Fire-and-forget, tidak pernah throw.
+    unawaited(LocalNotifications.showChangeRequestSubmitted(
+      action: action,
+      txNumber: tx.number,
+      byName: by.name,
+      reason: cleanReason,
+    ));
     return id;
   }
 
@@ -1599,6 +1609,15 @@ class AppDb {
     await notify('Permintaan ${cr.action == 'edit' ? 'perubahan' : 'penghapusan'} ${cr.txNumber} ${approve ? 'disetujui' : 'ditolak'}',
         'Admin ${by.name} ${approve ? 'menyetujui' : 'menolak'} permintaan ${cr.action == 'edit' ? 'perubahan' : 'penghapusan'} transaksi ${cr.txNumber} dari ${cr.requestedByName}.',
         txId: cr.txId);
+    // v1.3.4: notifikasi SISTEM juga (muncul di bilah status; diam bila
+    // izin belum diberikan). Fire-and-forget, tidak pernah throw.
+    unawaited(LocalNotifications.showChangeRequestDecided(
+      action: cr.action,
+      txNumber: cr.txNumber,
+      approved: approve,
+      decidedByName: by.name,
+      requestedByName: cr.requestedByName,
+    ));
   }
 
   /// Terapkan nilai baru dari permintaan edit yang disetujui (di DALAM

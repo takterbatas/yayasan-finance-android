@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 import 'database.dart';
+import 'local_notifications.dart';
 import 'supabase_auth.dart';
 import 'supabase_config.dart';
 
@@ -406,9 +407,62 @@ class SupabaseSync {
     return _auth.validSession(id);
   }
 
+  /// Beri tahu pengguna tentang hasil sinkronisasi (v1.3.4, notifikasi
+  /// lokal sistem + catatan dalam aplikasi). Aturan:
+  /// - notConfigured → diam (bukan kesalahan pengguna).
+  /// - notAuthenticated → hanya bila MANUAL (background diam, supaya
+  ///   auto-sync tidak berisik saat pengguna belum login online).
+  /// - error → selalu (sistem + dalam aplikasi).
+  /// - success → sistem selalu; dalam aplikasi hanya bila manual
+  ///   (auto-sync sukses tidak perlu memenuhi daftar notifikasi).
+  /// Tidak pernah throw.
+  Future<void> _notifySyncResult(SyncResult result,
+      {required bool background}) async {
+    try {
+      switch (result.status) {
+        case SyncStatus.notConfigured:
+          return;
+        case SyncStatus.notAuthenticated:
+          if (background) return;
+          await LocalNotifications.showSyncResult(
+            success: false,
+            pushed: 0,
+            pulled: 0,
+            shortMessage: result.message,
+          );
+          await AppDb.instance.notify(
+              'Belum masuk dengan akun sinkronisasi', result.message);
+          return;
+        case SyncStatus.error:
+          await LocalNotifications.showSyncResult(
+            success: false,
+            pushed: result.pushed,
+            pulled: result.pulled,
+            shortMessage: result.message,
+          );
+          await AppDb.instance.notify('Sinkronisasi gagal', result.message);
+          return;
+        case SyncStatus.success:
+          await LocalNotifications.showSyncResult(
+            success: true,
+            pushed: result.pushed,
+            pulled: result.pulled,
+            shortMessage: '',
+          );
+          if (!background) {
+            await AppDb.instance.notify('Sinkronisasi berhasil',
+                'Terkirim: ${result.pushed} • Diterima: ${result.pulled}.');
+          }
+          return;
+      }
+    } catch (_) {
+      // Notifikasi tidak boleh merusak hasil sinkronisasi.
+    }
+  }
+
   /// Jalankan sinkronisasi sekarang (push semua tabel, lalu pull semua
   /// tabel). Tidak pernah throw.
-  Future<SyncResult> syncNow() async {
+  Future<SyncResult> syncNow({bool background = false}) async {
     if (!_config.isValid) {
       return const SyncResult(
         status: SyncStatus.notConfigured,
@@ -428,6 +482,7 @@ class SupabaseSync {
       await _saveStatus(result,
           error: result.message,
           detail: 'Tidak ada sesi Supabase Auth yang berlaku.');
+      unawaited(_notifySyncResult(result, background: background));
       return result;
     }
     final headers = _headersFor(session.accessToken);
@@ -450,6 +505,7 @@ class SupabaseSync {
         pulled: pulled,
       );
       await _saveStatus(result, error: e.message, detail: e.detail);
+      unawaited(_notifySyncResult(result, background: background));
       return result;
     } catch (e) {
       // Pengaman terakhir: syncNow() tidak pernah throw apa pun.
@@ -464,6 +520,7 @@ class SupabaseSync {
         pulled: pulled,
       );
       await _saveStatus(result, error: message, detail: e.toString());
+      unawaited(_notifySyncResult(result, background: background));
       return result;
     }
     final result = SyncResult(
@@ -475,6 +532,7 @@ class SupabaseSync {
       lastSyncAt: DateTime.now(),
     );
     await _saveStatus(result);
+    unawaited(_notifySyncResult(result, background: background));
     return result;
   }
 
@@ -540,7 +598,7 @@ class SupabaseSync {
   /// Dipakai auto-sync saat aplikasi dibuka.
   Future<void> syncInBackground() async {
     try {
-      await syncNow();
+      await syncNow(background: true);
     } catch (_) {
       // syncNow() sendiri tidak pernah throw; pengaman ganda supaya
       // auto-sync tidak pernah menjatuhkan aplikasi.

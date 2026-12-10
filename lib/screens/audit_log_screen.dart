@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/theme.dart';
+import '../data/local_notifications.dart';
 import '../data/notification_permission.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
@@ -50,11 +51,63 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   NotificationPermissionStatus? _permStatus;
   bool _permBusy = false;
 
+  /// Pengaturan pengingat harian Bendahara (v1.3.4).
+  bool _reminderEnabled = true;
+  int _reminderHour = 8;
+  int _reminderMinute = 0;
+  bool _reminderLoaded = false;
+  bool _reminderBusy = false;
+
   @override
   void initState() {
     super.initState();
     context.read<AppState>().repo.markNotificationsRead();
     _loadPermStatus();
+    _loadReminderSettings();
+  }
+
+  /// Muat pengaturan pengingat harian (default: aktif, 08:00).
+  Future<void> _loadReminderSettings() async {
+    final s = await LocalNotifications.dailyReminderSettings();
+    if (mounted) {
+      setState(() {
+        _reminderEnabled = s.enabled;
+        _reminderHour = s.hour;
+        _reminderMinute = s.minute;
+        _reminderLoaded = true;
+      });
+    }
+  }
+
+  /// Nyalakan/matikan pengingat harian, lalu terapkan jadwalnya
+  /// (atau batalkan bila dimatikan).
+  Future<void> _toggleReminder(bool value) async {
+    if (_reminderBusy) return;
+    setState(() => _reminderBusy = true);
+    await LocalNotifications.setDailyReminderEnabled(value);
+    if (mounted) setState(() => _reminderEnabled = value);
+    await LocalNotifications.scheduleDailyReminder(role: 'bendahara');
+    if (mounted) setState(() => _reminderBusy = false);
+  }
+
+  /// Ubah jam pengingat harian, lalu jadwalkan ulang.
+  Future<void> _pickReminderTime() async {
+    if (_reminderBusy) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _reminderHour, minute: _reminderMinute),
+    );
+    if (picked == null) return;
+    setState(() => _reminderBusy = true);
+    await LocalNotifications.setDailyReminderTime(picked.hour, picked.minute);
+    if (mounted) {
+      setState(() {
+        _reminderHour = picked.hour;
+        _reminderMinute = picked.minute;
+      });
+    }
+    await LocalNotifications.scheduleDailyReminder(role: 'bendahara');
+    if (mounted) setState(() => _reminderBusy = false);
   }
 
   Future<void> _loadPermStatus() async {
@@ -100,6 +153,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (_permStatus != null &&
             _permStatus != NotificationPermissionStatus.notApplicable)
           _permissionCard(),
+        // Kartu pengingat harian — hanya untuk Bendahara (v1.3.4).
+        if (_reminderLoaded &&
+            context.read<AppState>().user?.role == 'bendahara')
+          _reminderCard(),
         Expanded(
           child: FutureBuilder<List<AppNotification>>(
             future: context.read<AppState>().repo.listNotifications(),
@@ -187,6 +244,63 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       : permanent
                           ? 'Buka Pengaturan HP'
                           : 'Aktifkan notifikasi'),
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48)),
+                ),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Kartu pengingat harian Bendahara (v1.3.4): setiap hari mengingatkan
+  /// mencatat transaksi. Hanya tampil bila pengguna yang login berperan
+  /// Bendahara (diputuskan di build).
+  Widget _reminderCard() {
+    final timeLabel =
+        '${_reminderHour.toString().padLeft(2, '0')}:${_reminderMinute.toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.alarm_outlined, color: AppColors.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Pengingat harian input transaksi',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              Switch(
+                value: _reminderEnabled,
+                onChanged: _reminderBusy ? null : _toggleReminder,
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Text(
+              _reminderEnabled
+                  ? 'Setiap hari pukul $timeLabel, DaFin mengingatkanmu mencatat pemasukan dan pengeluaran yayasan.'
+                  : 'Pengingat harian dimatikan. Nyalakan supaya tidak ada transaksi yang lupa dicatat.',
+              style: const TextStyle(fontSize: 14, color: AppColors.muted),
+            ),
+            if (_permStatus != NotificationPermissionStatus.granted) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Supaya pengingat muncul di luar aplikasi, aktifkan dulu notifikasi sistem di kartu atas.',
+                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+            ],
+            if (_reminderEnabled) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _reminderBusy ? null : _pickReminderTime,
+                  icon: const Icon(Icons.schedule_outlined),
+                  label: Text('Ubah jam ($timeLabel)'),
                   style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48)),
                 ),

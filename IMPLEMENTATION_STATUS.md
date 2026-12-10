@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.3+22 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.4+23 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,54 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.4+23 — Notifikasi lokal sistem + pengingat harian Bendahara (diminta user 2026-12-10 18:04 + 18:10 WIB)
+
+- **PERMINTAAN.** (1) Notifikasi lokal dulu (bukan FCM): notifikasi
+  sistem yang muncul di bilah status walau aplikasi tertutup. (2)
+  Ingatkan Bendahara setiap hari untuk input transaksi, "Pakai bahasa
+  yg enak lah".
+- **PLUGIN.** `flutter_local_notifications: 20.1.0` (pin eksak).
+  Kompatibilitas dicek sebelum dipakai: 20.1.0 butuh Flutter
+  >=3.32.0 (proyek 3.35.7) dan `android/build.gradle`-nya masih Groovy
+  TANPA blok `kotlin { compilerOptions }` — aman dengan KGP 1.9.22 /
+  AGP 8.3.0 / compileSdk 36 (pelajaran permission_handler v1.2.6).
+  Versi 21.x (butuh Flutter >=3.38.1) dan 23.x (butuh Flutter
+  >=3.44.0) TIDAK cocok. Penjadwalan harian memakai `timezone`
+  0.10.1 + `flutter_timezone` 4.1.1 (nama zona IANA HP; jatuh ke
+  Asia/Jakarta bila tidak dikenal).
+- **PEMICU (semua juga dicatat ke tabel notifications dalam aplikasi).**
+  Hasil sinkronisasi: berhasil ("Terkirim: n • Diterima: n") dan gagal
+  (alasan singkat) — sistem selalu; dalam aplikasi hanya bila manual
+  (auto-sync sukses tidak memenuhi daftar). Tanpa sesi Auth: hanya
+  bila manual; auto-sync diam. Tanpa konfigurasi: diam. Permintaan
+  ubah/hapus masuk (Admin) + hasilnya (Bendahara pengaju). Pengingat
+  laporan bulanan: SENGAJA tanpa alarm — dicek saat aplikasi dibuka di
+  minggu pertama bulan, sekali sebulan (alasan: alarm eksak butuh izin
+  SCHEDULE_EXACT_ALARM yang berisiko).
+- **PENGINGAT HARIAN BENDAHARA.** Terjadwal setiap hari (zonedSchedule
+  INEXACT — tanpa izin exact-alarm), default 08:00 WIB; hanya bila
+  peran pengguna yang login adalah Bendahara (Ketua/Admin/Auditor/
+  Super Admin tidak dapat). Pengaturan di Notifikasi (hanya tampil
+  untuk Bendahara): nyalakan/matikan + ubah jam (disimpan di
+  SharedPreferences). Bahasa ramah menyemangati, 3 varian bergantian
+  per hari, mis. "Selamat pagi! Ada transaksi yang perlu dicatat hari
+  ini? Yuk input pemasukan dan pengeluaran yayasan, biar pembukuan
+  selalu rapi." Ketuk → Tambah Transaksi. Dijadwalkan ulang setiap
+  kali aplikasi dibuka (Android menghapus jadwal saat HP restart).
+- **KETUK NOTIFIKASI.** Payload = nama rute (sinkron → Pengaturan,
+  permintaan → Permintaan Perubahan, pengingat → Laporan/Tambah
+  Transaksi). Bila sesi masih terkunci/login, rute disimpan sebagai
+  pendingRoute dan dibuka Beranda setelah lolos kunci — tidak pernah
+  membuka rute terlindungi tanpa PIN, tidak pernah crash.
+- **IZIN.** POST_NOTIFICATIONS tetap HANYA diminta saat pengguna
+  mengetuk "Aktifkan notifikasi" di layar Notifikasi (alur MethodChannel
+  v1.2.6) — tidak pernah otomatis di splash/login/main. Bila izin
+  belum ada, notifikasi sistem dilewati diam-diam; aplikasi dan
+  notifikasi dalam aplikasi tetap jalan. Semua method notifikasi tidak
+  pernah throw.
+- **VERSI.** pubspec `1.3.4+23`; string versi di login/pengaturan/
+  Beranda/Tentang → v1.3.4. Nama aplikasi tetap DaFin.
 
 ## ✅ BARU di v1.3.3+22 — Foto profil pengguna (diminta user 2026-12-10 17:26 WIB)
 
