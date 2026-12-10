@@ -1,12 +1,14 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../data/logo_asset.dart';
+import '../data/yafi_logo_asset.dart';
 import 'theme.dart';
 
 /// Logo resmi Yayasan Darul Fiqhi Abadi (PNG base64, lihat lib/data/logo_asset.dart).
-/// Dipakai di Splash, Login, Drawer, Dashboard, Tentang Aplikasi, dan kop PDF.
-/// Logo aplikasi YaFi yang baru masih menunggu pilihan user (v3) — bila sudah
-/// dipilih, logo aplikasi diganti di sini tanpa mengubah logo yayasan ini.
+/// Dipakai di Dashboard, Tentang Aplikasi, dan kop PDF.
+/// Logo aplikasi YaFi (varian FLAT v3, dipilih user sebagai logo aktif
+/// v1.2.4) ada di widget YaFiLogo di bawah — dipakai di Splash, Login,
+/// dan Drawer. Logo yayasan tetap dipakai di kop PDF dan Dashboard.
 /// Bila data logo rusak (tidak pernah terjadi bila base64 utuh), tampilkan
 /// logo gambar generik lama sebagai fallback.
 class YayasanLogo extends StatelessWidget {
@@ -36,6 +38,85 @@ class YayasanLogo extends StatelessWidget {
     }
     return _FallbackLogo(size: size);
   }
+}
+
+/// Logo aplikasi YaFi — varian FLAT v3 (WebP base64, lihat
+/// lib/data/yafi_logo_asset.dart). Dipakai di Splash, Login, dan Drawer.
+/// Sudut membulat ringan (bukan lingkaran penuh): karya logo memenuhi
+/// hampir seluruh bidang persegi, jadi potongan lingkaran akan memotong
+/// ujung huruf. Bila base64 rusak, tampilkan gambar Y/F sederhana.
+class YaFiLogo extends StatelessWidget {
+  final double size;
+  const YaFiLogo({super.key, this.size = 96});
+
+  static Uint8List? _bytes;
+  static bool _tried = false;
+
+  static Uint8List? get _logoBytes {
+    if (!_tried) {
+      _tried = true;
+      _bytes = yafiLogoBytes;
+    }
+    return _bytes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _logoBytes;
+    if (bytes != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.18),
+        child: Image.memory(bytes, width: size, height: size, fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => _YaFiFallbackLogo(size: size)),
+      );
+    }
+    return _YaFiFallbackLogo(size: size);
+  }
+}
+
+class _YaFiFallbackLogo extends StatelessWidget {
+  final double size;
+  const _YaFiFallbackLogo({required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.18),
+        ),
+        child: CustomPaint(painter: _YaFiLogoPainter()),
+      );
+}
+
+/// Gambar Y/F sederhana (cerminan vector ic_launcher_foreground.xml):
+/// Y biru + F hijau berbagi batang + titik kuning di atas.
+class _YaFiLogoPainter extends CustomPainter {
+  static const _blue = Color(0xFF0078DF);
+  static const _green = Color(0xFF24BB38);
+  static const _yellow = Color(0xFFFECB1A);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final u = w / 108; // skala dari viewport 108 ikon launcher
+    // Titik kuning di atas.
+    canvas.drawCircle(Offset(54 * u, 13 * u), 5.5 * u, Paint()..color = _yellow);
+    // Lengan Y (biru).
+    final arm = Paint()
+      ..color = _blue
+      ..strokeWidth = 11 * u
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(27 * u, 27 * u), Offset(52 * u, 50 * u), arm);
+    canvas.drawLine(Offset(81 * u, 27 * u), Offset(56 * u, 50 * u), arm);
+    // Batang bersama (biru) + bilah F (hijau).
+    canvas.drawRect(Rect.fromLTWH(48 * u, 46 * u, 12 * u, 46 * u), Paint()..color = _blue);
+    canvas.drawRect(Rect.fromLTWH(54 * u, 57 * u, 34 * u, 9 * u), Paint()..color = _green);
+    canvas.drawRect(Rect.fromLTWH(54 * u, 73 * u, 26 * u, 9 * u), Paint()..color = _green);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _FallbackLogo extends StatelessWidget {

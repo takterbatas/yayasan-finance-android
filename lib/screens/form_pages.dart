@@ -306,7 +306,7 @@ class AboutPage extends StatelessWidget {
             const YayasanLogo(size: 96),
             const SizedBox(height: 16),
             const Text('YaFi', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.navy)),
-            const Text('v1.2.1 (build 13)', style: TextStyle(color: AppColors.muted)),
+            const Text('v1.2.4 (build 16)', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             const Card(
               child: Padding(
@@ -491,6 +491,89 @@ class _AccountFormPageState extends State<AccountFormPage> {
               inputFormatters: [RupiahInputFormatter()],
               decoration: const InputDecoration(hintText: '0', prefixText: 'Rp '),
             ),
+          ),
+        ],
+      );
+}
+
+/// Halaman tambah/ubah unit/lembaga (v1.2.4, pengganti input satu field
+/// "Ubah Unit / Lembaga" di Master Data — aturan "Halaman semua").
+/// Selain nama, admin mengatur SALDO AWAL unit: dana yang sudah dimiliki
+/// unit sebelum pencatatan di aplikasi. Saldo awal dihitung dalam saldo
+/// unit (saldo awal + pemasukan − pengeluaran) dan memengaruhi validasi
+/// pengeluaran (pengeluaran tidak boleh melebihi saldo unit).
+/// Mengembalikan true bila tersimpan.
+class UnitFormPage extends StatefulWidget {
+  final MasterUnit? unit; // null = tambah baru
+  const UnitFormPage({super.key, this.unit});
+  @override
+  State<UnitFormPage> createState() => _UnitFormPageState();
+}
+
+class _UnitFormPageState extends State<UnitFormPage> {
+  late final _name = TextEditingController(text: widget.unit?.name ?? '');
+  late final _opening = TextEditingController(
+      text: widget.unit == null || widget.unit!.openingBalance == 0
+          ? ''
+          : widget.unit!.openingBalance.toString());
+  bool _saving = false;
+
+  bool get _isEdit => widget.unit != null;
+
+  Future<void> _save() async {
+    final user = context.read<AppState>().user!;
+    if (_name.text.trim().isEmpty) {
+      showSnack(context, 'Nama unit tidak boleh kosong.', error: true);
+      return;
+    }
+    final opening = parseRupiah(_opening.text);
+    setState(() => _saving = true);
+    try {
+      if (_isEdit) {
+        await context.read<AppState>().repo.updateUnit(
+              widget.unit!.id,
+              _name.text.trim(),
+              user,
+              openingBalance: opening,
+            );
+      } else {
+        await context.read<AppState>().repo.addUnit(
+              _name.text.trim(),
+              user,
+              openingBalance: opening,
+            );
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, '$e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _FormPageScaffold(
+        title: _isEdit ? 'Ubah Unit / Lembaga' : 'Tambah Unit / Lembaga',
+        saveLabel: 'Simpan',
+        saving: _saving,
+        onSave: _save,
+        children: [
+          _LabeledField(
+            label: 'Nama unit / lembaga',
+            child: TextField(controller: _name, autofocus: true, decoration: const InputDecoration(hintText: 'Mis. MTs Al-Ihsan')),
+          ),
+          _LabeledField(
+            label: 'Saldo awal (Rp)',
+            child: TextField(
+              controller: _opening,
+              keyboardType: TextInputType.number,
+              inputFormatters: [RupiahInputFormatter()],
+              decoration: const InputDecoration(hintText: '0', prefixText: 'Rp '),
+            ),
+          ),
+          const Text(
+            'Saldo awal adalah dana yang sudah dimiliki unit ini sebelum dicatat di aplikasi (mis. sisa kas dari pembukuan lama). Saldo unit = saldo awal + pemasukan − pengeluaran. Jangan isi dana yang sama juga sebagai saldo awal rekening — dana itu akan terhitung ganda di saldo global.',
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],
       );

@@ -169,18 +169,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Data Contoh', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              const Text('Aplikasi ini dimuat dengan data contoh (42 transaksi tercatat) agar tampilan awal sama dengan mockup. Setelah pengujian, hapus data contoh untuk mulai dari nol.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
+              // v1.2.4: teks lama TIDAK AKURAT (menyebut "42 transaksi" dan
+              // "saldo direset ke Rp 0"). Kebenarannya: instalasi BARU sudah
+              // mulai kosong tanpa data contoh; tombol ini hanya relevan
+              // untuk instalasi lama. Yang dihapus hanya baris contoh
+              // (transaksi, piutang, utang); saldo dihitung ulang dari
+              // transaksi yang tersisa — bukan direset ke Rp 0.
+              const Text('Instalasi lama dimuat dengan data contoh (transaksi, piutang, dan utang contoh). Instalasi baru sudah mulai kosong. Hapus data contoh untuk mulai dari nol — transaksi asli Anda tidak ikut terhapus, dan saldo dihitung ulang dari transaksi yang tersisa.', style: TextStyle(fontSize: 14, color: AppColors.muted)),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () async {
                     final ok = await confirmDialog(context, 'Hapus data contoh?',
-                        'Semua transaksi contoh akan dihapus dan saldo kas/bank direset ke Rp 0. Data transaksi ASLI yang Anda buat tidak ikut terhapus.');
+                        'Transaksi, piutang, dan utang contoh akan dihapus. Data ASLI yang Anda buat tidak ikut terhapus. Saldo kas/bank dihitung ulang dari transaksi yang tersisa (bukan direset ke Rp 0).');
                     if (ok != true) return;
                     try {
                       final n = await app.repo.clearSeedData(user);
-                      if (context.mounted) showSnack(context, '$n transaksi contoh dihapus. Saldo direset ke Rp 0.');
+                      if (context.mounted) showSnack(context, '$n transaksi contoh dihapus. Saldo dihitung ulang dari transaksi yang tersisa.');
                     } catch (e) {
                       if (context.mounted) showSnack(context, '$e', error: true);
                     }
@@ -194,7 +200,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('YaFi v1.2.1 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('YaFi v1.2.4 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }

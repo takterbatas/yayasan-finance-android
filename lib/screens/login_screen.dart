@@ -68,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: EdgeInsets.fromLTRB(24, 16, 24, 16 + MediaQuery.of(context).padding.bottom),
           child: Column(children: [
             const SizedBox(height: 24),
-            const YayasanLogo(size: 96),
+            const YaFiLogo(size: 96),
             const SizedBox(height: 14),
             const Text('YaFi', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const Text('Sistem Keuangan Yayasan', style: TextStyle(color: AppColors.muted)),
@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('v1.2.0 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('v1.2.4 — Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

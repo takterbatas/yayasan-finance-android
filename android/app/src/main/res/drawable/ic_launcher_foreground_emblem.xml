@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foreground ikon launcher YaFi — varian EMBLEM (CADANGAN, TIDAK AKTIF).
+     Gambar sederhana logo emblem: lingkaran emas + bintang emas kecil di
+     atas + huruf Y biru + huruf F hijau berbagi satu batang vertikal.
+     Warna disampling dari assets/yafi_logo_emblem.webp:
+       biru Y  #212087, hijau F #007545, emas #A46E05.
+     CARA MENGGANTI (bila user memilih emblem sebagai logo aktif):
+       salin isi file ini ke res/drawable/ic_launcher_foreground.xml
+       (timpa), lalu build ulang APK. File ini sendiri jangan dihapus —
+       ia cadangan varian emblem. Tidak ada kode lain yang perlu diubah
+     untuk ikon launcher; logo di dalam aplikasi tetap memakai varian
+     flat (lib/data/yafi_logo_asset.dart) sampai diputuskan sebaliknya. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lingkaran emas -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A46E05"
+        android:strokeWidth="6"
+        android:pathData="M54,12 a42,42 0 1,1 0,84 a42,42 0 1,1 0,-84 Z"/>
+    <!-- Bintang emas kecil (4 ujung) di atas, di dalam lingkaran -->
+    <path
+        android:fillColor="#A46E05"
+        android:pathData="M54,17 L56.5,22.5 L62,24 L56.5,26.5 L54,32 L51.5,26.5 L46,24 L51.5,22.5 Z"/>
+    <!-- Lengan kiri huruf Y (biru) -->
+    <path
+        android:strokeColor="#212087"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:pathData="M34,38 L50,55"/>
+    <!-- Lengan kanan huruf Y (biru) -->
+    <path
+        android:strokeColor="#212087"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:pathData="M74,38 L58,55"/>
+    <!-- Batang vertikal bersama Y dan F (biru) -->
+    <path
+        android:fillColor="#212087"
+        android:pathData="M48.5,52 h11 v32 h-11 Z"/>
+    <!-- Bilah atas huruf F (hijau) -->
+    <path
+        android:fillColor="#007545"
+        android:pathData="M54,58 h24 v8 h-24 Z"/>
+    <!-- Bilah tengah huruf F (hijau) -->
+    <path
+        android:fillColor="#007545"
+        android:pathData="M54,71 h18 v8 h-18 Z"/>
+</vector>

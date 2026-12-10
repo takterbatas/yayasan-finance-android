@@ -67,7 +67,7 @@ class _SplashScreenState extends State<SplashScreen> {
         ),
         child: Center(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const YayasanLogo(size: 120),
+            const YaFiLogo(size: 120),
             const SizedBox(height: 18),
             const Text('YaFi', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppColors.navy)),
             const SizedBox(height: 6),

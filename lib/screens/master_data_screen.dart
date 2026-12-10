@@ -194,15 +194,25 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
               child: ListTile(
                 leading: const Icon(Icons.business_outlined, color: AppColors.primary),
                 title: Text(u.name, style: TextStyle(color: u.active ? null : AppColors.muted, decoration: u.active ? null : TextDecoration.lineThrough)),
-                subtitle: Text(u.active ? 'Aktif — bisa dipilih di transaksi' : 'Nonaktif'),
+                // v1.2.4: saldo awal unit ditampilkan bila > 0 — saldo awal
+                // ikut dihitung dalam saldo unit (lihat UnitFormPage).
+                subtitle: Text(u.active
+                    ? 'Aktif — bisa dipilih di transaksi${u.openingBalance > 0 ? ' • Saldo awal ${formatRp(u.openingBalance)}' : ''}'
+                    : 'Nonaktif${u.openingBalance > 0 ? ' • Saldo awal ${formatRp(u.openingBalance)}' : ''}'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (canEdit)
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 20),
                       onPressed: () async {
-                        final v = await _textDialog('Ubah Unit / Lembaga', 'Nama unit', initial: u.name);
-                        if (v != null && v.isNotEmpty && v != u.name) {
-                          await _run(() => repo.updateUnit(u.id, v, user), 'Unit diubah.');
+                        // v1.2.4: ubah unit adalah HALAMAN (UnitFormPage:
+                        // nama + saldo awal), bukan input satu field.
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(builder: (_) => UnitFormPage(unit: u)),
+                        );
+                        if (saved == true) {
+                          await _load();
+                          if (context.mounted) showSnack(context, 'Unit diubah.');
                         }
                       },
                     ),
@@ -224,9 +234,15 @@ class _MasterDataScreenState extends State<MasterDataScreen> with SingleTickerPr
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () async {
-                final v = await _textDialog('Tambah Unit / Lembaga', 'Nama lembaga baru');
-                if (v != null && v.isNotEmpty) {
-                  await _run(() => repo.addUnit(v, user), 'Unit ditambahkan.');
+                // v1.2.4: tambah unit adalah HALAMAN (UnitFormPage:
+                // nama + saldo awal), bukan input satu field.
+                final saved = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => const UnitFormPage()),
+                );
+                if (saved == true) {
+                  await _load();
+                  if (context.mounted) showSnack(context, 'Unit ditambahkan.');
                 }
               },
               icon: const Icon(Icons.add),

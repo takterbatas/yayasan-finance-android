@@ -137,6 +137,16 @@ menimpa v1.0.0/v1.0.1. Data di HP hilang kalau Anda uninstall tanpa backup.
 - `IMPLEMENTATION_STATUS.md` — yang selesai vs yang belum (jujur)
 
 ## Versi
+**v1.2.4 (build 16)** — `id.takterbatas.yayasanfinance`. Logo YaFi flat jadi
+ikon launcher (adaptive icon) + logo splash/login/drawer (emblem disiapkan
+sebagai cadangan); "Hapus data contoh" dirapikan (bug hapus jurnal reversal
+user diperbaiki); saldo awal per unit (DB v6) — saldo unit = saldo awal +
+pemasukan − pengeluaran, global kini sama dengan Saldo Dashboard; seeding
+transaksi contoh dihentikan untuk instalasi baru (database baru mulai
+kosong, akun demo tetap ada); persiapan Supabase (`supabase/migration.sql`
++ lapisan sinkronisasi offline-first yang nonaktif sampai user mengirim
+URL + anon key proyek baru "yafi").
+
 **v1.2.3 (build 15)** — `id.takterbatas.yayasanfinance`. Akar sidik jari
 ketemu dan diperbaiki: MainActivity dulu `FlutterActivity`, kini
 `FlutterFragmentActivity` — sebelumnya BiometricPrompt tidak pernah bisa

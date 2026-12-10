@@ -95,10 +95,10 @@ class _AppDrawer extends StatelessWidget {
         DrawerHeader(
           decoration: const BoxDecoration(color: AppColors.navy),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const YayasanLogo(size: 56),
+            const YaFiLogo(size: 56),
             const SizedBox(height: 10),
             const Text('YaFi', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.2.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.2.4 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -366,7 +366,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('YaFi v1.2.0 • Mode offline (SQLite)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('YaFi v1.2.4 • Mode offline (SQLite lokal)', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

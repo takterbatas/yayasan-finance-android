@@ -36,13 +36,12 @@ class AppDb {
   Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, 'yayasan_finance.db');
-    return openDatabase(path, version: 5, onCreate: (d, v) async {
+    return openDatabase(path, version: 6, onCreate: (d, v) async {
       await _createV1Tables(d);
       await _createV2Tables(d);
       await _createV3Tables(d);
       await _createV5Tables(d);
       await _seed(d);
-      await _seedDebts(d);
       await _seedMasterData(d);
     }, onUpgrade: (d, oldV, newV) async {
       // Migrasi AMAN untuk pengguna v1.0.2 (DB versi 1): tabel baru dibuat
@@ -64,6 +63,10 @@ class AppDb {
       if (oldV < 5) {
         // v1.2.0: login username + permintaan perubahan transaksi.
         await _migrateToV5(d);
+      }
+      if (oldV < 6) {
+        // v1.2.4: saldo awal per unit (kolom master_units.opening_balance).
+        await _migrateToV6(d);
       }
     });
   }
@@ -186,7 +189,19 @@ class AppDb {
     await d.execute('''CREATE TABLE IF NOT EXISTS master_units(
       id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE,
       active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0,
+      opening_balance INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL)''');
+  }
+
+  /// Migrasi v1.2.4 (DB versi 6): tambah kolom saldo awal per unit.
+  /// Cek PRAGMA dulu supaya migrasi aman dijalankan ulang; unit lama
+  /// mendapat saldo awal 0 (DEFAULT) — saldo mereka tidak berubah.
+  Future<void> _migrateToV6(DatabaseExecutor d) async {
+    final cols = await d.rawQuery("PRAGMA table_info(master_units)");
+    final hasOpening = cols.any((c) => c['name'] == 'opening_balance');
+    if (!hasOpening) {
+      await d.execute('ALTER TABLE master_units ADD COLUMN opening_balance INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   /// Tabel v1.2.0 (DB versi 5): permintaan perubahan transaksi.
@@ -276,7 +291,7 @@ class AppDb {
     final unitCount = await d.rawQuery('SELECT COUNT(*) AS c FROM master_units');
     if ((unitCount.first['c'] as num).toInt() == 0) {
       for (var i = 0; i < darulFiqhiUnits.length; i++) {
-        await d.insert('master_units', {'id': 'mu-${i + 1}', 'name': darulFiqhiUnits[i], 'active': 1, 'sort_order': i + 1, 'created_at': now});
+        await d.insert('master_units', {'id': 'mu-${i + 1}', 'name': darulFiqhiUnits[i], 'active': 1, 'sort_order': i + 1, 'opening_balance': 0, 'created_at': now});
       }
     }
     // Akun demo Super Admin (baru di v1.0.7).
@@ -561,7 +576,14 @@ class AppDb {
     final income = await sum('pemasukan');
     final expense = await sum('pengeluaran');
     final bal = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
-    return (income: income, expense: expense, balance: (bal.first['t'] as num).toInt());
+    // v1.2.4: saldo global = saldo rekening + saldo awal unit. Saldo awal
+    // unit adalah dana yang sudah dimiliki unit sebelum pencatatan di
+    // aplikasi (belum tercermin di saldo rekening) — tanpa ini, Saldo
+    // Dashboard tidak sama dengan Global di Saldo per Unit begitu saldo
+    // awal unit diisi. JANGAN mencatat dana yang sama juga sebagai saldo
+    // awal rekening (akan terhitung ganda).
+    final unitOpen = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM master_units WHERE active=1');
+    return (income: income, expense: expense, balance: (bal.first['t'] as num).toInt() + (unitOpen.first['t'] as num).toInt());
   }
 
   Future<List<({String label, int income, int expense})>> monthly(int year) async {
@@ -653,21 +675,30 @@ class AppDb {
     return 'TRX-$y-${n.toString().padLeft(4, '0')}';
   }
 
-  /// Saldo unit = pemasukan − pengeluaran TERCATAT untuk unit itu (v1.0.9).
+  /// Saldo unit = saldo awal unit + pemasukan − pengeluaran TERCATAT
+  /// untuk unit itu (v1.2.4: saldo awal ditambahkan).
   /// Dipakai validasi (pengeluaran tidak boleh melebihi saldo unit) dan
-  /// tampilan sisa saldo di form. Bila [exec] diisi, query berjalan di DALAM
-  /// transaksi DB itu (dipakai saat pencatatan, supaya cek & posting atomik).
+  /// tampilan sisa saldo di form — karena memakai fungsi ini, validasi
+  /// otomatis mengizinkan pengeluaran sampai sebesar saldo awal unit.
+  /// Bila [exec] diisi, query berjalan di DALAM transaksi DB itu (dipakai
+  /// saat pencatatan, supaya cek & posting atomik).
   /// Kaki Pindah Saldo ikut dihitung (keluar mengurangi asal, masuk menambah
   /// tujuan), begitu pula reversal — jadi saldo unit selalu konsisten dengan
   /// transaksi yang sudah tercatat.
+  /// Unit yang tidak ada di Master Data (nama lama di transaksi) dihitung
+  /// dengan saldo awal 0.
   Future<int> _unitBalance(DatabaseExecutor exec, String unit) async {
     final r = await exec.rawQuery(
       "SELECT COALESCE(SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END),0) AS t "
       "FROM transactions WHERE status='tercatat' AND unit=?", [unit]);
-    return (r.first['t'] as num).toInt();
+    final net = (r.first['t'] as num).toInt();
+    final o = await exec.query('master_units',
+        columns: ['opening_balance'], where: 'name = ?', whereArgs: [unit], limit: 1);
+    final opening = o.isEmpty ? 0 : (o.first['opening_balance'] as num?)?.toInt() ?? 0;
+    return opening + net;
   }
 
-  /// Saldo unit saat ini (dari transaksi yang sudah tercatat).
+  /// Saldo unit saat ini (saldo awal unit + transaksi yang sudah tercatat).
   Future<int> unitBalance(String unit) async => _unitBalance(await db, unit);
 
   /// Rekening default untuk transaksi baru (v1.0.9): Bendahara TIDAK lagi
@@ -686,25 +717,38 @@ class AppDb {
     return (id: rows.first['id'] as String, name: rows.first['name'] as String);
   }
 
-  /// Saldo per unit untuk Dashboard & Laporan (v1.0.9).
+  /// Saldo per unit untuk Dashboard & Laporan (v1.0.9, saldo awal v1.2.4).
   /// - [units]: saldo semua unit aktif dari Master Data (termasuk yang 0),
   ///   plus unit lain yang muncul di transaksi (nama unit lama pada data
   ///   contoh) supaya totalnya = saldo global.
-  /// - [total]: jumlah saldo semua unit (= pemasukan − pengeluaran tercatat).
+  /// - Satu baris unit: saldo_awal_unit + pemasukan_tercatat − pengeluaran_tercatat.
+  /// - [total]: jumlah saldo semua unit (SUDAH termasuk saldo awal unit).
   /// - [opening]: total saldo awal rekening aktif.
-  /// - [global]: total + opening — SAMA dengan saldo kas/bank di `summary()`
-  ///   (identitas: saldo rekening = saldo awal + arus transaksi tercatat).
+  /// - [global]: total + opening.
+  /// IDENTITAS SALDO GLOBAL (v1.2.4) — rumus pastinya:
+  ///   global = Σ_unit (saldo_awal_unit + pemasukan_tercatat − pengeluaran_tercatat)
+  ///          + Σ_rekening_aktif (saldo_awal_rekening)
+  ///        = total + opening.
+  /// CATATAN: karena total kini mencakup saldo awal unit, global SAMA
+  /// dengan `summary().balance` (Σ current_balance rekening aktif +
+  /// Σ saldo awal unit aktif). Saldo awal unit adalah dana yang sudah
+  /// dimiliki unit sebelum pencatatan di aplikasi dan belum tercermin di
+  /// saldo rekening; JANGAN mencatat dana yang sama juga sebagai saldo
+  /// awal rekening (akan terhitung ganda di global).
   Future<({
     List<UnitBalance> units, int total, int opening, int global,
   })> unitBalances() async {
     final d = await db;
-    final units = await listUnits();
+    final masterUnits = await listMasterUnits();
+    final units = masterUnits.where((u) => u.active).map((u) => u.name).toList();
+    final openings = {for (final u in masterUnits) u.name: u.openingBalance};
     final rows = await d.rawQuery(
       "SELECT unit, type, COALESCE(SUM(amount),0) AS t FROM transactions "
       "WHERE status='tercatat' GROUP BY unit, type");
     final balances = unitBalancesFromRows(
       rows.map((r) => (unit: r['unit'] as String, type: r['type'] as String, amount: (r['t'] as num).toInt())).toList(),
-      units);
+      units,
+      openingBalances: openings);
     final total = balances.fold<int>(0, (a, b) => a + b.balance);
     final open = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
     final opening = (open.first['t'] as num).toInt();
@@ -1232,9 +1276,13 @@ class AppDb {
       "SELECT COALESCE(SUM(CASE WHEN type='pemasukan' THEN amount ELSE -amount END),0) AS t "
       "FROM transactions WHERE status='tercatat' AND date < ? "
       "AND category NOT IN ('Pindah Saldo', 'Reversal Pindah Saldo')", [start]);
-    final opening = (openBal.first['t'] as num).toInt() + (before.first['t'] as num).toInt();
+    // v1.2.4: saldo awal periode juga mencakup saldo awal unit (aktif),
+    // supaya Saldo Awal + arus bersih = Saldo Akhir yang sama dengan
+    // summary().balance, dan `check` tetap menguji rekonsiliasi.
+    final unitOpen = await d.rawQuery('SELECT COALESCE(SUM(opening_balance),0) AS t FROM master_units WHERE active=1');
+    final opening = (openBal.first['t'] as num).toInt() + (before.first['t'] as num).toInt() + (unitOpen.first['t'] as num).toInt();
     final bal = await d.rawQuery('SELECT COALESCE(SUM(current_balance),0) AS t FROM cash_bank_accounts WHERE active=1');
-    final closing = (bal.first['t'] as num).toInt();
+    final closing = (bal.first['t'] as num).toInt() + (unitOpen.first['t'] as num).toInt();
     return (
       opening: opening, closing: closing, netChange: net,
       check: closing - (opening + net),
@@ -1656,7 +1704,9 @@ class AppDb {
 
   MasterUnit _unitFromRow(Map<String, Object?> r) => MasterUnit(
         id: r['id'] as String, name: r['name'] as String,
-        active: (r['active'] as num).toInt() == 1);
+        active: (r['active'] as num).toInt() == 1,
+        // `?? 0`: baris dari backup lama (sebelum v1.2.4) tidak punya kunci ini.
+        openingBalance: (r['opening_balance'] as num?)?.toInt() ?? 0);
 
   Future<List<MasterUnit>> listMasterUnits() async {
     final d = await db;
@@ -1664,26 +1714,49 @@ class AppDb {
     return rows.map(_unitFromRow).toList();
   }
 
-  Future<void> addUnit(String name, AppUser by) async {
+  /// Tambah unit/lembaga baru, dengan saldo awal (v1.2.4, default Rp 0).
+  /// Saldo awal tidak boleh negatif — sama seperti saldo awal rekening.
+  Future<void> addUnit(String name, AppUser by, {int openingBalance = 0}) async {
     final d = await db;
     final clean = name.trim();
     if (clean.isEmpty) throw StateError('Nama unit tidak boleh kosong.');
+    if (openingBalance < 0) throw StateError('Saldo awal tidak boleh negatif.');
     final dup = await d.query('master_units', where: 'LOWER(name) = ?', whereArgs: [clean.toLowerCase()]);
     if (dup.isNotEmpty) throw StateError('Unit "$clean" sudah ada.');
-    await d.insert('master_units', {'id': _id('mu'), 'name': clean, 'active': 1, 'sort_order': 999, 'created_at': _now()});
-    await audit(by.id, by.name, 'Tambah unit/lembaga: $clean', 'Master Data');
+    await d.insert('master_units', {'id': _id('mu'), 'name': clean, 'active': 1, 'sort_order': 999, 'opening_balance': openingBalance, 'created_at': _now()});
+    await audit(by.id, by.name,
+        openingBalance > 0
+            ? 'Tambah unit/lembaga: $clean (saldo awal ${formatRp(openingBalance)})'
+            : 'Tambah unit/lembaga: $clean',
+        'Master Data');
   }
 
-  Future<void> updateUnit(String id, String name, AppUser by) async {
+  /// Ubah nama unit dan/atau saldo awalnya (v1.2.4).
+  /// [openingBalance] null = saldo awal TIDAK diubah (hanya nama).
+  /// Perubahan saldo awal dicatat di audit log — saldo awal memengaruhi
+  /// saldo unit & validasi pengeluaran, jadi perubahannya harus terlacak.
+  Future<void> updateUnit(String id, String name, AppUser by, {int? openingBalance}) async {
     final d = await db;
     final clean = name.trim();
     if (clean.isEmpty) throw StateError('Nama unit tidak boleh kosong.');
+    if (openingBalance != null && openingBalance < 0) throw StateError('Saldo awal tidak boleh negatif.');
     final cur = await d.query('master_units', where: 'id = ?', whereArgs: [id]);
     if (cur.isEmpty) throw StateError('Unit tidak ditemukan.');
     final dup = await d.query('master_units', where: 'LOWER(name) = ? AND id != ?', whereArgs: [clean.toLowerCase(), id]);
     if (dup.isNotEmpty) throw StateError('Unit "$clean" sudah ada.');
-    await d.update('master_units', {'name': clean}, where: 'id = ?', whereArgs: [id]);
-    await audit(by.id, by.name, 'Ubah unit ${cur.first['name']} → $clean', 'Master Data');
+    final oldName = cur.first['name'] as String;
+    final oldOpening = (cur.first['opening_balance'] as num?)?.toInt() ?? 0;
+    final values = <String, Object?>{'name': clean};
+    if (openingBalance != null) values['opening_balance'] = openingBalance;
+    await d.update('master_units', values, where: 'id = ?', whereArgs: [id]);
+    final changes = <String>[];
+    if (clean != oldName) changes.add('Ubah unit $oldName → $clean');
+    if (openingBalance != null && openingBalance != oldOpening) {
+      changes.add('Ubah saldo awal unit $clean: ${formatRp(oldOpening)} → ${formatRp(openingBalance)}');
+    }
+    if (changes.isNotEmpty) {
+      await audit(by.id, by.name, changes.join('; '), 'Master Data', recordId: id);
+    }
   }
 
   Future<void> setUnitActive(String id, bool active, AppUser by) async {
@@ -1731,6 +1804,29 @@ class AppDb {
   }
 
   /// Hapus SEMUA data contoh (seed). Data transaksi asli pengguna tidak tersentuh.
+  /// JAMINAN: yang dihapus HANYA baris bertanda is_seed=1 (transaksi,
+  /// piutang, utang) + baris turunan yang menunjuk ke baris seed itu
+  /// (pembayaran piutang/utang seed, jurnal dari transaksi seed).
+  /// - Jurnal dihapus lewat "yatim" (tx_id sudah tidak ada di transactions),
+  ///   BUKAN lewat pola deskripsi: baris lama `description LIKE 'Reversal%'`
+  ///   DIHAPUS karena ikut menghapus jurnal reversal MILIK PENGGUNA
+  ///   (deskripsi jurnal reversal adalah 'Reversal TRX-...'), padahal data
+  ///   contoh tidak punya reversal sama sekali.
+  /// - Lampiran (attachments): transaksi contoh tidak punya lampiran, dan
+  ///   tabel attachments TIDAK punya penanda is_seed — yang dibersihkan
+  ///   hanya lampiran YATIM (tx_id sudah tidak ada), jadi lampiran
+  ///   transaksi asli tidak pernah tersentuh.
+  /// - Anggaran contoh (bdg-1, Rp 300.000.000): SENGAJA TIDAK DIHAPUS.
+  ///   Tabel budgets TIDAK punya kolom is_seed, jadi anggaran contoh tidak
+  ///   bisa dibedakan dari anggaran buatan pengguna — menghapus lewat id
+  ///   hardcode ('bdg-1') rapuh (id bisa muncul lagi dari backup lama).
+  ///   Anggaran hanya angka rencana (tidak memengaruhi saldo), jadi
+  ///   membiarkannya adalah pilihan yang aman; admin bisa menimpa/mengubah
+  ///   anggarannya dari layar Anggaran. Sejak v1.2.4 instalasi baru sudah
+  ///   tidak lagi men-seed anggaran contoh.
+  /// - Saldo kas/bank TIDAK direset ke 0: dihitung ulang dari saldo awal
+  ///   rekening + transaksi TERCATAT yang tersisa, supaya transaksi asli
+  ///   pengguna tetap memengaruhi saldo dengan benar.
   Future<int> clearSeedData(AppUser by) async {
     final d = await db;
     var removed = 0;
@@ -1740,9 +1836,9 @@ class AppDb {
       await txn.delete('receivables', where: 'is_seed = 1');
       await txn.delete('payable_payments', where: 'payable_id IN (SELECT id FROM payables WHERE is_seed = 1)');
       await txn.delete('payables', where: 'is_seed = 1');
-      await txn.delete('journal_entries', where: "description LIKE 'Reversal%'");
-      await txn.delete('journal_lines', where: "journal_id NOT IN (SELECT id FROM journal_entries)");
       await txn.delete('journal_entries', where: "tx_id NOT IN (SELECT id FROM transactions)");
+      await txn.delete('journal_lines', where: "journal_id NOT IN (SELECT id FROM journal_entries)");
+      await txn.delete('attachments', where: "tx_id NOT IN (SELECT id FROM transactions)");
       // Hitung ulang saldo dari transaksi TERCATAT yang tersisa (bukan reset 0),
       // supaya transaksi asli pengguna tetap memengaruhi saldo dengan benar.
       await txn.rawUpdate('''UPDATE cash_bank_accounts SET current_balance = opening_balance +
@@ -1841,7 +1937,11 @@ class AppDb {
     return txCount;
   }
 
-  // ================= SEED (data contoh, ditandai is_seed=1) =================
+  // ================= SEED (instalasi baru, v1.2.4: TANPA data contoh) =================
+  // Hanya data dasar: organisasi, unit legacy, akun demo, rekening, CoA.
+  // Transaksi/piutang/utang/anggaran contoh TIDAK lagi di-seed (dihapus
+  // v1.2.4) — instalasi baru mulai kosong. Master Data (kategori + 10 unit
+  // Darul Fiqhi + akun Super Admin) di-seed terpisah di _seedMasterData.
   Future<void> _seed(Database d) async {
     final now = _now();
     // Yayasan Darul Fiqhi Abadi (v1.0.7). Alamat & telepon resmi dari user
@@ -1882,58 +1982,15 @@ class AppDb {
     for (final c in coa) {
       await d.insert('chart_of_accounts', {'id': 'coa-${c.$1}', 'code': c.$1, 'name': c.$2, 'category': c.$3, 'parent_id': null, 'normal_balance': c.$4, 'active': 1});
     }
-    // Anggaran tahunan 2025 (cakupan yayasan).
-    await d.insert('budgets', {'id': 'bdg-1', 'unit': 'Semua', 'category': 'Semua Kategori', 'year': 2025, 'amount': 300000000, 'created_at': now});
-    // --- Transaksi contoh (is_seed=1) ---
-    // Total tercatat: pemasukan Rp 247.250.000, pengeluaran Rp 191.720.000,
-    // saldo Rp 55.530.000 — dihitung dari data ini (v1.1.0: 2 transaksi Juni
-    // yang dulu menunggu persetujuan kini langsung tercatat).
-    var n = 0;
-    Future<void> seedTx(String type, String cat, String? party, String unit, int amount, String method, String accId, String accName, String date, String desc, String status) async {
-      n++;
-      final id = 'seed-tx-$n';
-      await d.insert('transactions', {
-        'id': id, 'number': 'TRX-2025-${n.toString().padLeft(4, '0')}', 'type': type,
-        'category': cat, 'party': party, 'unit': unit, 'amount': amount,
-        'payment_method': method, 'account_id': accId, 'account_name': accName,
-        'date': date, 'description': desc, 'status': status,
-        'created_by': 'u-bendahara', 'created_by_name': 'Ahmad Fauzi',
-        'is_seed': 1, 'created_at': now, 'updated_at': now,
-      });
-      if (status == 'tercatat') {
-        final tx = Tx(id: id, number: 'TRX-2025-${n.toString().padLeft(4, '0')}', type: type, category: cat, party: party, unit: unit, amount: amount, paymentMethod: method, accountId: accId, accountName: accName, date: date, description: desc, status: status, createdBy: 'u-bendahara', createdByName: 'Ahmad Fauzi', isSeed: 1);
-        final jid = 'seed-jrn-$n';
-        await d.insert('journal_entries', {'id': jid, 'tx_id': id, 'number': 'JRN-2025-${n.toString().padLeft(4, '0')}', 'date': date, 'description': '$cat — ${party ?? ''}', 'created_at': now});
-        for (final l in journalFor(tx)) {
-          await d.insert('journal_lines', {'id': 'seed-jln-$n-${l.debit > 0 ? 'd' : 'k'}', 'journal_id': jid, 'account': l.account, 'debit': l.debit, 'credit': l.credit});
-        }
-        final delta = tx.isIncome ? amount : -amount;
-        await d.rawUpdate('UPDATE cash_bank_accounts SET current_balance = current_balance + ? WHERE id = ?', [delta, accId]);
-      }
-    }
-
-    // Jan–Mei 2025: pemasukan 47.050.000/bln, pengeluaran 37.494.000/bln.
-    // Rekening dipilih supaya tidak ada saldo negatif: BRI 31.200.000,
-    // BNI 20.000.000, Kas 4.330.000, BSI 0, Mandiri 0 (total 55.530.000).
-    const months = ['01', '02', '03', '04', '05'];
-    for (final m in months) {
-      await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 30000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-10', 'SPP santri bulan $m/2025', 'tercatat');
-      await seedTx('pemasukan', 'Donasi Pendidikan', 'Donatur', 'Pendidikan', 12000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-15', 'Donasi pendidikan', 'tercatat');
-      await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 5050000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-20', 'Donasi sosial', 'tercatat');
-      await seedTx('pengeluaran', 'Gaji Guru', 'Guru', 'Pendidikan', 25000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-$m-05', 'Gaji guru bulan $m/2025', 'tercatat');
-      await seedTx('pengeluaran', 'Operasional', 'Vendor', 'Operasional', 8000000, 'Transfer Bank', 'acc-bni', 'BNI', '2025-$m-12', 'Biaya operasional', 'tercatat');
-      await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 2494000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-18', 'Listrik dan air', 'tercatat');
-      await seedTx('pengeluaran', 'Pemeliharaan', 'Vendor', 'Pendidikan', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-$m-22', 'Pemeliharaan gedung', 'tercatat');
-    }
-    // Juni 2025 — sesuai mockup.
-    await seedTx('pemasukan', 'Donasi Pendidikan', 'Bapak Ahmad', 'Pendidikan', 5000000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-14', 'Donasi untuk kegiatan pendidikan', 'tercatat');
-    await seedTx('pengeluaran', 'Pembelian ATK', 'Toko ATK', 'Pendidikan', 750000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-13', 'Pembelian ATK', 'tercatat');
-    await seedTx('pemasukan', 'SPP Santri', 'Santri', 'Pendidikan', 3500000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-12', 'SPP Santri', 'tercatat');
-    await seedTx('pengeluaran', 'Listrik & Air', 'PLN', 'Operasional', 1200000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-11', 'Biaya listrik', 'tercatat');
-    await seedTx('pemasukan', 'Donasi Sosial', 'Donatur', 'Sosial', 2000000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-10', 'Donasi sosial', 'tercatat');
-    // 2 transaksi Juni — dulu menunggu persetujuan, kini langsung tercatat.
-    await seedTx('pemasukan', 'Infaq', 'Jamaah', 'Sosial', 1500000, 'Tunai', 'acc-kas', 'Kas Tunai', '2025-06-15', 'Infaq Jumat', 'tercatat');
-    await seedTx('pengeluaran', 'Pembelian Buku', 'Toko Buku', 'Pendidikan', 2300000, 'Transfer Bank', 'acc-bri', 'BRI', '2025-06-15', 'Pembelian buku pelajaran', 'tercatat');
-    await d.insert('audit_logs', {'id': 'aud-seed', 'user_id': 'system', 'user_name': 'Sistem', 'action': 'Database dibuat + data contoh dimuat (42 transaksi tercatat)', 'module': 'Sistem', 'record_id': null, 'detail': null, 'created_at': now});
+    // v1.2.4: instalasi baru TIDAK LAGI dimuat dengan transaksi contoh,
+    // anggaran contoh, atau piutang/utang contoh — database baru mulai
+    // KOSONG (tanpa transaksi) supaya Bendahara langsung mencatat dana
+    // nyata. Yang TETAP di-seed: organisasi, 10 unit Darul Fiqhi
+    // (organizational_units + master_units lewat _seedMasterData), 4 akun
+    // demo (bendahara/ketua/auditor di sini + super_admin di
+    // _seedMasterData), rekening kas/bank (saldo awal 0), dan CoA.
+    // Hapus data contoh di instalasi LAMA tetap tersedia lewat
+    // Pengaturan → Data Contoh (clearSeedData, hanya baris is_seed=1).
+    await d.insert('audit_logs', {'id': 'aud-seed', 'user_id': 'system', 'user_name': 'Sistem', 'action': 'Database dibuat (instalasi baru — tanpa transaksi contoh)', 'module': 'Sistem', 'record_id': null, 'detail': null, 'created_at': now});
   }
 }

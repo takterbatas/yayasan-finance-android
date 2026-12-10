@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warna latar ikon launcher adaptif YaFi (v1.2.4): putih, sama dengan
+     latar logo flat (assets/yafi_logo_flat.webp). -->
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

@@ -1,9 +1,85 @@
-# IMPLEMENTATION_STATUS — YaFi v1.2.3+15 (dulu: Yayasan Finance)
+# IMPLEMENTATION_STATUS — YaFi v1.2.4+16 (dulu: Yayasan Finance)
 
 Status per 2026-12-10. **Keputusan user: OFFLINE DULU, Supabase menyusul.**
 SQLite lokal adalah sumber data utama Phase 1.
 
-## ✅ BARU di v1.2.3+15 — Sidik jari: MainActivity jadi FlutterFragmentActivity
+## ✅ BARU di v1.2.4+16 — Logo YaFi, data contoh + saldo awal, persiapan Supabase
+
+- **LOGO YaFi (varian FLAT aktif).** Ikon launcher kini adaptive icon:
+  `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` +
+  `ic_launcher_round.xml`, foreground
+  `res/drawable/ic_launcher_foreground.xml` (vector: Y biru `#0078DF` + F
+  hijau `#24BB38` berbagi satu batang vertikal + titik kuning `#FECB1A` —
+  warna disampling dari file webp flat), background putih
+  (`res/values/ic_launcher_background.xml`). PNG `ic_launcher.png` bawaan
+  Flutter di mipmap-* tetap ada untuk API < 26; AndroidManifest tidak
+  diubah. **Varian EMBLEM disiapkan:** file cadangan
+  `res/drawable/ic_launcher_foreground_emblem.xml` (lingkaran emas + Y/F);
+  cara ganti: salin isi file emblem ke `ic_launcher_foreground.xml`, lalu
+  build ulang — tidak perlu mengganti file lain. Logo di aplikasi
+  (splash/login/drawer) kini memakai logo YaFi flat yang di-embed base64 di
+  `lib/data/yafi_logo_asset.dart` (pola yang sama seperti logo yayasan di
+  `lib/data/logo_asset.dart`); widget baru `YaFiLogo` di `lib/core/logo.dart`.
+  Logo yayasan (`YayasanLogo`) TIDAK dihapus — tetap dipakai di kop PDF dan
+  Dashboard. File `assets/yafi_logo.webp` (v2 yang ditolak user) TIDAK
+  disentuh.
+- **DATA CONTOH — "Hapus data contoh" sudah ada, kini dirapikan.** Fitur
+  Pengaturan → "Hapus data contoh" (confirmDialog Ya/Tidak →
+  `clearSeedData`) sudah ada sejak lama: hanya menghapus baris `is_seed=1`
+  (transaksi + piutang/utang contoh beserta pembayarannya), jurnal yatim
+  dibersihkan, lampiran yatim dibersihkan, saldo dihitung ulang dari
+  transaksi tercatat yang tersisa, audit log ditulis. **Bug diperbaiki
+  v1.2.4:** baris lama `DELETE journal_entries WHERE description LIKE
+  'Reversal%'` ikut menghapus jurnal reversal MILIK PENGGUNA (seed tidak
+  punya reversal) — baris itu dihapus. Anggaran contoh `bdg-1` sengaja
+  TIDAK dihapus `clearSeedData` (tabel `budgets` tidak punya kolom
+  `is_seed`, tidak bisa dibedakan dari anggaran buatan user). Teks kartu
+  diperbaiki (teks lama "42 transaksi" dan "saldo direset ke Rp 0" tidak
+  akurat — saldo dihitung ulang dari transaksi yang tersisa, bukan reset 0).
+- **SALDO AWAL PER UNIT.** Kolom baru `master_units.opening_balance`
+  (migrasi DB v5→v6, instalasi baru langsung di skema). Bendahara mengisi
+  lewat Master Data → Unit (halaman penuh `UnitFormPage`: nama + saldo awal
+  Rp, dengan penjelasan jangan hitung ganda). Saldo unit = saldo awal unit
+  + pemasukan tercatat − pengeluaran tercatat; validasi pengeluaran (tidak
+  boleh melebihi saldo unit) otomatis memakai saldo awal. **Identitas
+  global (v1.2.4):** global = Σ unit (saldo awal + pemasukan −
+  pengeluaran) + Σ saldo awal rekening = `summary().balance` — Dashboard,
+  Saldo per Unit, dan Saldo Awal laporan kini memakai angka yang sama.
+  `summary()` dan `cashFlow()` diperbarui supaya mencakup saldo awal unit
+  (keduanya tetap konsisten: `check` arus kas tetap 0). Aturan: dana yang
+  sama JANGAN dicatat juga sebagai saldo awal rekening (akan terhitung
+  ganda); form Unit memperingatkan ini.
+- **SEEDING TRANSAKSI CONTOH DIHENTIKAN untuk instalasi baru.** `_seed()`
+  tidak lagi membuat 42 transaksi contoh, anggaran contoh, dan
+  `_seedDebts()` tidak lagi dipanggil di `onCreate` — database baru mulai
+  kosong. Tetap di-seed: organisasi Yayasan Darul Fiqhi Abadi, 10 unit,
+  akun demo (bendahara/ketua/auditor + Super Admin), rekening kas/bank
+  (saldo awal 0), CoA, master kategori. Instalasi lama tetap bisa memakai
+  "Hapus data contoh" untuk membersihkan data contoh yang sudah ada.
+- **SUPABASE — PERSIAPAN (belum aktif).** `supabase/migration.sql` (21
+  tabel, mencerminkan skema SQLite: TEXT tetap TEXT, uang INTEGER →
+  BIGINT, boolean → BOOLEAN, tanggal → DATE/TIMESTAMPTZ, PK/FK/index;
+  tanpa kebijakan RLS palsu — RLS + Auth adalah langkah berikutnya setelah
+  user mengirim kredensial). `lib/data/supabase_sync.dart`: lapisan
+  offline-first — SQLite tetap sumber kebenaran; `syncNow()` langsung
+  return `notConfigured` bila URL/key belum diisi, tanpa menyentuh
+  jaringan dan tanpa mengubah perilaku offline; belum di-wire ke mana pun.
+  `.env.example` dilengkapi komentar (proyek baru bernama "yafi").
+  `supabase/SETUP.md`: instruksi buat proyek baru, jalankan migration.sql
+  di SQL Editor, kirim URL + anon key lewat chat (JANGAN kirim
+  service_role key). **Supabase baru bisa diaktifkan setelah user
+  mengirim URL + anon key proyek barunya — tidak ada kredensial di repo.**
+- **TEST.** Test baru `test/yafi_v124_data_test.dart` (invarian hapus-seed,
+  rumus saldo awal, instalasi baru kosong) dan
+  `test/yafi_v124_supabase_test.dart` (validasi config, restUrl, payload,
+  sync tanpa config → notConfigured).
+- **BUILD APK run #__ (diisi koordinator setelah verifikasi).**
+- **BELUM TERBUKTI (menunggu user):** ikon launcher baru tampil di HP
+  (launcher Android bisa memakai cache ikon lama — bila ikon tidak berubah,
+  hapus cache launcher / restart HP); "Hapus data contoh" + saldo awal di
+  perangkat nyata; Supabase menunggu URL + anon key dari user.
+
+## ✅ v1.2.3+15 — Sidik jari: MainActivity jadi FlutterFragmentActivity
 
 - **AKAR SEBENARNYA SIDIK JARI KETEMU (bukti HP user 2026-12-10, v1.2.2
   terinstal).** Kartu "Diagnostik perangkat" di layar Keamanan menunjukkan:

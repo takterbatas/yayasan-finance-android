@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foreground ikon launcher YaFi — varian FLAT (aktif, v1.2.4).
+     Gambar sederhana logo flat: huruf Y biru + huruf F hijau berbagi satu
+     batang vertikal + titik kuning di atas (seperti titik huruf i).
+     Warna disampling dari assets/yafi_logo_flat.webp:
+       biru Y  #0078DF, hijau F #24BB38, kuning titik #FECB1A.
+     Viewport 108x108 (adaptive icon); gambar di dalam safe zone tengah
+     (x 24-88, y 7-92) agar tidak terpotong mask sistem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Titik kuning di atas -->
+    <path
+        android:fillColor="#FECB1A"
+        android:pathData="M54,7.5 a5.5,5.5 0 1,1 0,11 a5.5,5.5 0 1,1 0,-11 Z"/>
+    <!-- Lengan kiri huruf Y (biru) -->
+    <path
+        android:strokeColor="#0078DF"
+        android:strokeWidth="11"
+        android:strokeLineCap="round"
+        android:pathData="M27,27 L52,50"/>
+    <!-- Lengan kanan huruf Y (biru) -->
+    <path
+        android:strokeColor="#0078DF"
+        android:strokeWidth="11"
+        android:strokeLineCap="round"
+        android:pathData="M81,27 L56,50"/>
+    <!-- Batang vertikal bersama Y dan F (biru) -->
+    <path
+        android:fillColor="#0078DF"
+        android:pathData="M48,46 h12 v46 h-12 Z"/>
+    <!-- Bilah atas huruf F (hijau) -->
+    <path
+        android:fillColor="#24BB38"
+        android:pathData="M54,57 h34 v9 h-34 Z"/>
+    <!-- Bilah tengah huruf F (hijau) -->
+    <path
+        android:fillColor="#24BB38"
+        android:pathData="M54,73 h26 v9 h-26 Z"/>
+</vector>

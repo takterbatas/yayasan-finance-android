@@ -90,7 +90,12 @@ class MasterUnit {
   final String id;
   final String name;
   final bool active;
-  const MasterUnit({required this.id, required this.name, this.active = true});
+  /// Saldo awal unit (v1.2.4, rupiah): dana yang sudah dimiliki unit
+  /// sebelum pencatatan di aplikasi — dihitung dalam saldo unit
+  /// (lihat `unitBalancesFromRows` + `AppDb.unitBalance`).
+  /// Default 0: unit lama / unit tanpa saldo awal tetap bersaldo 0.
+  final int openingBalance;
+  const MasterUnit({required this.id, required this.name, this.active = true, this.openingBalance = 0});
 }
 
 /// Profil yayasan (diubah di Pengaturan → Profil Yayasan).
@@ -283,8 +288,12 @@ typedef UnitBalance = ({String unit, int income, int expense, int balance});
 ///   reversal-nya. Jadi total semua baris = pemasukan − pengeluaran yang
 ///   tercatat = saldo global (bila saldo awal rekening 0; bila ada saldo
 ///   awal, selisihnya = total saldo awal — lihat `unitBalances` di database).
+/// - [openingBalances] (v1.2.4): saldo awal per unit (nama unit → rupiah).
+///   Saldo satu unit = saldo_awal_unit + pemasukan − pengeluaran.
+///   Unit tanpa saldo awal (tidak ada di map) dihitung 0, seperti dulu.
 List<UnitBalance> unitBalancesFromRows(
-    List<({String unit, String type, int amount})> rows, List<String> units) {
+    List<({String unit, String type, int amount})> rows, List<String> units,
+    {Map<String, int> openingBalances = const {}}) {
   final income = <String, int>{};
   final expense = <String, int>{};
   final seen = <String>{};
@@ -299,7 +308,8 @@ List<UnitBalance> unitBalancesFromRows(
   UnitBalance row(String unit) {
     final i = income[unit] ?? 0;
     final e = expense[unit] ?? 0;
-    return (unit: unit, income: i, expense: e, balance: i - e);
+    final o = openingBalances[unit] ?? 0;
+    return (unit: unit, income: i, expense: e, balance: o + i - e);
   }
 
   final out = <UnitBalance>[];

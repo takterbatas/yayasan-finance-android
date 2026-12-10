@@ -64,8 +64,8 @@ abstract class FinanceRepository {
   Future<void> updateCategory(String id, String name, AppUser by);
   Future<void> setCategoryActive(String id, bool active, AppUser by);
   Future<List<MasterUnit>> listMasterUnits();
-  Future<void> addUnit(String name, AppUser by);
-  Future<void> updateUnit(String id, String name, AppUser by);
+  Future<void> addUnit(String name, AppUser by, {int openingBalance = 0});
+  Future<void> updateUnit(String id, String name, AppUser by, {int? openingBalance});
   Future<void> setUnitActive(String id, bool active, AppUser by);
   Future<List<CashBankAccount>> listActiveAccounts();
   Future<void> addAccount(String name, String type, String? number, int openingBalance, AppUser by);
@@ -156,8 +156,8 @@ class SqliteFinanceRepository implements FinanceRepository {
   @override Future<void> updateCategory(String id, String name, AppUser by) => _db.updateCategory(id, name, by);
   @override Future<void> setCategoryActive(String id, bool active, AppUser by) => _db.setCategoryActive(id, active, by);
   @override Future<List<MasterUnit>> listMasterUnits() => _db.listMasterUnits();
-  @override Future<void> addUnit(String name, AppUser by) => _db.addUnit(name, by);
-  @override Future<void> updateUnit(String id, String name, AppUser by) => _db.updateUnit(id, name, by);
+  @override Future<void> addUnit(String name, AppUser by, {int openingBalance = 0}) => _db.addUnit(name, by, openingBalance: openingBalance);
+  @override Future<void> updateUnit(String id, String name, AppUser by, {int? openingBalance}) => _db.updateUnit(id, name, by, openingBalance: openingBalance);
   @override Future<void> setUnitActive(String id, bool active, AppUser by) => _db.setUnitActive(id, active, by);
   @override Future<List<CashBankAccount>> listActiveAccounts() => _db.listActiveAccounts();
   @override Future<void> addAccount(String name, String type, String? number, int openingBalance, AppUser by) => _db.addAccount(name, type, number, openingBalance, by);
