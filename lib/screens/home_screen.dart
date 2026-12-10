@@ -99,7 +99,7 @@ class _AppDrawer extends StatelessWidget {
             const YayasanLogo(size: 56),
             const SizedBox(height: 10),
             const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('v1.3.0 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('v1.3.1 • ${user.name} (${user.roleLabel})', style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
         ),
         _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
@@ -296,20 +296,32 @@ class _DashboardTabState extends State<DashboardTab> {
                 child: ExpansionTile(
                   leading: const Icon(Icons.account_balance_outlined, color: AppColors.primary, size: 20),
                   title: const Text('Saldo per Unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  subtitle: const Text('Ketuk untuk melihat saldo tiap lembaga.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  subtitle: const Text('Ketuk unit untuk melihat pemasukan & pengeluaran per kategori.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   trailing: Text('Global: ${formatRp(ub.global)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                       child: Column(children: [
-                        ...ub.units.map((u) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(children: [
-                                Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 14))),
-                                Text(formatRp(u.balance),
-                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
-                                        color: u.balance < 0 ? AppColors.error : AppColors.ink)),
-                              ]),
+                        // v1.3.1 — LAPORAN PER UNIT: ketuk unit → Analisis
+                        // Kategori unit itu (pemasukan/pengeluaran per
+                        // kategori). Touch target min 48dp (DESIGN_STANDARDS).
+                        ...ub.units.map((u) => Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => Navigator.pushNamed(context, '/category-analysis', arguments: u.unit),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                                  child: Row(children: [
+                                    Expanded(child: Text(u.unit, style: const TextStyle(fontSize: 14))),
+                                    Text(formatRp(u.balance),
+                                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
+                                            color: u.balance < 0 ? AppColors.error : AppColors.ink)),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+                                  ]),
+                                ),
+                              ),
                             )),
                         const Divider(height: 16),
                         Row(children: [
@@ -371,7 +383,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('DaFin v1.3.0 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.1 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),

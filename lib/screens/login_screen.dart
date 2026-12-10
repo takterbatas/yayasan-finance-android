@@ -174,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 24),
             const Text('© 2025 Yayasan. Semua hak dilindungi.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            const Text('DaFin v1.3.0 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            const Text('DaFin v1.3.1 — SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ]),
         ),
       ),

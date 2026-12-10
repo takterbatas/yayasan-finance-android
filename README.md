@@ -39,7 +39,7 @@ Aplikasi Android manajemen keuangan yayasan (Flutter, offline dulu).
 - Kas & Bank: Kas Tunai, BRI, BNI, BSI, Mandiri + transfer internal
   (bukan pemasukan/pengeluaran).
 - Anggaran tahunan + realisasi + peringatan bila ≥ 90%.
-- Laporan keuangan (v1.2.0: hub Laporan → **Grafik** (batang/garis + filter harian/mingguan/bulanan/tahunan/rentang), **Analisis Kategori** (total + %, urutkan, klik → rincian), **Rincian Transaksi** (filter lengkap), **Cetak Laporan** (pratinjau PDF) — tanpa Neraca/Trial Balance/Arus Kas, TIDAK ADA laporan 3 halaman) + **Export CSV/PDF/Excel nyata** (file tersimpan/dibagikan dari HP) yang **mengikuti filter aktif**. Semua export PDF memakai kertas **A4** saja.
+- Laporan keuangan (v1.2.0: hub Laporan → **Grafik** (batang/garis + filter harian/mingguan/bulanan/tahunan/rentang), **Analisis Kategori** (total + %, urutkan, klik → rincian), **Rincian Transaksi** (filter lengkap), **Cetak Laporan** (pratinjau PDF) — tanpa Neraca/Trial Balance/Arus Kas, TIDAK ADA laporan 3 halaman) + **Export CSV/PDF/Excel nyata** (file tersimpan/dibagikan dari HP) yang **mengikuti filter aktif**. Semua export PDF memakai kertas **A4** saja. Sejak v1.3.1: **laporan per Unit** — Beranda → Saldo per Unit → ketuk unit → Analisis Kategori unit itu (chip "Unit: …" + pemilih unit di Filter) → ketuk kategori → Rincian Transaksi unit + kategori itu.
 - **Piutang, Utang, Rekonsiliasi Kas & Bank** (Phase 5) + **Export PDF &
   Excel nyata** (Phase 6) — lihat IMPLEMENTATION_STATUS.md untuk detail
   v1.0.3 dan v1.1.0.

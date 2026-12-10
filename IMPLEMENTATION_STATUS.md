@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.0+19 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.3.1+20 (dulu: YaFi)
 
 Status per 2026-12-10. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,37 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.3.1+20 — Laporan per Unit (drill-down, diminta user 2026-12-10 16:42 WIB)
+
+- **ALUR.** Beranda → "Saldo per Unit" → ketuk unit → Analisis Kategori
+  unit itu (pemasukan/pengeluaran per kategori, periode + jenis seperti
+  biasa) → ketuk kategori → Rincian Transaksi unit + kategori itu.
+- **YANG DIUBAH.** `lib/screens/home_screen.dart`: baris unit di Saldo
+  per Unit menjadi InkWell (min 48dp, chevron) → `pushNamed(
+  '/category-analysis', arguments: namaUnit)`, subtitel menjelaskan
+  ketuk unit. `lib/screens/category_analysis_screen.dart`:
+  `CategoryAnalysisScreen({initialUnit})`, state `_unit` ('Semua' =
+  semua unit); `_filter` menyertakan unit (fungsi murni
+  `categoryAnalysisFilter(...)` supaya bisa diuji); chip "Unit: …"
+  dengan ✕ kembali ke semua unit; pemilih Unit di panel Filter
+  (dari `repo.listUnits()`); label export PDF menyebut unit bila ada.
+  `lib/main.dart`: rute '/category-analysis' pindah dari `routes` ke
+  `onGenerateRoute` dan meneruskan arguments via fungsi murni
+  `categoryAnalysisUnitArg` (String → nama unit; null/bukan String →
+  semua unit) — pola sama seperti '/transactions'. Ketuk kategori tetap
+  `_filter.copyWith(category: ...)` sehingga unit ikut terbawa ke
+  Rincian Transaksi (diverifikasi test; `listTransactionsFiltered`
+  di DB sudah memfilter `unit = ?` sejak v1.2.0).
+- **VERSI.** pubspec `1.3.1+20`; string versi di login/pengaturan/
+  Beranda/Tentang → v1.3.1. Nama aplikasi tetap DaFin.
+- **VERIFIKASI.** `flutter analyze` 0 error (116 info/warning yang
+  sudah ada sebelumnya); `flutter test` 208/208 hijau (196 lama + 12
+  baru `test/yafi_v131_test.dart`: filter per unit, drill-down
+  unit+kategori, parse arguments rute). Yang HARUS dicek di HP: ketuk
+  baris unit membuka Analisis Kategori unit itu, chip Unit tampil dan
+  ✕-nya kembali ke semua unit, pemilih unit di Filter, Rincian
+  Transaksi menampilkan transaksi unit + kategori itu.
 
 ## ✅ BARU di v1.3.0+19 — Login per pengguna (Supabase Auth + RLS)
 

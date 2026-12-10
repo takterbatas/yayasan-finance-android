@@ -52,7 +52,6 @@ class YayasanFinanceApp extends StatelessWidget {
         '/home': (_) => const HomeScreen(),
         '/reports': (_) => const ReportsScreen(),
         '/report-chart': (_) => const ReportChartScreen(),
-        '/category-analysis': (_) => const CategoryAnalysisScreen(),
         '/print-report': (_) => const PrintReportScreen(),
         '/change-requests': (_) => const ChangeRequestsScreen(),
         '/transaction-form': (_) => const TransactionFormScreen(),
@@ -70,6 +69,13 @@ class YayasanFinanceApp extends StatelessWidget {
         '/org-profile': (_) => const OrgProfileScreen(),
       },
       onGenerateRoute: (settings) {
+        if (settings.name == '/category-analysis') {
+          // v1.3.1: halaman Analisis Kategori menerima nama unit (String)
+          // — dipakai saat ketuk unit di Saldo per Unit; tanpa argumen =
+          // semua unit. Pola sama seperti '/transactions' di bawah.
+          final unit = categoryAnalysisUnitArg(settings.arguments);
+          return MaterialPageRoute(builder: (_) => CategoryAnalysisScreen(initialUnit: unit));
+        }
         if (settings.name == '/transactions') {
           // v1.2.0: halaman Transaksi menerima filter awal (TxFilter) —
           // dipakai saat ketuk kartu Dashboard dan ketuk kategori.
