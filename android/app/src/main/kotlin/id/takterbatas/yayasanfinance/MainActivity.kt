@@ -226,7 +226,7 @@ class MainActivity : FlutterFragmentActivity() {
                 .digest(cert.toByteArray())
             val actual = digest.joinToString(":") { "%02X".format(it) }
             val norm = { s: String -> s.uppercase().replace(":", "").replace(" ", "") }
-            if (norm(actual) != norm(expected)) return "mismatch:$actual"
+            if (norm(actual) != norm(expectedFingerprint)) return "mismatch:$actual"
             val uri = FileProvider.getUriForFile(
                 this,
                 "$packageName.fileprovider",
