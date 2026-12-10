@@ -82,10 +82,18 @@ SQLite lokal adalah sumber data utama Phase 1.
   28.420.352 byte (27,1 MB), aktif. Link:
   https://github.com/takterbatas/yayasan-finance-android/actions/runs/48438761476
   — PERHATIAN: run ini membangun commit `ba7327ec` yang masih memakai
-  logo YaFi flat (sebelum koreksi pilihan logo user); build koreksi logo
-  menyusul sebagai run berikutnya. 6 commit hapus file logo YaFi
-  (`b0b91ab`…`92f36f9`) sudah masuk; commit koreksi logo + b64 yayasan
-  menyusul di bawah run berikutnya.
+  logo YaFi flat (sebelum koreksi pilihan logo user).
+- **BUILD APK run #102 (koreksi logo, FINAL v1.2.4): completed success**
+  (head `9487d19f`, 00:37:31–00:42:44 UTC 2026-12-10, ±5 menit), artifact
+  `yayasan-finance-apk` 28.318.273 byte (27,0 MB), aktif. Link:
+  https://github.com/takterbatas/yayasan-finance-android/actions/runs/48441375917
+  — commit ini sudah memakai logo yayasan di splash/login/drawer dan
+  sudah tidak berisi file logo YaFi apa pun (6 file dihapus di commit
+  `b0b91ab`…`92f36f9`). Catatan jujur: run antara (head `92f36f9`) sempat
+  FAILURE — penyebab sementara: commit hapus `yafi_logo_asset.dart`
+  mendarat sebelum commit revert yang menghapus import-nya, sehingga
+  kompilasi gagal karena import file yang tidak ada; sudah diperbaiki
+  oleh commit koreksi `9487d19f` dan run #102 hijau.
 - **BELUM TERBUKTI (menunggu user):** ikon launcher logo yayasan tampil
   di HP — HANYA setelah user menempel langkah decode YAML di bawah ke
   workflow (build berikutnya memakai logo yayasan; launcher Android bisa
