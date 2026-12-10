@@ -28,6 +28,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Core library desugaring (perbaikan Build APK run #117):
+        // flutter_local_notifications memakai API Java 8+ (java.time).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -68,6 +71,13 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    // Core library desugaring (perbaikan Build APK run #117).
+    // Versi 2.0.4 (bukan 2.1.5): 2.1.x butuh R8 yang lebih baru
+    // (AGP 8.4+, gagal di AGP <=8.2) sementara proyek memakai AGP 8.3.0.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }
 
 flutter {

@@ -38,11 +38,13 @@ dependencies:
   # 14.x / KGP 2.0+) — aman dengan KGP 1.9.22 / AGP 8.3.0 / compileSdk 36.
   flutter_local_notifications: 20.1.0
   # Pengingat harian v1.3.4 (zonedSchedule): zona waktu perangkat.
-  # flutter_timezone mengembalikan nama zona IANA HP; timezone dipakai
-  # untuk TZDateTime. Keduanya kecil dan tanpa blok kotlin
-  # compilerOptions — aman dengan KGP 1.9.22 / AGP 8.3.0.
+  # HANYA paket `timezone` (pure Dart, tanpa kode Android) — paket
+  # `flutter_timezone` SENGAJA TIDAK dipakai: buildscript Android-nya
+  # masih AGP 7.3.0 + Kotlin 1.7.10 dan dicurigai merusak Build APK di
+  # Gradle 8.7 (run pertama v1.3.4 gagal di langkah build). Zona
+  # penjadwalan di-hardcode Asia/Jakarta (WIB) — sesuai permintaan user
+  # ("default 08:00 WIB") dan lokasi yayasan di Lamongan.
   timezone: ^0.10.1
-  flutter_timezone: ^4.1.1
   # TIDAK ADA permission_handler: v1.2.6 awal memakai permission_handler
   # ^13.0.2, tapi permission_handler_android 14.1.1 memakai blok Gradle
   # `kotlin { compilerOptions { jvmTarget } }` (butuh KGP 2.0+, proyek ini

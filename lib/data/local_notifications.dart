@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -365,19 +364,19 @@ class LocalNotifications {
   static bool _tzReady = false;
 
   /// Siapkan zona waktu lokal untuk penjadwalan (pengingat harian).
-  /// Tidak pernah throw. Bila nama zona HP tidak dikenal paket timezone,
-  /// jatuh ke Asia/Jakarta (WIB — tempat yayasan berada); bila itu pun
-  /// gagal, tz.local tetap UTC (pengingat bisa meleset jamnya).
+  /// Zona di-hardcode Asia/Jakarta (WIB) — sesuai permintaan user
+  /// ("default 08:00 WIB") dan lokasi yayasan di Lamongan. Alasan
+  /// teknis: paket `flutter_timezone` (pembaca zona HP) SENGAJA tidak
+  /// dipakai karena buildscript Android-nya masih AGP 7.3.0 + Kotlin
+  /// 1.7.10 dan dicurigai merusak Build APK di Gradle 8.7 (run pertama
+  /// v1.3.4 gagal di langkah build). Konsekuensi jujur: bila HP dipakai
+  /// di luar WIB (WITA/WIT), pengingat tetap berbunyi pukul 08:00 WIB.
+  /// Tidak pernah throw.
   static Future<void> _ensureTimeZone() async {
     if (_tzReady) return;
     try {
       tzdata.initializeTimeZones();
-      try {
-        final name = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(name));
-      } catch (_) {
-        tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
-      }
+      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
       _tzReady = true;
     } catch (_) {
       // Zona waktu tidak tersedia — jadwal harian memakai tz.local

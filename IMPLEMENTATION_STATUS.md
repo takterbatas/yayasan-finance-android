@@ -21,8 +21,23 @@ dikerjakan.
   AGP 8.3.0 / compileSdk 36 (pelajaran permission_handler v1.2.6).
   Versi 21.x (butuh Flutter >=3.38.1) dan 23.x (butuh Flutter
   >=3.44.0) TIDAK cocok. Penjadwalan harian memakai `timezone`
-  0.10.1 + `flutter_timezone` 4.1.1 (nama zona IANA HP; jatuh ke
-  Asia/Jakarta bila tidak dikenal).
+  0.10.1 (pure Dart) dengan zona Asia/Jakarta (WIB) — paket
+  `flutter_timezone` DIHAPUS (buildscript Android-nya AGP 7.3.0 +
+  Kotlin 1.7.10 sempat dicurigai merusak build; penyebab pasti
+  kegagalan Build APK pertama ternyata BUKAN itu — lihat catatan
+  desugaring di bawah).
+- **DESUGARING (perbaikan Build APK run #117, 2026-12-10).** Build APK
+  pertama v1.3.4 (run 48538200018) gagal di `:app:checkReleaseAarMetadata`:
+  "Dependency ':flutter_local_notifications' requires core library
+  desugaring to be enabled for :app." Penyebab: plugin memakai API
+  Java 8+ (java.time) sehingga butuh core library desugaring.
+  Perbaikan: `android/app/build.gradle.kts` — `compileOptions`
+  `isCoreLibraryDesugaringEnabled = true` (source/targetCompatibility
+  Java 17 tetap) + `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")`.
+  Versi 2.0.4 dipilih (bukan 2.1.5): 2.1.x butuh R8 yang lebih baru
+  (AGP 8.4+, gagal di AGP <=8.2 menurut Issue Tracker Google) sementara
+  proyek memakai AGP 8.3.0; dokumentasi resmi Android merekomendasikan
+  lini 2.0.x untuk AGP 7.4+.
 - **PEMICU (semua juga dicatat ke tabel notifications dalam aplikasi).**
   Hasil sinkronisasi: berhasil ("Terkirim: n • Diterima: n") dan gagal
   (alasan singkat) — sistem selalu; dalam aplikasi hanya bila manual
