@@ -65,6 +65,11 @@ class _SplashScreenState extends State<SplashScreen> {
     // Fire-and-forget: tidak di-await (tidak menunda navigasi) dan
     // syncInBackground() tidak pernah throw.
     unawaited(SupabaseSync().syncInBackground());
+    // v1.3.6: cek versi aplikasi terbaru di Supabase (spanduk + lencana
+    // + notifikasi update; blokir wajib bila di bawah min_version).
+    // Fire-and-forget + GAGAL LUNAK (tabel belum ada / offline / tanpa
+    // sesi → tidak ada info update, aplikasi jalan seperti biasa).
+    unawaited(app.checkForUpdate());
     // v1.3.4: pengingat laporan bulanan (minggu pertama bulan, sekali
     // sebulan). Fire-and-forget; bila notifikasi sistem terkirim, catat
     // juga ke tabel notifications dalam aplikasi.
@@ -85,6 +90,15 @@ class _SplashScreenState extends State<SplashScreen> {
       sessionUserId: app.user?.id,
     );
     if (!mounted) return;
+    // v1.3.6: bila cek versi (yang berjalan fire-and-forget di atas)
+    // SUDAH selesai dan hasilnya blokir wajib → langsung ke halaman
+    // Wajib Update. Bila cek belum selesai saat ini, penjaga di
+    // HomeScreen yang menangkapnya begitu hasil cek masuk.
+    if (app.updateMandatory) {
+      Navigator.pushReplacementNamed(context, '/app-update',
+          arguments: true);
+      return;
+    }
     Navigator.pushReplacementNamed(context, route);
   }
 

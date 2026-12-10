@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -131,6 +132,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _syncing = false);
       await _loadSyncStatus();
+      // v1.3.6: cek versi terbaru setelah sinkron (fire-and-forget) —
+      // spanduk/lencana/notifikasi update muncul bila ada versi baru.
+      unawaited(context.read<AppState>().checkForUpdate());
     }
   }
 
@@ -165,6 +169,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } finally {
       if (mounted) setState(() => _testingConn = false);
+    }
+  }
+
+  /// Periksa pembaruan manual (v1.3.6): cek versi di Supabase sekarang,
+  /// beri kabar lewat SnackBar. Tidak pernah throw.
+  Future<void> _checkUpdate() async {
+    try {
+      await context.read<AppState>().checkForUpdate();
+      if (!mounted) return;
+      final app = context.read<AppState>();
+      if (app.updateMandatory) {
+        showSnack(
+            context, 'Versi ini sudah di bawah minimum — update wajib.',
+            error: true);
+      } else if (app.updateAvailable && app.updateInfo != null) {
+        showSnack(context,
+            'Versi baru DaFin v${app.updateInfo!.latestVersion} tersedia.');
+      } else if (app.updateInfo == null) {
+        showSnack(context,
+            'Belum ada info pembaruan (periksa koneksi / migrasi app_info).');
+      } else {
+        showSnack(context, 'Aplikasi sudah versi terbaru.');
+      }
+    } catch (_) {
+      if (mounted) {
+        showSnack(context, 'Gagal memeriksa pembaruan.', error: true);
+      }
     }
   }
 
@@ -296,6 +327,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        // v1.3.6: kartu update (hanya bila ada versi baru) — pintu masuk
+        // yang sama dengan spanduk Beranda.
+        if (app.updateAvailable && app.updateInfo != null) ...[
+          Card(
+            color: const Color(0xFFFFF3E0),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                const Icon(Icons.system_update_outlined,
+                    color: Color(0xFFEF6C00)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(
+                        'Versi baru DaFin v${app.updateInfo!.latestVersion} tersedia',
+                        style: const TextStyle(fontWeight: FontWeight.w700))),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () =>
+                      Navigator.pushNamed(context, '/app-update'),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF6C00),
+                      minimumSize: const Size(0, 48)),
+                  child: const Text('Update'),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         _sectionHeader('Akun & Peran'),
         _menu(context, Icons.person_outline, 'Profil Saya', () => Navigator.pushNamed(context, '/profile')),
         _menu(context, Icons.lock_outline, 'Ubah Password', () => Navigator.pushNamed(context, '/change-password')),
@@ -308,6 +368,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _menu(context, Icons.account_balance_outlined, 'Rekening Bank', () => Navigator.pushNamed(context, '/cash-bank')),
         _sectionHeader('Aplikasi'),
         _menu(context, Icons.notifications_outlined, 'Notifikasi', () => Navigator.pushNamed(context, '/notifications')),
+        _menu(context, Icons.update_outlined, 'Periksa Pembaruan', _checkUpdate),
+        // v1.3.6: hanya Super Admin yang mengatur versi aplikasi.
+        if (user.isAdmin)
+          _menu(context, Icons.system_update_outlined, 'Versi Aplikasi', () => Navigator.pushNamed(context, '/app-version')),
         _menu(context, Icons.info_outline, 'Tentang Aplikasi', () => _about(context)),
         _menu(context, Icons.logout_outlined, 'Keluar', () async {
           final ok = await confirmDialog(context, 'Keluar?', 'Anda akan keluar dari aplikasi.');
@@ -468,7 +532,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Center(child: Text('DaFin v1.3.5 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        const Center(child: Text('DaFin v1.3.6 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
       ]),
     );
   }

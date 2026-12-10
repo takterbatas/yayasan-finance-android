@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/app_update.dart';
+import '../data/database.dart';
+import '../data/local_notifications.dart';
 import '../data/repository.dart';
 import '../data/supabase_auth.dart';
 import '../models/models.dart';
@@ -14,6 +17,65 @@ class AppState extends ChangeNotifier {
   AppUser? _user;
   AppUser? get user => _user;
   bool get loggedIn => _user != null;
+
+  /// Info versi terbaru dari Supabase (v1.3.6, null = belum dicek /
+  /// tidak ada info). Diisi [checkForUpdate]; UI (spanduk Beranda,
+  /// lencana drawer/Pengaturan, blokir wajib) membaca lewat getter di
+  /// bawah dan rebuild otomatis via notifyListeners().
+  AppUpdateInfo? _updateInfo;
+  AppUpdateInfo? get updateInfo => _updateInfo;
+
+  /// Ada versi baru (opsional) — tampilkan spanduk + lencana.
+  bool get updateAvailable =>
+      updateStatusFor(installedVersion: kAppVersion, info: _updateInfo) ==
+      AppUpdateStatus.available;
+
+  /// Di bawah min_version — BLOKIR WAJIB (halaman penuh sampai update).
+  bool get updateMandatory =>
+      updateStatusFor(installedVersion: kAppVersion, info: _updateInfo) ==
+      AppUpdateStatus.mandatory;
+
+  /// Cek versi terbaru di Supabase (v1.3.6). Dipanggil saat aplikasi
+  /// dibuka (splash) dan setelah sinkron berhasil. GAGAL LUNAK: bila
+  /// tabel belum ada / offline / tanpa sesi, info lama (atau null)
+  /// dipertahankan dan tidak ada yang berubah di UI. Tidak pernah throw.
+  /// Notifikasi lokal dikirim SEKALI per versi (kunci
+  /// `yafi_update_notified_version`); tanpa izin notifikasi, spanduk
+  /// dan lencana tetap tampil.
+  Future<void> checkForUpdate() async {
+    try {
+      final info = await AppUpdateService(userId: _user?.id).fetchLatest();
+      if (info == null) return;
+      _updateInfo = info;
+      notifyListeners();
+      final status =
+          updateStatusFor(installedVersion: kAppVersion, info: info);
+      if (status == AppUpdateStatus.none) return;
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString(kUpdateNotifiedVersionKey);
+      if (!shouldNotifyForVersion(
+          latestVersion: info.latestVersion, lastNotifiedVersion: last)) {
+        return;
+      }
+      final shown = await LocalNotifications.showAppUpdate(
+        latestVersion: info.latestVersion,
+        message: info.message.isEmpty ? null : info.message,
+      );
+      if (shown) {
+        await prefs.setString(kUpdateNotifiedVersionKey, info.latestVersion);
+        try {
+          await AppDb.instance.notify(
+            'Versi baru DaFin ${info.latestVersion} tersedia',
+            'Ketuk untuk memperbarui aplikasi.',
+          );
+        } catch (_) {
+          // Pencatatan dalam aplikasi gagal — notifikasi sistem sudah tampil.
+        }
+      }
+    } catch (_) {
+      // Cek versi tidak boleh merusak alur utama.
+    }
+  }
 
   static const _kUserId = 'session_user_id';
   static const _kUserName = 'session_user_name';

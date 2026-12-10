@@ -66,6 +66,10 @@ const int kNotifIdMonthlyReminder = 1003;
 /// baru menggantikan yang lama).
 const int kNotifIdDailyReminder = 1004;
 
+/// ID notifikasi versi baru aplikasi (v1.3.6, stabil supaya notifikasi
+/// versi baru menggantikan yang lama, bukan menumpuk).
+const int kNotifIdAppUpdate = 1005;
+
 /// Detail notifikasi Android yang dipakai semua notifikasi sistem
 /// (channel + ikon lonceng putih).
 const NotificationDetails kLocalNotificationDetails = NotificationDetails(
@@ -224,6 +228,23 @@ NotificationContent monthlyReminderContent({required DateTime now}) {
     title: 'Laporan bulanan siap dibuat',
     body: 'Laporan $name sudah bisa dibuat dan dicetak dari menu Laporan.',
     payload: '/reports',
+  );
+}
+
+/// Isi notifikasi versi baru aplikasi (v1.3.6, fungsi murni): pesan Admin
+/// dipakai bila ada, bila tidak pakai ajakan standar. Ketuk → Beranda
+/// (spanduk update sudah di sana).
+NotificationContent appUpdateNotificationContent({
+  required String latestVersion,
+  String? message,
+}) {
+  final body = (message != null && message.trim().isNotEmpty)
+      ? _short(message.trim(), 120)
+      : 'Ketuk untuk memperbarui DaFin ke versi $latestVersion.';
+  return (
+    title: 'Versi baru DaFin $latestVersion tersedia',
+    body: body,
+    payload: '/home',
   );
 }
 
@@ -503,6 +524,19 @@ class LocalNotifications {
         title: c.title,
         body: c.body,
         payload: c.payload);
+  }
+
+  /// Notifikasi versi baru aplikasi (v1.3.6): dikirim SEKALI per versi
+  /// (AppState memastikan via kunci `yafi_update_notified_version`).
+  /// Ketuk → Beranda (spanduk update sudah di sana).
+  static Future<bool> showAppUpdate({
+    required String latestVersion,
+    String? message,
+  }) async {
+    final c = appUpdateNotificationContent(
+        latestVersion: latestVersion, message: message);
+    return show(
+        id: kNotifIdAppUpdate, title: c.title, body: c.body, payload: c.payload);
   }
 
   /// Kunci SharedPreferences: bulan terakhir pengingat tampil ("yyyy-MM").

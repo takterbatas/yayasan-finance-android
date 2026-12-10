@@ -546,6 +546,8 @@ END $$;
 --   - Kolom updated_at + trigger pengisi otomatis (bagian 22).
 --   - RLS hanya untuk anggota yang login, kebijakan "member_all" untuk
 --     peran authenticated (bagian 23).
+--   - Tabel app_info + RLS (bagian 24, v1.3.6) — info versi aplikasi
+--     untuk notifikasi update; lihat bagian 24 di akhir file.
 -- Langkah berikut (di aplikasi, bukan di SQL Editor):
 --   - Sinkronisasi di lib/data/supabase_sync.dart (offline-first,
 --     SQLite tetap sumber kebenaran; otomatis saat aplikasi dibuka,
@@ -556,4 +558,84 @@ END $$;
 --     itu. Bila Admin mengatur ulang kata sandi, pengguna menghubungkan
 --     ulang sekali dengan kata sandi sinkronisasi lama (Pengaturan →
 --     Supabase → Hubungkan ulang sinkronisasi).
+-- ============================================================================
+
+-- ============================================================================
+-- 24. Info versi aplikasi (v1.3.6 — NOTIFIKASI UPDATE APLIKASI)
+--     Seluruh bagian ini IDEMPOTEN — aman dijalankan ulang, dan boleh
+--     dijalankan SENDIRI bila file versi lama sudah pernah dijalankan.
+--     Tabel `app_info` berisi SATU baris (id='dafin'): versi terbaru,
+--     versi minimum, tautan unduh APK, dan pesan dari Admin. Aplikasi
+--     mengambil baris ini saat dibuka / setelah sinkron, lalu
+--     menampilkan spanduk + lencana + notifikasi bila ada versi baru,
+--     dan BLOKIR WAJIB bila versi terinstall di bawah min_version.
+--     PENTING — aplikasi v1.3.6 akan terinstall SEBELUM bagian ini
+--     dijalankan: cek versi di aplikasi GAGAL LUNAK (tabel belum ada →
+--     dianggap tidak ada info update; tanpa spanduk, tanpa notifikasi,
+--     tanpa crash). Jadi aman menjalankan bagian ini kapan pun setelah
+--     v1.3.6 terinstall.
+--     NILAI AWAL baris: latest_version = '1.3.5', min_version =
+--     '1.3.5' (versi sebelum v1.3.6) — jadi HP v1.3.6 tidak melihat
+--     spanduk sampai Super Admin mengisi versi yang lebih baru lewat
+--     Pengaturan → Versi Aplikasi. INSERT ... ON CONFLICT DO NOTHING
+--     supaya nilai yang sudah diisi Admin TIDAK tertimpa saat migrasi
+--     dijalankan ulang.
+--     RLS: kebijakan "member_all" (FOR ALL TO authenticated) seperti
+--     tabel lain — semua anggota yang login bisa MEMBACA info versi.
+--     BATASAN JUJUR (tulis): pembatasan TULIS hanya ditegakkan di
+--     aplikasi (layar Versi Aplikasi hanya dibuka Super Admin) — RLS
+--     tidak bisa membedakan peran, karena peran pengguna hanya ada di
+--     SQLite lokal, bukan di JWT Supabase Auth (tidak ada custom
+--     claim). Semua pengguna aplikasi adalah anggota yayasan yang
+--     akunnya dibuat Admin, jadi risikonya rendah; bila suatu saat
+--     perlu, batasi tulis lewat Edge Function / service_role (di luar
+--     aplikasi).
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.app_info (
+  id TEXT PRIMARY KEY,
+  latest_version TEXT NOT NULL DEFAULT '1.3.5',
+  min_version TEXT NOT NULL DEFAULT '1.3.5',
+  apk_url TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.app_info (id, latest_version, min_version, apk_url, message)
+VALUES ('dafin', '1.3.5', '1.3.5', '', '')
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.app_info ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "member_all" ON public.app_info;
+CREATE POLICY "member_all" ON public.app_info
+  FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_info TO authenticated;
+
+-- Fungsi trigger updated_at (sama seperti bagian 22 — ditulis ulang di
+-- sini supaya bagian 24 bisa dijalankan SENDIRI tanpa bagian 22).
+CREATE OR REPLACE FUNCTION public.yafi_set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS yafi_set_updated_at_app_info ON public.app_info;
+CREATE TRIGGER yafi_set_updated_at_app_info
+  BEFORE UPDATE ON public.app_info
+  FOR EACH ROW EXECUTE FUNCTION public.yafi_set_updated_at();
+
+-- ============================================================================
+-- SELESAI (v1.3.6). Tambahan dibanding v1.3.0:
+--   - Tabel app_info + RLS + trigger updated_at (bagian 24) — info
+--     versi aplikasi untuk notifikasi update. Langkah berikut (di
+--     aplikasi): Super Admin mengisi versi terbaru + tautan unduh APK
+--     di Pengaturan → Versi Aplikasi. Tautan unduh HARUS tautan unduh
+--     langsung (Google Drive uc?export=download / asset GitHub
+--     Release), bukan halaman web.
 -- ============================================================================

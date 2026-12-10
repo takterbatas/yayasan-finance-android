@@ -19,6 +19,13 @@
          bisa muncul sebagai notifikasi sistem; notifikasi dalam aplikasi
          tetap jalan tanpa izin ini. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- v1.3.6: izin install APK dari sumber tidak dikenal — dipakai
+         update di dalam aplikasi (unduh APK → installer sistem). Izin
+         ini TIDAK diminta otomatis: pengguna mengaktifkannya sekali di
+         layar pengaturan sistem saat pertama kali update (Android 8+).
+         Aplikasi ini dibagikan di luar Play Store, jadi izin ini memang
+         dibutuhkan untuk update mandiri. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="DaFin"
         android:name="${applicationName}"
@@ -43,5 +50,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- v1.3.6: FileProvider untuk installer update — APK yang diunduh
+             ke cache aplikasi dibagikan ke installer sistem lewat URI
+             ini (bukan path file mentah). Authority harus unik:
+             ${applicationId}.fileprovider. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

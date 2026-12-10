@@ -22,7 +22,7 @@ orang luar yang memegang APK tidak bisa masuk sama sekali.
 5. Pilih region terdekat (mis. Singapore), lalu klik **Create new project**.
 6. Tunggu sampai proyek selesai dibuat (biasanya 1–2 menit).
 
-### 2. Jalankan file migrasi (membuat 21 tabel + updated_at + RLS anggota)
+### 2. Jalankan file migrasi (membuat 21 tabel + tabel app_info + updated_at + RLS anggota)
 1. Di dashboard proyek "yafi", buka menu **SQL Editor** (ikon `</>` di
    menu kiri).
 2. Klik **New query**.
@@ -32,6 +32,9 @@ orang luar yang memegang APK tidak bisa masuk sama sekali.
    sudah terbentuk (cek di menu **Table Editor**), RLS aktif di semua
    tabel dengan kebijakan `member_all` (hanya peran `authenticated`),
    dan kolom `updated_at` sudah ada di tabel-tabel yang disinkronkan.
+   Sejak v1.3.6 ada tambahan tabel **`app_info`** (bagian 24) untuk
+   info versi aplikasi (notifikasi update) — ikut terbentuk bila
+   menjalankan seluruh file.
 5. Jalankan cukup **sekali** — file ini aman dijalankan ulang, tapi tidak
    perlu.
 
@@ -43,6 +46,15 @@ orang luar yang memegang APK tidak bisa masuk sama sekali.
 > dijalankan, aplikasi LAMA (v1.2.6 ke bawah) TIDAK BISA lagi sinkron —
 > pastikan semua HP sudah memakai **v1.3.0+19** sebelum menjalankan
 > bagian ini.
+
+> Bila file migrasi versi LAMA (sampai v1.3.5) sudah pernah dijalankan
+> dan hanya tabel **`app_info`** yang belum ada, cukup jalankan
+> **bagian 24** saja dari file ini (mulai dari komentar `24. Info versi
+> aplikasi`) — bagian itu idempotent. Aplikasi v1.3.6 yang terinstall
+> SEBELUM bagian 24 dijalankan tetap berjalan normal (cek versi gagal
+> lunak: tanpa spanduk, tanpa notifikasi, tanpa crash); setelah bagian
+> 24 dijalankan, Super Admin bisa mengisi versi lewat aplikasi (lihat
+> "Notifikasi update aplikasi" di bawah).
 
 > File `migration.sql` akan dikirim juga langsung di chat oleh asisten,
 > supaya bisa disalin dari sana bila tidak sempat membuka repo.
@@ -116,6 +128,37 @@ Langkah ini WAJIB, bukan opsional, karena dua alasan:
   HP-nya, Ketua bisa melihat data yang sama di HP-nya. Sejak v1.3.0,
   hanya anggota yang login (dengan JWT sesi Auth) yang bisa
   membaca/menulis — anon key TIDAK LAGI bisa membaca tabel.
+
+## Notifikasi update aplikasi (v1.3.6)
+
+Sejak v1.3.6, bila Super Admin menerbitkan versi baru, HP anggota lain
+menampilkan spanduk di Beranda + lencana update + notifikasi sistem,
+dan pengguna memperbarui dari dalam aplikasi (unduh APK → installer
+sistem). Caranya:
+
+1. **Jalankan bagian 24 migrasi** (tabel `app_info`) bila belum — lihat
+   catatan di langkah 2 di atas. Nilai awal barisnya adalah versi
+   1.3.5, jadi HP v1.3.6 tidak melihat spanduk sampai Super Admin
+   mengisi versi yang lebih baru.
+2. **Super Admin mengisi versi di aplikasi:** login sebagai Super
+   Admin → Pengaturan → **Versi Aplikasi** → isi Versi terbaru
+   (mis. `1.3.7`), Versi minimum (mis. `1.3.6` bila update tidak
+   wajib, atau samakan dengan versi terbaru bila wajib), **Tautan
+   unduh APK**, dan Pesan (opsional) → Simpan.
+3. **Tautan unduh HARUS tautan unduh langsung**, bukan halaman web:
+   - Google Drive: `https://drive.google.com/uc?export=download&id=<id_file>`
+     (tautan berbagi bentuk `/file/d/<id>/view` diubah otomatis
+     menjadi tautan unduh saat disimpan).
+   - GitHub Release: tautan asset (mis.
+     `https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.apk`).
+4. **Batasan jujur:** tanpa FCM, peringatan baru muncul setelah
+   aplikasi dibuka (tidak bisa membangunkan HP yang aplikasinya
+   tertutup). Instalasi dari luar Play Store tidak bisa sepenuhnya
+   tanpa interaksi — Android selalu menampilkan layar installer dan
+   pengguna mengetuk "Install" sekali; pertama kali, Android meminta
+   izin "Install aplikasi tidak dikenal" (sekali saja). Sebelum
+   installer dijalankan, aplikasi memeriksa sidik jari sertifikat APK
+   unduhan — bila tidak cocok dengan aplikasi resmi, update dibatalkan.
 
 ## Cara menguji (setelah bagian 23 dijalankan)
 1. Di aplikasi v1.3.0, login sebagai Bendahara (online), lalu tekan

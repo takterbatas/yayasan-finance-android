@@ -4,6 +4,8 @@ import 'core/theme.dart';
 import 'data/local_notifications.dart';
 import 'models/models.dart';
 import 'providers/app_state.dart';
+import 'screens/app_update_screen.dart';
+import 'screens/app_version_screen.dart';
 import 'screens/audit_log_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/cash_bank_screen.dart';
@@ -79,8 +81,20 @@ class YayasanFinanceApp extends StatelessWidget {
         '/security': (_) => const SecurityScreen(),
         '/master-data': (_) => const MasterDataScreen(),
         '/org-profile': (_) => const OrgProfileScreen(),
+        // v1.3.6: layar admin "Versi Aplikasi" (Super Admin) — atur
+        // versi terbaru + tautan unduh APK di Supabase (tabel app_info).
+        '/app-version': (_) => const AppVersionScreen(),
       },
       onGenerateRoute: (settings) {
+        if (settings.name == '/app-update') {
+          // v1.3.6: layar unduh + install update (di dalam aplikasi).
+          // Argumen bool forced: true = BLOKIR WAJIB (versi < min_version,
+          // tanpa tombol kembali); false/absen = update opsional.
+          final forced =
+              settings.arguments is bool ? settings.arguments as bool : false;
+          return MaterialPageRoute(
+              builder: (_) => AppUpdateScreen(forced: forced));
+        }
         if (settings.name == '/category-analysis') {
           // v1.3.1: halaman Analisis Kategori menerima nama unit (String)
           // — dipakai saat ketuk unit di halaman Unit/Lembaga (v1.3.5;

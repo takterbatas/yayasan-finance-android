@@ -8,6 +8,7 @@ import '../data/local_notifications.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/common.dart';
+import 'app_update_screen.dart';
 import 'transactions_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -24,7 +25,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AppState>().user!;
+    final app = context.watch<AppState>();
+    // v1.3.6: BLOKIR WAJIB — versi terinstall < min_version: ganti
+    // SELURUH Beranda (drawer + navigasi bawah ikut hilang) dengan
+    // halaman Wajib Update sampai pengguna memperbarui.
+    if (app.updateMandatory) return const AppUpdateScreen(forced: true);
+    final user = app.user!;
     final pages = [
       const DashboardTab(),
       const TransactionsScreen(),
@@ -104,7 +110,7 @@ class _AppDrawer extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('DaFin', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                const Text('v1.3.5 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                const Text('v1.3.6 • SQLite lokal + Supabase', style: TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
             ]),
             const SizedBox(height: 12),
@@ -120,7 +126,8 @@ class _AppDrawer extends StatelessWidget {
             ]),
           ]),
         ),
-        _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0)),
+        _item(context, Icons.dashboard_outlined, 'Dashboard', () => onNavigate(0),
+            trailing: app.updateAvailable ? _updateBadge() : null),
         _item(context, Icons.receipt_long_outlined, 'Transaksi', () => onNavigate(1)),
         _item(context, Icons.bar_chart_outlined, 'Laporan', () => onNavigate(2)),
         _item(context, Icons.pie_chart_outline, 'Analisis Kategori', () => Navigator.pushNamed(context, '/category-analysis')),
@@ -166,8 +173,22 @@ class _AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, IconData icon, String title, VoidCallback onTap) =>
-      ListTile(leading: Icon(icon), title: Text(title), trailing: const Icon(Icons.chevron_right, size: 18, color: AppColors.muted), onTap: onTap);
+  Widget _item(BuildContext context, IconData icon, String title, VoidCallback onTap, {Widget? trailing}) =>
+      ListTile(leading: Icon(icon), title: Text(title), trailing: trailing ?? const Icon(Icons.chevron_right, size: 18, color: AppColors.muted), onTap: onTap);
+
+  /// Lencana "Update" di drawer (v1.3.6): muncul di samping Dashboard
+  /// bila ada versi baru — simbol update di aplikasi.
+  Widget _updateBadge() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+            color: const Color(0xFFEF6C00),
+            borderRadius: BorderRadius.circular(12)),
+        child: const Text('Update',
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700)),
+      );
 }
 
 class DashboardTab extends StatefulWidget {
@@ -194,6 +215,11 @@ class _DashboardTabState extends State<DashboardTab> {
     unawaited(LocalNotifications.scheduleDailyReminder(
       role: context.read<AppState>().user?.role,
     ));
+    // v1.3.6: bila info update belum ada (mis. cek di splash gagal lunak
+    // karena offline), coba cek lagi saat Beranda dibuka.
+    if (context.read<AppState>().updateInfo == null) {
+      unawaited(context.read<AppState>().checkForUpdate());
+    }
     // v1.3.4: bila aplikasi dibuka lewat ketukan notifikasi sistem saat
     // sesi masih terkunci, payload tersimpan sebagai pendingRoute — buka
     // rute itu sekarang (pengguna sudah lolos kunci karena sudah di Beranda).
@@ -221,7 +247,8 @@ class _DashboardTabState extends State<DashboardTab> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AppState>().user!;
+    final app = context.watch<AppState>();
+    final user = app.user!;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
@@ -276,6 +303,18 @@ class _DashboardTabState extends State<DashboardTab> {
                 ? 'Belum ada data grafik'
                 : '${chartData.first.label}–${chartData.last.label} ${now.year} • dihitung dari transaksi yang tercatat';
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 112), children: [
+              // v1.3.6: spanduk PERSISTEN bila ada versi baru (opsional).
+              // Bila blokir wajib, Beranda sudah diganti halaman Wajib
+              // Update oleh HomeScreen — spanduk ini hanya untuk update
+              // opsional.
+              if (app.updateAvailable && app.updateInfo != null) ...[
+                AppUpdateBanner(
+                  info: app.updateInfo!,
+                  onUpdate: () =>
+                      Navigator.pushNamed(context, '/app-update'),
+                ),
+                const SizedBox(height: 12),
+              ],
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -375,7 +414,7 @@ class _DashboardTabState extends State<DashboardTab> {
               ...latest.map((t) => TxTile(t)),
               if (latest.isEmpty) const EmptyState(icon: Icons.receipt_long_outlined, title: 'Belum ada transaksi', subtitle: 'Tambah transaksi pertama lewat tombol + di menu Transaksi.'),
               const SizedBox(height: 8),
-              const Center(child: Text('DaFin v1.3.5 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
+              const Center(child: Text('DaFin v1.3.6 • SQLite lokal + Supabase', style: TextStyle(fontSize: 12, color: AppColors.muted))),
             ]);
           },
         ),
