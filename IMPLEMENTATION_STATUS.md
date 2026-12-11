@@ -1,4 +1,4 @@
-# IMPLEMENTATION_STATUS — DaFin v1.3.9+28 (dulu: YaFi)
+# IMPLEMENTATION_STATUS — DaFin v1.4.0+29 (dulu: YaFi)
 
 Status per 2026-12-11. **Login per pengguna AKTIF (v1.3.0): sinkronisasi
 memakai JWT Supabase Auth pengguna yang login — anon key TIDAK LAGI
@@ -7,6 +7,13 @@ SQLite lokal tetap sumber kebenaran; Supabase proyek "yafi" sebagai
 cadangan/sinkronisasi. Syarat v1.3.0 (sinkron v1.2.6 terverifikasi dari
 HP nyata 2026-12-10 12:03 WIB, 62 baris) sudah terpenuhi saat v1.3.0
 dikerjakan.
+
+## ✅ BARU di v1.4.0+29 — Bump versi untuk uji alur update (diminta user 2026-12-11 07:48 WIB)
+
+- **PERMINTAAN.** "Faktanya saya berkali kali bisa donlod lebih dari itu.. Saya tidak GOBLOK... Dan SAYA HANYA MAU TES" — user hanya mau mengetes alur update di aplikasi ke versi yang benar-benar ada. Ia sudah mengisi Versi terbaru `1.4.0` di Supabase `app_info`, tapi Release v1.4.0 belum ada sehingga unduhan gagal (404). Versi ini dibuat sebagai BUILD UJI murni naik versi supaya tes itu bisa jalan.
+- **PERUBAHAN.** TIDAK ADA perubahan fungsional — hanya bump versi: `pubspec.yaml` (1.4.0+29), `kAppVersion` (`lib/data/app_update.dart`), string versi di footer login/pengaturan/Beranda/halaman info (`login_screen.dart`, `settings_screen.dart`, `home_screen.dart`, `form_pages.dart` → "v1.4.0 (build 29)"), plus entri ini dan butir README.
+- **NAMA ASSET SENGAJA TETAP LAMA.** Perubahan rename ke `DaFin-v<versi>.apk` (sudah selesai di tree lokal, tersimpan di `~/workspace/yayasan-finance-rename-v139.patch`) TIDAK ikut di versi ini — HP user masih di v1.3.9 push pertama yang tombol isi-otomatisnya menghasilkan URL `.../app-release.apk`, dan workflow remote saat ini menerbitkan `app-release.apk`. Jadi v1.4.0 memakai nama lama supaya tautan otomatis di HP cocok. Rename ditunda ke versi berikutnya.
+- **VERIFIKASI.** `flutter analyze` 0 error; `flutter test` hijau (jumlah sama seperti v1.3.9 push pertama).
 
 ## ✅ BARU di v1.3.9+28 — Unduhan update pindah ke GitHub Release + tombol isi-otomatis (diminta user 2026-12-11 06:43 WIB)
 

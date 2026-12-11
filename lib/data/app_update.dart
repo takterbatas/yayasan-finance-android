@@ -54,7 +54,7 @@ import 'supabase_config.dart';
 
 /// Versi aplikasi yang terinstall. HARUS sama dengan `version:` di
 /// pubspec.yaml (bagian sebelum '+') — perbarui keduanya di setiap rilis.
-const String kAppVersion = '1.3.9';
+const String kAppVersion = '1.4.0';
 
 /// Kunci SharedPreferences: versi terakhir yang sudah dinotifikasi
 /// (notifikasi update dikirim SEKALI per versi).
