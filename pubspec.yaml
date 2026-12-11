@@ -1,0 +1,61 @@
+name: yayasan_finance
+description: "DaFin — Sistem Informasi Manajemen Keuangan Yayasan Darul Fiqhi Abadi (offline dulu, SQLite lokal). Transparan, Akuntabel, Profesional."
+publish_to: "none"
+version: 1.4.1+30
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.2
+  sqflite: ^2.3.3+1
+  path: ^1.9.0
+  path_provider: ^2.1.2
+  intl: ^0.19.0
+  shared_preferences: ^2.2.2
+  # Sinkronisasi Supabase v1.2.5: REST langsung via paket http (tanpa
+  # supabase_flutter yang lebih berat). SQLite tetap sumber kebenaran.
+  http: ^1.2.0
+  file_picker: ^8.1.0
+  share_plus: ^10.0.2
+  open_filex: ^4.4.1
+  # Keamanan login v1.2.0: sidik jari (biometrik) + penyimpanan PIN ter-hash.
+  local_auth: ^2.3.0
+  flutter_secure_storage: ^9.2.4
+  # Export PDF/Excel (Phase 6). pdf dipin eksak 3.11.1: versi 3.13.x butuh
+  # Dart >=3.12 dan TIDAK cocok dengan Flutter 3.35.7 (Dart 3.9).
+  pdf: 3.11.1
+  excel: ^4.0.6
+  # Notifikasi lokal sistem v1.3.4 (muncul di bilah status walau aplikasi
+  # tertutup). Dipin eksak 20.1.0: versi 21.x butuh Flutter >=3.38.1 dan
+  # 23.x butuh Flutter >=3.44.0 — keduanya TIDAK cocok dengan Flutter
+  # 3.35.7 proyek ini. 20.1.0 butuh sdk ^3.8.0 / Flutter >=3.32.0 (cocok)
+  # dan android/build.gradle-nya masih Groovy TANPA blok
+  # `kotlin { compilerOptions }` (yang merusak build di permission_handler
+  # 14.x / KGP 2.0+) — aman dengan KGP 1.9.22 / AGP 8.3.0 / compileSdk 36.
+  flutter_local_notifications: 20.1.0
+  # Pengingat harian v1.3.4 (zonedSchedule): zona waktu perangkat.
+  # HANYA paket `timezone` (pure Dart, tanpa kode Android) — paket
+  # pembaca zona perangkat SENGAJA TIDAK dipakai: buildscript Android-nya
+  # masih AGP 7.3.0 + Kotlin 1.7.10 dan dicurigai merusak Build APK di
+  # Gradle 8.7 (run pertama v1.3.4 gagal di langkah build). Zona
+  # penjadwalan di-hardcode Asia/Jakarta (WIB) — sesuai permintaan user
+  # ("default 08:00 WIB") dan lokasi yayasan di Lamongan.
+  timezone: ^0.10.1
+  # TIDAK ADA permission_handler: v1.2.6 awal memakai permission_handler
+  # ^13.0.2, tapi permission_handler_android 14.1.1 memakai blok Gradle
+  # `kotlin { compilerOptions { jvmTarget } }` (butuh KGP 2.0+, proyek ini
+  # KGP 1.9.22) sehingga Build APK run #105 gagal. Izin notifikasi kini
+  # lewat MethodChannel kecil di MainActivity.kt (lihat
+  # lib/data/notification_permission.dart).
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

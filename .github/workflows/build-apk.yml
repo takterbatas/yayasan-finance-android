@@ -1,0 +1,110 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Izin untuk membuat GitHub Release (v1.3.9).
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Kunci debug TETAP (v1.0.2): pakai keystore debug yang sama di tiap run,
+      # supaya update berikutnya bisa menimpa tanpa uninstall. Tanpa ini AGP
+      # membuat debug.keystore baru di tiap runner dan tanda tangan berubah.
+      # Gradle TIDAK diubah — signingConfig debug tetap seperti semula.
+      - run: mkdir -p ~/.android && base64 -d android/debug.keystore.b64 > ~/.android/debug.keystore && ls -l ~/.android/debug.keystore
+      # Buat android/key.properties supaya Gradle memakai kunci tetap secara
+      # EKSPLISIT. Terbukti di run #52: AGP mengabaikan ~/.android/debug.keystore
+      # dan membuat kunci debug baru sendiri (APK 60aaede2... ≠ kunci 42:D9...).
+      # key.properties dibuat di runner saja, tidak pernah di-commit.
+      - run: |
+          printf 'storeFile=%s/.android/debug.keystore\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' "$HOME" > android/key.properties
+          ls -l android/key.properties
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+      - run: flutter --version
+      - run: flutter pub get
+      # Lengkapi file Android yang hilang (gradle wrapper, res, icon)
+      # tanpa menimpa lib/main.dart yang sudah ada.
+      - run: flutter create --platforms=android .
+      - run: flutter pub get
+      # Cache Gradle supaya tidak download ulang Kotlin tiap run
+      # (mengurangi risiko 429 Too Many Requests dari Maven Central).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      # Ikon launcher logo Yayasan Darul Fiqhi Abadi (v1.2.4, diperbaiki
+      # v1.3.9): file PNG biner tidak bisa di-push lewat GitHub — logo
+      # disimpan sebagai base64 teks di android/yayasan_logo.b64, lalu
+      # di-decode di runner menimpa ikon bawaan Flutter di tiap folder
+      # mipmap. Hapus juga ikon adaptif (mipmap-anydpi-v26): di API 26+
+      # file itu menimpa PNG, dan `flutter create` membuatnya ulang tiap
+      # build — tanpa file itu launcher memakai PNG logo yayasan di
+      # semua versi Android.
+      - run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do base64 -d android/yayasan_logo.b64 > android/app/src/main/res/mipmap-$d/ic_launcher.png; done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          ls -l android/app/src/main/res/mipmap-*/ic_launcher.png
+      # Build dengan retry: kalau Maven Central 429, tunggu 60 detik
+      # lalu coba lagi, sampai 3 kali.
+      - run: |
+          for i in 1 2 3; do
+            echo "Build attempt $i"
+            flutter build apk --release && break
+            echo "Build gagal, tunggu 60 detik sebelum coba lagi..."
+            sleep 60
+          done
+          test -f build/app/outputs/flutter-apk/app-release.apk
+      # Terbitkan APK ke GitHub Release (v1.3.9): supaya aplikasi bisa
+      # mengunduh update langsung dari GitHub, tanpa upload manual ke
+      # Google Drive. Tag = versi pubspec (v1.3.8, v1.3.9, ...). Nama
+      # file asset = DaFin-v<versi>.apk (bukan app-release.apk). Bila
+      # Release untuk versi itu sudah ada (push perbaikan), asset lama
+      # ditimpa (--clobber).
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep '^version:' pubspec.yaml | sed 's/^version: *//;s/+.*//')
+          TAG="v$VER"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          ASSET="DaFin-v$VER.apk"
+          cp "$APK" "$ASSET"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" --title "DaFin v$VER" --notes "APK DaFin v$VER — unduh langsung dari aplikasi (Pengaturan → Versi Aplikasi)." "$ASSET"
+          fi
+      - uses: actions/upload-artifact@v5
+        with:
+          name: yayasan-finance-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+      # Cetak sidik jari kunci yang dipakai (pembuktian update):
+      # kalau SHA-256 APK sama dengan kunci tetap, update seharusnya bisa menimpa.
+      # Pakai apksigner (bukan keytool): APK ini tidak punya tanda tangan v1
+      # karena minSdk efektif 24 mematikan v1, jadi keytool tidak bisa membacanya.
+      - name: Print APK signature fingerprint
+        run: |
+          echo "--- keystore tetap ---"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias name|SHA256" || true
+          echo "--- APK hasil build ---"
+          APKSIGNER=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 2 -name apksigner -type f 2>/dev/null | head -1)
+          echo "apksigner: ${APKSIGNER:-tidak ditemukan}"
+          if [ -n "$APKSIGNER" ]; then "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-256|Signer" || true; fi

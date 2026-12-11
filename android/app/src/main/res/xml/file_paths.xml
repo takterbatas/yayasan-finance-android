@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.3.6: jalur file yang boleh dibagikan FileProvider ke installer
+     sistem saat update aplikasi. APK unduhan disimpan di cache aplikasi
+     (getTemporaryDirectory), jadi cache-path sudah cukup; files-path
+     ditambahkan sebagai cadangan. -->
+<paths>
+    <cache-path name="apk" path="." />
+    <external-cache-path name="apk_external" path="." />
+    <files-path name="apk_files" path="." />
+</paths>

@@ -1,0 +1,67 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- v1.2.1: WAJIB untuk local_auth (biometricOnly). Tanpa izin ini
+         authenticate() selalu gagal di perangkat dan pengguna hanya melihat
+         "Sidik jari tidak berhasil diverifikasi." -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- v1.2.6: WAJIB untuk sinkronisasi Supabase — AKAR kegagalan sinkron
+         sejak v1.2.5. Manifest ini TIDAK punya izin INTERNET sama sekali,
+         jadi Android memblokir DNS aplikasi ("Failed host lookup / No
+         address associated with hostname") sementara browser HP bisa
+         mencapai server. Gotcha Flutter: izin internet hanya ada di
+         manifest debug, bukan release; YaFi tidak pernah butuh internet
+         sebelum sinkron v1.2.5, jadi baru ketahuan sekarang.
+         ACCESS_NETWORK_STATE untuk pengecekan konektivitas. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- v1.2.6: izin notifikasi sistem (Android 13+ wajib minta saat
+         runtime). Dipakai supaya hasil sinkronisasi / pengingat penting
+         bisa muncul sebagai notifikasi sistem; notifikasi dalam aplikasi
+         tetap jalan tanpa izin ini. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- v1.3.6: izin install APK dari sumber tidak dikenal — dipakai
+         update di dalam aplikasi (unduh APK → installer sistem). Izin
+         ini TIDAK diminta otomatis: pengguna mengaktifkannya sekali di
+         layar pengaturan sistem saat pertama kali update (Android 8+).
+         Aplikasi ini dibagikan di luar Play Store, jadi izin ini memang
+         dibutuhkan untuk update mandiri. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <application
+        android:label="DaFin"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+        <!-- v1.3.6: FileProvider untuk installer update — APK yang diunduh
+             ke cache aplikasi dibagikan ke installer sistem lewat URI
+             ini (bukan path file mentah). Authority harus unik:
+             ${applicationId}.fileprovider. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

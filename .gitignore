@@ -1,0 +1,26 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+# Android
+android/local.properties
+android/.gradle/
+android/app/*.jks
+android/key.properties
+# Env & secrets — JANGAN commit file berisi key
+.env
+.env.local
+.env.*.local
+*.keystore
+# OS
+.DS_Store
+Thumbs.db
