@@ -54,7 +54,7 @@ import 'supabase_config.dart';
 
 /// Versi aplikasi yang terinstall. HARUS sama dengan `version:` di
 /// pubspec.yaml (bagian sebelum '+') — perbarui keduanya di setiap rilis.
-const String kAppVersion = '1.4.0';
+const String kAppVersion = '1.4.1';
 
 /// Kunci SharedPreferences: versi terakhir yang sudah dinotifikasi
 /// (notifikasi update dikirim SEKALI per versi).
@@ -224,16 +224,18 @@ String normalizeDownloadUrl(String url) {
 /// Tautan unduh langsung APK dari GitHub Release (v1.3.9).
 ///
 /// Workflow Build APK menerbitkan setiap build hijau ke GitHub Release
-/// dengan tag `v<versi>` dan asset `app-release.apk` — jadi tautan ini
+/// dengan tag `v<versi>` dan asset `DaFin-v<versi>.apk` — jadi tautan ini
 /// bisa diisi otomatis dari kolom Versi terbaru di layar Versi Aplikasi,
-/// tanpa upload manual ke Drive. Awalan 'v'/'V' dan suffix build '+...'
+/// tanpa upload manual ke Drive. Nama asset memakai versi (diputuskan
+/// user 2026-12-11 07:14 WIB) supaya tidak membingungkan bila beberapa
+/// versi ada di folder Download. Awalan 'v'/'V' dan suffix build '+...'
 /// dibuang; versi kosong/tidak valid → string kosong. Fungsi murni.
 String githubReleaseApkUrl(String version) {
   var v = version.trim();
   if (v.startsWith('v') || v.startsWith('V')) v = v.substring(1).trim();
   if (!isValidVersionText(v)) return '';
   final main = v.split('+').first;
-  return 'https://github.com/takterbatas/yayasan-finance-android/releases/download/v$main/app-release.apk';
+  return 'https://github.com/takterbatas/yayasan-finance-android/releases/download/v$main/DaFin-v$main.apk';
 }
 
 /// Bentuk tautan unduh langsung Drive yang terbukti mengembalikan biner
@@ -404,21 +406,41 @@ typedef DownloadProgress = void Function(int downloaded, int? total);
 /// Pengunduh APK di dalam aplikasi (tanpa plugin baru — paket `http`
 /// streamed GET + progress). `targetPath` dihitung pemanggil (biasanya
 /// getTemporaryDirectory) supaya bisa di-test tanpa platform channel.
-/// Tidak pernah menyimpan file bila: HTTP != 200, Content-Type HTML
+/// Tidak pernah menyimpan file bila: HTTP != 200/206, Content-Type HTML
 /// (tautan halaman web), atau isi bukan APK (4 byte awal bukan "PK").
+///
+/// RESUME (v1.4.1): file parsial di [targetPath] TIDAK dihapus saat
+/// unduhan gagal atau dibatalkan — percobaan berikutnya mengirim header
+/// `Range: bytes=<sudah ada>-` dan melanjutkan dari sana (server
+/// menjawab 206). Bila server mengabaikan Range (200) atau menjawab
+/// 416, parsial dibuang dan unduhan dimulai dari 0. Tanpa resume,
+/// koneksi yang putus sebentar saja membuat unduhan 62 MB gagal total
+/// dan "Coba lagi" mengulang dari 0% (terbukti di HP user 2026-12-11:
+/// unduhan putus di ~50%, sementara Chrome mengunduh file yang sama
+/// dalam 15 detik).
 class AppUpdateDownloader {
   http.Client? _client;
   bool _cancelled = false;
 
   /// Batalkan unduhan yang sedang berjalan (UI: tombol "Batal").
+  /// File parsial tetap disimpan supaya bisa dilanjutkan (v1.4.1).
   void cancel() {
     _cancelled = true;
     _client?.close();
   }
 
+  /// Ukuran file parsial yang tersimpan di [targetPath] (0 bila tidak
+  /// ada) — dipakai layar Update untuk menampilkan "tersimpan sebagian".
+  static Future<int> partialBytes(String targetPath) async {
+    final file = File(targetPath);
+    if (await file.exists()) return file.length();
+    return 0;
+  }
+
   /// Unduh [url] ke [targetPath]. Mengembalikan path file bila berhasil.
-  /// Melempar [AppUpdateDownloadError] (pesan ramah) atau
-  /// [AppUpdateDownloadCancelled].
+  /// Bila file parsial sudah ada di [targetPath], unduhan dilanjutkan
+  /// dari sana (HTTP Range). Melempar [AppUpdateDownloadError] (pesan
+  /// ramah) atau [AppUpdateDownloadCancelled].
   Future<String> download({
     required String url,
     required String targetPath,
@@ -429,10 +451,37 @@ class AppUpdateDownloader {
     _client = c;
     _cancelled = false;
     try {
-      final request = http.Request('GET', Uri.parse(url));
-      final response =
-          await c.send(request).timeout(const Duration(seconds: 30));
-      if (response.statusCode != 200) {
+      final file = File(targetPath);
+      var existing = 0;
+      if (await file.exists()) {
+        existing = await file.length();
+      }
+
+      http.StreamedResponse response;
+      if (existing > 0) {
+        // Coba lanjutkan dari byte yang sudah ada.
+        final resumeRequest = http.Request('GET', Uri.parse(url))
+          ..headers['Range'] = 'bytes=$existing-';
+        response = await c
+            .send(resumeRequest)
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode == 416) {
+          // Range tidak berlaku lagi (mis. parsial sudah sama besar
+          // dengan file di server): buang parsial, unduh ulang dari 0.
+          try {
+            await file.delete();
+          } catch (_) {}
+          existing = 0;
+          response = await c
+              .send(http.Request('GET', Uri.parse(url)))
+              .timeout(const Duration(seconds: 30));
+        }
+      } else {
+        response = await c
+            .send(http.Request('GET', Uri.parse(url)))
+            .timeout(const Duration(seconds: 30));
+      }
+      if (response.statusCode != 200 && response.statusCode != 206) {
         throw AppUpdateDownloadError(
             'Server menjawab HTTP ${response.statusCode}. Periksa tautan unduh di Pengaturan → Versi Aplikasi.');
       }
@@ -441,10 +490,15 @@ class AppUpdateDownloader {
         throw AppUpdateDownloadError(
             'Tautan mengarah ke halaman web, bukan file APK langsung. Minta Admin memakai tautan unduh langsung Drive (drive.usercontent.google.com/download) atau asset GitHub Release.');
       }
-      final total = response.contentLength;
-      final file = File(targetPath);
-      final sink = file.openWrite();
-      var downloaded = 0;
+      // Server mengabaikan Range (200 padahal parsial ada): mulai dari 0.
+      final resumed = existing > 0 && response.statusCode == 206;
+      if (!resumed) existing = 0;
+      final total = response.contentLength == null
+          ? null
+          : response.contentLength! + existing;
+      final sink = file.openWrite(
+          mode: resumed ? FileMode.append : FileMode.write);
+      var downloaded = existing;
       try {
         await for (final chunk in response.stream) {
           if (_cancelled) {
@@ -477,9 +531,8 @@ class AppUpdateDownloader {
     } on AppUpdateDownloadError {
       rethrow;
     } on AppUpdateDownloadCancelled {
-      try {
-        await File(targetPath).delete();
-      } catch (_) {}
+      // Parsial DISIMPAN (v1.4.1) — percobaan berikutnya melanjutkan
+      // dari byte yang sudah ada, bukan dari 0.
       rethrow;
     } on TimeoutException {
       throw AppUpdateDownloadError(

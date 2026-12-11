@@ -13,7 +13,7 @@ import 'package:yayasan_finance/screens/app_version_screen.dart';
 /// Aplikasi (diminta user 2026-12-11 06:43 WIB): unduhan update pindah
 /// dari Google Drive ke GitHub Release supaya tidak perlu upload manual
 /// ke Drive lagi. Workflow Build APK menerbitkan setiap build hijau ke
-/// GitHub Release (tag `v<versi>`, asset `app-release.apk`); tombol
+/// GitHub Release (tag `v<versi>`, asset `DaFin-v<versi>.apk`); tombol
 /// 'Pakai tautan GitHub Release' mengisi kolom tautan dari Versi terbaru.
 ///
 /// Test: helper murni githubReleaseApkUrl (versi polos, awalan 'v',
@@ -29,11 +29,11 @@ import 'package:yayasan_finance/screens/app_version_screen.dart';
 /// berjalan dengan YAML baru (workflow ditempel user 2026-12-11).
 
 const _githubUrl139 =
-    'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3.9/app-release.apk';
+    'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3.9/DaFin-v1.3.9.apk';
 
 void main() {
   group('githubReleaseApkUrl v1.3.9 — helper murni', () {
-    test('versi polos → tautan Release asset app-release.apk', () {
+    test('versi polos → tautan Release asset DaFin-v<versi>.apk', () {
       expect(githubReleaseApkUrl('1.3.9'), _githubUrl139);
     });
 
@@ -54,7 +54,7 @@ void main() {
 
     test('versi dua bagian tetap valid', () {
       expect(githubReleaseApkUrl('1.3'),
-          'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3/app-release.apk');
+          'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3/DaFin-v1.3.apk');
     });
 
     test('kosong → string kosong', () {

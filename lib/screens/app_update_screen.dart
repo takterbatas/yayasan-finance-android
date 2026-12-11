@@ -97,6 +97,9 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   int? _total;
   String? _error;
   String? _apkPath;
+  // Byte unduhan parsial yang tersimpan (v1.4.1) — bila > 0, "Coba lagi"
+  // melanjutkan dari sana, bukan dari 0.
+  int _partialBytes = 0;
   final _downloader = AppUpdateDownloader();
 
   @override
@@ -135,16 +138,19 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   }
 
   Future<void> _download(AppUpdateInfo info) async {
+    final dir = await getTemporaryDirectory();
+    final target = '${dir.path}/dafin-update-${info.latestVersion}.apk';
+    // Bila ada unduhan parsial tersimpan (v1.4.1), lanjutkan dari sana:
+    // progress awal menunjukkan byte yang sudah ada.
+    final partial = await AppUpdateDownloader.partialBytes(target);
     setState(() {
       _phase = _Phase.downloading;
-      _downloaded = 0;
+      _downloaded = partial;
       _total = null;
       _error = null;
+      _partialBytes = partial;
     });
     try {
-      final dir = await getTemporaryDirectory();
-      final target =
-          '${dir.path}/dafin-update-${info.latestVersion}.apk';
       final path = await _downloader.download(
         url: normalizeDownloadUrl(info.apkUrl),
         targetPath: target,
@@ -161,19 +167,30 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       _apkPath = path;
       await _verifyAndInstall(path);
     } on AppUpdateDownloadCancelled {
-      if (mounted) setState(() => _phase = _Phase.idle);
+      final kept = await AppUpdateDownloader.partialBytes(target);
+      if (mounted) {
+        setState(() {
+          _phase = _Phase.idle;
+          _partialBytes = kept;
+          _downloaded = kept;
+        });
+      }
     } on AppUpdateDownloadError catch (e) {
+      final kept = await AppUpdateDownloader.partialBytes(target);
       if (mounted) {
         setState(() {
           _phase = _Phase.error;
           _error = e.message;
+          _partialBytes = kept;
         });
       }
     } catch (e) {
+      final kept = await AppUpdateDownloader.partialBytes(target);
       if (mounted) {
         setState(() {
           _phase = _Phase.error;
           _error = 'Unduhan gagal: $e';
+          _partialBytes = kept;
         });
       }
     }
@@ -469,12 +486,19 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                 const SizedBox(height: 6),
                 Text(_error ?? 'Terjadi kesalahan.',
                     style: const TextStyle(fontSize: 14)),
+                if (_partialBytes > 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Unduhan tersimpan sebagian (${formatBytes(_partialBytes)}) — ketuk Coba lagi untuk melanjutkan.',
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.muted),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () =>
-                        setState(() => _phase = _Phase.idle),
+                    onPressed: _start,
                     icon: const Icon(Icons.refresh),
                     label: const Text('Coba lagi'),
                     style: ElevatedButton.styleFrom(

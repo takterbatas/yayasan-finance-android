@@ -249,7 +249,7 @@ class _AppVersionScreenState extends State<AppVersionScreen> {
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                         hintText:
-                            'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3.9/app-release.apk'),
+                            'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3.9/DaFin-v1.3.9.apk'),
                   ),
                   const SizedBox(height: 8),
                   Align(
