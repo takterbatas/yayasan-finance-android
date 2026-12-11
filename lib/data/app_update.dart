@@ -54,7 +54,7 @@ import 'supabase_config.dart';
 
 /// Versi aplikasi yang terinstall. HARUS sama dengan `version:` di
 /// pubspec.yaml (bagian sebelum '+') — perbarui keduanya di setiap rilis.
-const String kAppVersion = '1.3.8';
+const String kAppVersion = '1.3.9';
 
 /// Kunci SharedPreferences: versi terakhir yang sudah dinotifikasi
 /// (notifikasi update dikirim SEKALI per versi).
@@ -219,6 +219,21 @@ String normalizeDownloadUrl(String url) {
     return _driveUserContentUrl(openMatch.group(1)!);
   }
   return u;
+}
+
+/// Tautan unduh langsung APK dari GitHub Release (v1.3.9).
+///
+/// Workflow Build APK menerbitkan setiap build hijau ke GitHub Release
+/// dengan tag `v<versi>` dan asset `app-release.apk` — jadi tautan ini
+/// bisa diisi otomatis dari kolom Versi terbaru di layar Versi Aplikasi,
+/// tanpa upload manual ke Drive. Awalan 'v'/'V' dan suffix build '+...'
+/// dibuang; versi kosong/tidak valid → string kosong. Fungsi murni.
+String githubReleaseApkUrl(String version) {
+  var v = version.trim();
+  if (v.startsWith('v') || v.startsWith('V')) v = v.substring(1).trim();
+  if (!isValidVersionText(v)) return '';
+  final main = v.split('+').first;
+  return 'https://github.com/takterbatas/yayasan-finance-android/releases/download/v$main/app-release.apk';
 }
 
 /// Bentuk tautan unduh langsung Drive yang terbukti mengembalikan biner

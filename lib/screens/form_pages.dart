@@ -307,7 +307,7 @@ class AboutPage extends StatelessWidget {
             const YayasanLogo(size: 96),
             const SizedBox(height: 16),
             const Text('DaFin', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: AppColors.navy)),
-            const Text('v1.3.8 (build 27)', style: TextStyle(color: AppColors.muted)),
+            const Text('v1.3.9 (build 28)', style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
             const Card(
               child: Padding(

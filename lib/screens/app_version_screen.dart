@@ -20,6 +20,10 @@ import '../widgets/common.dart';
 /// bentuk `/file/d/.../view` diubah otomatis menjadi tautan unduh saat
 /// disimpan). Bentuk lama `uc?export=download` JANGAN dipakai: Drive
 /// membalasnya dengan halaman peringatan virus-scan untuk APK (v1.3.7).
+/// v1.3.9: GitHub Release DISARANKAN — tombol 'Pakai tautan GitHub
+/// Release' mengisi tautan otomatis dari Versi terbaru (workflow
+/// menerbitkan APK ke Release tiap build hijau, jadi tanpa upload
+/// manual ke Drive).
 class AppVersionScreen extends StatefulWidget {
   const AppVersionScreen({super.key});
   @override
@@ -65,6 +69,18 @@ class _AppVersionScreenState extends State<AppVersionScreen> {
       }
       _loading = false;
     });
+  }
+
+  /// Isi kolom tautan dengan tautan GitHub Release dari Versi terbaru
+  /// (v1.3.9). TIDAK menyimpan otomatis — pengguna tetap menekan Simpan.
+  void _fillGithubReleaseUrl() {
+    final url = githubReleaseApkUrl(_latest.text);
+    if (url.isEmpty) {
+      showSnack(context, 'Isi Versi terbaru dulu (contoh: 1.3.9).',
+          error: true);
+      return;
+    }
+    setState(() => _url.text = url);
   }
 
   Future<void> _save() async {
@@ -233,11 +249,22 @@ class _AppVersionScreenState extends State<AppVersionScreen> {
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                         hintText:
-                            'https://drive.usercontent.google.com/download?id=...&export=download&confirm=t'),
+                            'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.3.9/app-release.apk'),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _fillGithubReleaseUrl,
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48)),
+                      icon: const Icon(Icons.link, size: 18),
+                      label: const Text('Pakai tautan GitHub Release'),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                      'WAJIB tautan UNDUH LANGSUNG, bukan halaman web: tautan berbagi Google Drive atau asset GitHub Release. Tautan berbagi Drive bentuk /file/d/.../view diubah otomatis menjadi tautan unduh langsung saat disimpan.',
+                      'Disarankan GitHub Release: ketuk tombol di atas, tautan terisi otomatis dari Versi terbaru (workflow menerbitkan APK ke Release tiap build hijau). Google Drive tetap didukung — tautan berbagi bentuk /file/d/.../view diubah otomatis menjadi tautan unduh langsung saat disimpan.',
                       style: TextStyle(fontSize: 12, color: AppColors.muted)),
                   const SizedBox(height: 12),
                   const Text('Pesan (opsional)',
