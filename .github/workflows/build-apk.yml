@@ -74,7 +74,8 @@ jobs:
           test -f build/app/outputs/flutter-apk/app-release.apk
       # Terbitkan APK ke GitHub Release (v1.3.9): supaya aplikasi bisa
       # mengunduh update langsung dari GitHub, tanpa upload manual ke
-      # Google Drive. Tag = versi pubspec (v1.3.8, v1.3.9, ...). Bila
+      # Google Drive. Tag = versi pubspec (v1.3.8, v1.3.9, ...). Nama
+      # file asset = DaFin-v<versi>.apk (bukan app-release.apk). Bila
       # Release untuk versi itu sudah ada (push perbaikan), asset lama
       # ditimpa (--clobber).
       - name: Publish APK to GitHub Release
@@ -84,10 +85,12 @@ jobs:
           VER=$(grep '^version:' pubspec.yaml | sed 's/^version: *//;s/+.*//')
           TAG="v$VER"
           APK=build/app/outputs/flutter-apk/app-release.apk
+          ASSET="DaFin-v$VER.apk"
+          cp "$APK" "$ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "$ASSET" --clobber
           else
-            gh release create "$TAG" --title "DaFin v$VER" --notes "APK DaFin v$VER — unduh langsung dari aplikasi (Pengaturan → Versi Aplikasi)." "$APK"
+            gh release create "$TAG" --title "DaFin v$VER" --notes "APK DaFin v$VER — unduh langsung dari aplikasi (Pengaturan → Versi Aplikasi)." "$ASSET"
           fi
       - uses: actions/upload-artifact@v5
         with:
