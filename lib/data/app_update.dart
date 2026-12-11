@@ -275,6 +275,24 @@ String formatBytes(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
+/// true bila pembaruan progress unduhan boleh menggambar ulang layar
+/// (v1.4.1): sudah >=150ms sejak gambar terakhir, ATAU unduhan selesai
+/// (`downloaded >= total`). Tanpa throttle, `onProgress` memanggil
+/// `setState` untuk SETIAP chunk (ribuan kali untuk 62 MB) — gambar
+/// ulang terus-menerus membebani UI dan memperlambat unduhan dibanding
+/// Chrome (temuan 2026-12-11 08:38 WIB). Nilai `_downloaded`/`_total`
+/// tetap diperbarui selalu; hanya `setState`-nya yang dibatasi.
+/// Fungsi murni.
+bool shouldRefreshProgress({
+  required int downloaded,
+  required int? total,
+  required DateTime lastRefresh,
+  required DateTime now,
+}) {
+  if (total != null && total > 0 && downloaded >= total) return true;
+  return now.difference(lastRefresh).inMilliseconds >= 150;
+}
+
 /// Layanan cek + simpan info versi aplikasi di Supabase.
 ///
 /// Mirip pola [SupabaseSync]: REST langsung via `http`, JWT sesi Auth

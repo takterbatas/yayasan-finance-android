@@ -203,6 +203,62 @@ void main() {
     });
   });
 
+  group('shouldRefreshProgress v1.4.1 — throttle gambar-ulang', () {
+    final t0 = DateTime(2026, 12, 11, 8, 38, 0);
+
+    test('di bawah 150ms + belum selesai → jangan gambar ulang', () {
+      expect(
+          shouldRefreshProgress(
+            downloaded: 100,
+            total: 1000,
+            lastRefresh: t0,
+            now: t0.add(const Duration(milliseconds: 149)),
+          ),
+          isFalse);
+    });
+
+    test('tepat 150ms → gambar ulang', () {
+      expect(
+          shouldRefreshProgress(
+            downloaded: 100,
+            total: 1000,
+            lastRefresh: t0,
+            now: t0.add(const Duration(milliseconds: 150)),
+          ),
+          isTrue);
+    });
+
+    test('selesai (d == t) → gambar ulang walau <150ms', () {
+      expect(
+          shouldRefreshProgress(
+            downloaded: 1000,
+            total: 1000,
+            lastRefresh: t0,
+            now: t0.add(const Duration(milliseconds: 1)),
+          ),
+          isTrue);
+    });
+
+    test('total null → hanya aturan waktu', () {
+      expect(
+          shouldRefreshProgress(
+            downloaded: 100,
+            total: null,
+            lastRefresh: t0,
+            now: t0.add(const Duration(milliseconds: 10)),
+          ),
+          isFalse);
+      expect(
+          shouldRefreshProgress(
+            downloaded: 100,
+            total: null,
+            lastRefresh: t0,
+            now: t0.add(const Duration(milliseconds: 200)),
+          ),
+          isTrue);
+    });
+  });
+
   group('githubReleaseApkUrl v1.4.1 — nama asset DaFin-v', () {
     const base =
         'https://github.com/takterbatas/yayasan-finance-android/releases/download/v1.4.1/DaFin-v1.4.1.apk';

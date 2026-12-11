@@ -100,6 +100,11 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   // Byte unduhan parsial yang tersimpan (v1.4.1) — bila > 0, "Coba lagi"
   // melanjutkan dari sana, bukan dari 0.
   int _partialBytes = 0;
+  // Waktu gambar-ulang progress terakhir (v1.4.1): `onProgress`
+  // dipanggil tiap chunk, tapi `setState` dibatasi (throttle 150ms)
+  // supaya layar tidak digambar ulang ribuan kali selama unduhan.
+  DateTime _lastProgressRefresh =
+      DateTime.fromMillisecondsSinceEpoch(0);
   final _downloader = AppUpdateDownloader();
 
   @override
@@ -149,17 +154,27 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       _total = null;
       _error = null;
       _partialBytes = partial;
+      _lastProgressRefresh = DateTime.fromMillisecondsSinceEpoch(0);
     });
     try {
       final path = await _downloader.download(
         url: normalizeDownloadUrl(info.apkUrl),
         targetPath: target,
         onProgress: (d, t) {
-          if (mounted) {
-            setState(() {
-              _downloaded = d;
-              _total = t;
-            });
+          if (!mounted) return;
+          // Nilai selalu diperbarui; layar digambar ulang hanya bila
+          // throttle mengizinkan (v1.4.1) — hemat gambar-ulang.
+          _downloaded = d;
+          _total = t;
+          final now = DateTime.now();
+          if (shouldRefreshProgress(
+            downloaded: d,
+            total: t,
+            lastRefresh: _lastProgressRefresh,
+            now: now,
+          )) {
+            _lastProgressRefresh = now;
+            setState(() {});
           }
         },
       );
